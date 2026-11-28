@@ -26,7 +26,7 @@ export type Role = keyof typeof KEY_ENV;
 
 /** Minimum balances to run (lamports) and what we tell people to fund. */
 export const MIN_LAMPORTS: Record<Role, bigint> = { admin: 20_000_000n, publisher: 20_000_000n, caller: 5_000_000n };
-export const SUGGEST_SOL: Record<Role, string> = { admin: "3.5 (program deploy) or 0.1 (setup only)", publisher: "0.2", caller: "0.1" };
+export const SUGGEST_SOL: Record<Role, string> = { admin: "0.1 SOL (about 3.5 SOL before the program deploy)", publisher: "0.2 SOL", caller: "0.1 SOL" };
 
 export const USAGE = `usage: pnpm devnet:setup [--allow-cluster <genesis>] [--update]
        pnpm devnet:demo  [--allow-cluster <genesis>] [--api-port <port>]

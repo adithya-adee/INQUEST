@@ -108,7 +108,7 @@ async function checkBalances(ctx: Ctx, keys: RoleKeys, roles: readonly Role[]): 
     say(`    ${role.padEnd(9)} ${keys[role].address}  ${formatSol(bal)}${low ? `  <-- FUND THIS WALLET (min ${formatSol(MIN_LAMPORTS[role])})` : ""}`);
     if (low) {
       problems.push(
-        `${role} ${keys[role].address} has ${formatSol(bal)}, needs at least ${formatSol(MIN_LAMPORTS[role])} (suggested ${SUGGEST_SOL[role]} SOL): ` +
+        `${role} ${keys[role].address} has ${formatSol(bal)}, needs at least ${formatSol(MIN_LAMPORTS[role])} (suggested ${SUGGEST_SOL[role]}): ` +
           (ctx.cluster.kind === "devnet" ? "https://faucet.solana.com" : "airdrop on your cluster"),
       );
     }
@@ -163,7 +163,7 @@ async function setup(ctx: Ctx): Promise<void> {
   else {
     const authorityOk = !cred.problems.some((p) => p.startsWith("authority") || p.startsWith("owned") || p.startsWith("cannot"));
     if (!ctx.args.update || !authorityOk) {
-      throw new DemoFailure(`credential ${plan.credential} differs:\n  - ${cred.problems.join("\n  - ")}${authorityOk ? "\n  re-run with --update to add the publisher as an authorized signer" : ""}`);
+      throw new DemoFailure(`credential ${plan.credential} differs:\n  - ${cred.problems.join("\n  - ")}${authorityOk ? "\n  re-run with --update to set the authorized signers to [publisher]" : ""}`);
     }
     await send("SAS credential signers updated", [
       changeAuthorizedSignersIx({ payer: keys.admin.address, authority: keys.admin.address, credential: plan.credential, signers: [keys.publisher.address] }),
@@ -425,7 +425,7 @@ class Demo {
     expect((await this.attestedRoot()) === clean.report.evidence_root, "attested evidence_root != report");
     await this.expectGatePass(clean.report, log.attestation, "`require_verified` OK + `Verified` event (caller)");
     this.clean = clean;
-    say("  => PASS: attested on devnet and accepted by the gate");
+    say("  => PASS: attested on-chain and accepted by the gate");
   }
 
   async tamper(): Promise<void> {
