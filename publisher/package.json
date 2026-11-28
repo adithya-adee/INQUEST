@@ -8,7 +8,8 @@
     "node": ">=22"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./http1": "./src/http1.ts"
   },
   "bin": {
     "inquest-publish": "./bin/inquest-publish.mjs"
@@ -23,6 +24,7 @@
     "@inquest/core": "workspace:*",
     "@solana/kit": "8.6.0",
     "tsx": "4.23.15",
+    "undici": "8.12.4",
     "zod": "4.6.7"
   },
   "devDependencies": {
