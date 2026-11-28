@@ -48,7 +48,8 @@ The gate never CPIs into SAS. It reads the attestation account's bytes and verif
    Asset key   = PDA(GATE, ["asset", asset_hash])         never created; = SAS nonce
 
  asset_hash = SHA-256("inquest:asset:v1" || utf8(asset_id))      🟡 domain tag
- asset_id   = 1..=64 bytes of [A-Z0-9-]                           🟡 charset
+ asset_id   = ^[A-Z0-9]([A-Z0-9-]{0,62}[A-Z0-9])?$                🟡 charset
+              1..=64 bytes, no leading/trailing '-'; zod must use the same regex
 ```
 
 Derivation chain (anyone can compute it from `asset_id`):
@@ -66,6 +67,9 @@ Rules:
 ## 4. SAS schema `inquest-asset` v1 🟡 (name without `-v1`; SAS versions it)
 
 Layout type codes: `[0,0,2,3,8,13,13,12,12,12,12]`
+
+Schema description (part of the immutable CreateSchema bytes; TS and Rust must use it verbatim):
+`INQUEST verified asset: verdict, NAV, evidence root, input and code hashes`
 
 ```
  off  size   field             type    rule
@@ -123,23 +127,31 @@ Encoding: little-endian, `u32` length prefixes, no padding, no trailing bytes. F
 |---|---|---|---|
 | `init_config` | admin (signer, payer), config (init), system | credential, schema, expected_signer, max_tier, required_bitmap, max_age_secs | twice → "already in use" |
 | `update_config` | admin (signer), config (mut, `has_one = admin`) | same fields | non-admin → `Unauthorized` |
-| `require_verified` | config, attestation (unchecked, read-only) | `asset_id: String` | no signer, no writes, CPI-able |
+| `require_verified` | config, attestation (unchecked, read-only) | `asset_id: String` | no signer, no writes, CPI-able; the transaction fee payer is the caller (the integrating app; `CALLER_KEYPAIR` in the demo CLI) |
 
-`require_verified` checks, in order:
+`require_verified` checks, in order (the first failing check's error wins):
 
 ```
  0  asset_id passes charset rule ─────────────────────────✘→ InvalidAssetId
  1  attestation exists, owner == SAS, disc == 2 ──────────✘→ AttestationMissing
+    (checked by the gate itself, before the parser runs)
  2  address == PDA(SAS, cred, schema, PDA(GATE, asset)) ──✘→ WrongAddress
- 3  credential, schema == config; signer == expected ─────✘→ UntrustedIssuer
- 4  bytes parse strictly (§4, §5) ────────────────────────✘→ MalformedAttestation
+ 3  header parses (§5) ───────────────────────────────────✘→ MalformedAttestation
+    credential, schema == config; signer == expected ─────✘→ UntrustedIssuer
+ 4  data parses strictly (§4) ────────────────────────────✘→ MalformedAttestation
  5  expiry != 0 && now <= expiry ─────────────────────────✘→ Expired
-    now - as_of <= max_age_secs ──────────────────────────✘→ Stale
+    now - as_of <= max_age_secs
+      && as_of <= now + MAX_FUTURE_SKEW_SECS (300) ───────✘→ Stale
  6  data.asset_id == asset_id ────────────────────────────✘→ AssetMismatch
- 7  overall == PASS, tier <= max_tier,
+ 7  overall == PASS, 1 <= tier <= max_tier,
     bitmap & required == required ────────────────────────✘→ ChecksNotPassed
  ✔  emit Verified
 ```
+
+Notes for integrators:
+- **A foreign credential or schema fails as `WrongAddress`, not `UntrustedIssuer`.** A real SAS attestation under another credential lives at a different address, so check 2 rejects it first. `UntrustedIssuer` is reached in practice by a signer that is not `expected_signer` (credential/schema comparison is defence in depth).
+- Check 6 is required: SAS accepts an attestation at asset A's address whose `data.asset_id` names asset B; only check 6 binds the content.
+- The parser does not range-check `overall`, `tier` or string contents beyond §4's MUST rules; check 7 rejects any non-PASS verdict and any tier outside `1..=max_tier`.
 
 ## 8. Errors (append-only; Anchor codes from 6000)
 
@@ -211,6 +223,15 @@ Contains: program IDs, test keys (pubkeys only, fixed seeds), schema, full deriv
 
 1. Domain-tagged `asset_hash` (report's `asset_hash` must use the same formula).
 2. Schema name `inquest-asset` (SAS version 1) instead of `inquest-asset-v1`.
-3. `asset_id` charset `^[A-Z0-9-]{1,64}$` enforced in the zod schema too.
+3. `asset_id` charset `^[A-Z0-9]([A-Z0-9-]{0,62}[A-Z0-9])?$` enforced in the zod schema too.
 4. **Tier of a clean PASS is 4**, because C01 (transit integrity) is T4 and tier = weakest required check. Either set `max_tier = 4` for the demo or exclude C01 from the tier calculation. Plan example shows `tier: 2`, which can't occur with the current check table.
 5. `expected_signer` in Config (new vs plan).
+6. Report timestamps (`as_of`, `expires_at`) as integer unix seconds, and `nav.total_minor` as a decimal string, in `inquest-report-v1` (the publisher currently also accepts strict ISO UTC and safe integers).
+
+## 14. Changelog (pre-freeze)
+
+- Reject `tier = 0` (check 7 now requires `1 <= tier`).
+- Reject `as_of` more than `MAX_FUTURE_SKEW_SECS` (300 s) in the future, as `Stale`.
+- `asset_id` may not start or end with `-`.
+- Check order and the foreign-credential → `WrongAddress` behaviour documented in §7.
+- Schema description string pinned in §4.

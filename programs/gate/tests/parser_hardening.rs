@@ -66,8 +66,17 @@ fn rand_asset_id(rng: &mut Rng) -> String {
         1 => 64,
         _ => rng.range(1, 64),
     };
+    // First and last byte must be alphanumeric (no leading/trailing '-').
+    let alnum = &ASSET_CHARSET[..ASSET_CHARSET.len() - 1];
     (0..len)
-        .map(|_| ASSET_CHARSET[rng.below(ASSET_CHARSET.len())] as char)
+        .map(|i| {
+            let set = if i == 0 || i == len - 1 {
+                alnum
+            } else {
+                ASSET_CHARSET
+            };
+            set[rng.below(set.len())] as char
+        })
         .collect()
 }
 
@@ -817,7 +826,7 @@ fn invalid_utf8_in_each_string_field_is_rejected() {
 #[test]
 fn asset_id_exhaustive_single_bytes_and_chars() {
     for b in 0u8..=255 {
-        let expect = b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'-';
+        let expect = b.is_ascii_uppercase() || b.is_ascii_digit(); // "-" alone is invalid
         if let Ok(s) = std::str::from_utf8(&[b]) {
             assert_eq!(att::is_valid_asset_id(s), expect, "byte {b:#04x}");
         }
@@ -885,7 +894,13 @@ fn asset_id_charset_edge_cases() {
         );
     }
 
-    let accept_ids = ["A", "0", "-", "---", "-A-", "Z9", "INQ-IN-2026-0001"];
+    let accept_ids = ["A", "0", "A-B", "A--B", "Z9", "INQ-IN-2026-0001"];
+    for s in ["-", "---", "-A-", "-A", "A-"] {
+        assert!(
+            !att::is_valid_asset_id(s),
+            "{s:?} accepted (leading/trailing hyphen)"
+        );
+    }
     for s in accept_ids {
         assert!(att::is_valid_asset_id(s), "{s:?} rejected");
     }

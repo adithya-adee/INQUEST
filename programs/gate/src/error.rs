@@ -32,7 +32,7 @@ pub enum GateError {
     #[msg("Attestation bytes do not match the inquest-asset v1 layout")]
     MalformedAttestation,
     /// 6009
-    #[msg("asset_id must be 1-64 bytes of [A-Z0-9-]")]
+    #[msg("asset_id must be 1-64 bytes of [A-Z0-9-], starting and ending with [A-Z0-9]")]
     InvalidAssetId,
     /// 6010
     #[msg("Config values are out of range")]

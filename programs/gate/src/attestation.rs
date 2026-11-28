@@ -15,13 +15,20 @@ use crate::error::GateError;
 // Derivations
 // ---------------------------------------------------------------------------
 
-/// True when `asset_id` is 1..=64 bytes of [A-Z0-9-].
+/// True when `asset_id` matches `^[A-Z0-9]([A-Z0-9-]{0,62}[A-Z0-9])?$`:
+/// 1..=64 bytes of [A-Z0-9-], first and last byte alphanumeric.
 pub fn is_valid_asset_id(asset_id: &str) -> bool {
     let b = asset_id.as_bytes();
-    !b.is_empty()
-        && b.len() <= MAX_ASSET_ID_LEN as usize
-        && b.iter()
-            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'-')
+    let alnum = |c: &u8| c.is_ascii_uppercase() || c.is_ascii_digit();
+    match (b.first(), b.last()) {
+        (Some(first), Some(last)) => {
+            b.len() <= MAX_ASSET_ID_LEN as usize
+                && alnum(first)
+                && alnum(last)
+                && b.iter().all(|c| alnum(c) || *c == b'-')
+        }
+        _ => false,
+    }
 }
 
 /// asset_hash = SHA-256(ASSET_HASH_DOMAIN || utf8(asset_id)).
@@ -231,6 +238,10 @@ mod tests {
         assert!(!is_valid_asset_id(""));
         assert!(!is_valid_asset_id("inq-in-2026-0001"));
         assert!(!is_valid_asset_id("INQ IN"));
+        assert!(!is_valid_asset_id("-"));
+        assert!(!is_valid_asset_id("-INQ"));
+        assert!(!is_valid_asset_id("INQ-"));
+        assert!(is_valid_asset_id("A--B"));
         assert!(!is_valid_asset_id(&"A".repeat(65)));
         assert!(is_valid_asset_id(&"A".repeat(64)));
     }

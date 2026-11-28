@@ -177,10 +177,7 @@ pub fn create_credential_ix(
 pub fn create_schema_ix(authority: &Pubkey, credential: &Pubkey, schema: &Pubkey) -> Instruction {
     let mut data = vec![IX_CREATE_SCHEMA];
     push_vec(&mut data, SCHEMA_NAME);
-    push_vec(
-        &mut data,
-        b"INQUEST verified asset: verdict, NAV, evidence root, input and code hashes",
-    );
+    push_vec(&mut data, SCHEMA_DESCRIPTION);
     push_vec(&mut data, &SCHEMA_LAYOUT);
     data.extend_from_slice(&(SCHEMA_FIELD_NAMES.len() as u32).to_le_bytes());
     for name in SCHEMA_FIELD_NAMES {

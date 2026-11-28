@@ -796,3 +796,51 @@ fn case11b_cpi_revoked_propagates_attestation_missing() {
         GateError::AttestationMissing,
     );
 }
+
+// ---------------------------------------------------------------------------
+// Pre-freeze fixes: tier range, future as_of, asset_id hyphen edges
+// ---------------------------------------------------------------------------
+
+#[test]
+fn fix_tier_zero_fails_checks() {
+    let mut g = gate();
+    let a = g.publish(&Fields {
+        tier: 0,
+        ..pass_fields()
+    });
+    assert_gate_err(g.verify(&a, ASSET_ID), GateError::ChecksNotPassed);
+
+    // Pass side: tier 1 (strongest) is accepted.
+    let b = g.publish(&Fields {
+        tier: 1,
+        ..fields_for(OTHER_ASSET_ID)
+    });
+    assert_ok(g.verify(&b, OTHER_ASSET_ID));
+}
+
+#[test]
+fn fix_future_as_of_beyond_skew_is_stale() {
+    let skew = inquest_gate::constants::MAX_FUTURE_SKEW_SECS;
+    let mut g = gate(); // clock at AS_OF
+    let a = g.publish(&Fields {
+        as_of: AS_OF + skew + 1,
+        ..pass_fields()
+    });
+    assert_gate_err(g.verify(&a, ASSET_ID), GateError::Stale);
+
+    // Pass side: exactly at the skew limit is accepted.
+    let b = g.publish(&Fields {
+        as_of: AS_OF + skew,
+        ..fields_for(OTHER_ASSET_ID)
+    });
+    assert_ok(g.verify(&b, OTHER_ASSET_ID));
+}
+
+#[test]
+fn fix_asset_id_with_edge_hyphen_is_invalid() {
+    let mut g = gate();
+    let a = g.publish(&pass_fields());
+    for bad in ["-INQ", "INQ-", "-", "---"] {
+        assert_gate_err(g.verify(&a, bad), GateError::InvalidAssetId);
+    }
+}

@@ -61,6 +61,11 @@ pub const SCHEMA_NAME: &[u8] = b"inquest-asset";
 #[constant]
 pub const SCHEMA_VERSION: u8 = 1;
 
+/// SAS schema description; part of the immutable CreateSchema bytes.
+#[constant]
+pub const SCHEMA_DESCRIPTION: &[u8] =
+    b"INQUEST verified asset: verdict, NAV, evidence root, input and code hashes";
+
 /// SAS layout type codes for schema "inquest-asset" v1, in field order:
 /// U8, U8, U32, U64, I64, VecU8, VecU8, String, String, String, String
 #[constant]
@@ -125,3 +130,7 @@ pub const OVERALL_REVIEW: u8 = 3;
 pub const TIER_STRONGEST: u8 = 1;
 #[constant]
 pub const TIER_WEAKEST: u8 = 4;
+
+/// Maximum seconds `as_of` may lie in the future (clock skew allowance).
+#[constant]
+pub const MAX_FUTURE_SKEW_SECS: i64 = 300;

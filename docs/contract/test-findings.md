@@ -114,3 +114,14 @@ Scope: `programs/gate/src/attestation.rs` and `constants.rs` (frozen), tested ag
   have needed temporary edits to frozen code.
 - 32-bit host targets. The arithmetic in `read_vec` (`off + 4`, `start + len`) is bounded by the
   buffer length after the checked `take`, so it was reviewed as overflow-free.
+
+## Resolution (pre-freeze fixes)
+
+| Finding | Resolution |
+|---|---|
+| 1. Tier 0 passes the gate | Fixed: check 7 requires `1 <= tier` (`fix_tier_zero_fails_checks`) |
+| 2. Bad discriminator error code | Gate checks owner + discriminator itself before parsing → `AttestationMissing` (case 4b) |
+| 3. Order of checks 3 and 4 | Documented in onchain-v1.md §7 (header parse → issuer → data parse) |
+| 4. Check 6 is load-bearing | Kept and documented in §7 notes |
+| 5. Hyphen-only ids | Fixed: `^[A-Z0-9]([A-Z0-9-]{0,62}[A-Z0-9])?$` (`fix_asset_id_with_edge_hyphen_is_invalid`) |
+| (gate) future `as_of` | Fixed: `as_of <= now + 300` else `Stale` (`fix_future_as_of_beyond_skew_is_stale`) |

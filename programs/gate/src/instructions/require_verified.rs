@@ -5,7 +5,8 @@ use crate::attestation::{
     parse_inquest_data,
 };
 use crate::constants::{
-    ATT_OFF_DISCRIMINATOR, CONFIG_SEED, OVERALL_PASS, SAS_ATTESTATION_DISCRIMINATOR, SAS_PROGRAM_ID,
+    ATT_OFF_DISCRIMINATOR, CONFIG_SEED, MAX_FUTURE_SKEW_SECS, OVERALL_PASS,
+    SAS_ATTESTATION_DISCRIMINATOR, SAS_PROGRAM_ID, TIER_STRONGEST,
 };
 use crate::error::GateError;
 use crate::events::Verified;
@@ -57,20 +58,23 @@ pub fn require_verified_handler(ctx: Context<RequireVerified>, asset_id: String)
     // 4. Strict data layout.
     let data = parse_inquest_data(view.data)?;
 
-    // 5. Freshness.
+    // 5. Freshness. as_of must be neither too old nor in the future (beyond
+    //    MAX_FUTURE_SKEW_SECS), or max_age_secs could be bypassed.
     let now = Clock::get()?.unix_timestamp;
     require!(view.expiry != 0 && now <= view.expiry, GateError::Expired);
     require!(
-        now.saturating_sub(data.as_of) <= config.max_age_secs,
+        now.saturating_sub(data.as_of) <= config.max_age_secs
+            && data.as_of <= now.saturating_add(MAX_FUTURE_SKEW_SECS),
         GateError::Stale
     );
 
     // 6. Asset binding inside the data.
     require!(data.asset_id == asset_id, GateError::AssetMismatch);
 
-    // 7. Verdict and policy.
+    // 7. Verdict and policy. Tier must be a real tier (1..=max_tier).
     require!(
         data.overall == OVERALL_PASS
+            && data.tier >= TIER_STRONGEST
             && data.tier <= config.max_tier
             && data.checks_bitmap & config.required_bitmap == config.required_bitmap,
         GateError::ChecksNotPassed
