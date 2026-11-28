@@ -96,7 +96,7 @@ Manifest shape:
 
 ### `POST /packs/{pack_id}/run`
 
-Runs extraction, checks C01–C07, NAV and the Merkle tree, stores the report and returns it.
+Runs extraction, checks C01–C08 (see [Checks](#checks)), NAV and the Merkle tree, stores the report and returns it.
 **Idempotent:** the same pack (same secret, same `code_hash`) gives byte-identical output every time.
 
 ```sh
@@ -120,7 +120,7 @@ Example 409 before a run:
 
 Record, salt and sibling path to `evidence_root`. URL-encode the record ID (`C:C02` becomes `C%3AC02`).
 
-Record IDs: `F:<file name>` (one per file), `C:C01` … `C:C07`, and `N:appraised_value_minor`,
+Record IDs: `F:<file name>` (one per file), `C:C01` … `C:C07` (and `C:C08` when it is in the report), and `N:appraised_value_minor`,
 `N:liabilities_minor`, `N:units`.
 
 ```sh
@@ -188,7 +188,7 @@ Map to the SAS schema `inquest-asset-v1` (plan §3.7):
 |---|---|---|---|---|
 | 1 | `overall` | u8 | `overall` | `PASS`=1, `FAIL`=2, `REVIEW`=3. Only PASS is ever published (reconcile, §3.8). |
 | 2 | `tier` | u8 | `tier` | 1 strongest .. 4 weakest. Excludes C01 (freeze v2). |
-| 3 | `checks_bitmap` | u32 | `checks_bitmap` | bit (n-1) set = Cn verified. All of C01–C07 = 127. |
+| 3 | `checks_bitmap` | u32 | `checks_bitmap` | bit (n-1) set = Cn verified. All of C01–C07 = 127; plus C08 (bit 7) = 255. |
 | 4 | `nav_total_minor` | u64 | `nav.total_minor` | **Can be negative; see below.** Integer, minor units. |
 | 5 | `as_of` | i64 | `as_of` | unix seconds |
 | 6 | `evidence_root` | 32 bytes | `evidence_root` | hex in the report; decode to 32 bytes |
@@ -214,6 +214,71 @@ Before encoding, the publisher should:
 Fields not attested on-chain: `checks` (detail lives behind the Merkle root), `nav.units`,
 `nav.per_unit_minor`, `nav.remainder_minor`, `nav.fx_rate_e8`, `unresolved`.
 
+## Checks
+
+| ID | Name | Tier | Required | Verified when |
+|---|---|---|---|---|
+| C01 | `transit_integrity` | 4 | yes | every file present and matches its manifest hash; no duplicates (excluded from `tier`) |
+| C02 | `owner_match` | 3 | yes | owner agrees on manifest, title, appraisal, insurance |
+| C03 | `asset_id_match` | 3 | yes | survey number and asset ID agree across documents |
+| C04 | `appraisal_fresh` | 3 | yes | valuation within 12 months before `as_of` |
+| C05 | `insurance_valid` | 3 | yes | policy period covers `as_of` |
+| C06 | `liabilities_match` | 3 | yes | statement within 0.5% of declared liabilities |
+| C07 | `nav_inputs` | 3 | yes | NAV inputs present; units match the register |
+| C08 | `pdf_signatures` | 1 | **no** | title, appraisal and insurance each carry a valid issuer signature (PAdES / CMS) from the trust list |
+
+### C08: PDF digital signatures
+
+C02–C07 only test that documents agree with each other, so a forger who edits every document consistently
+passes them. A valid signature from the issuer (land registry, valuer, insurer) proves the PDF came from
+them unmodified. Code: `evidence-api/src/pdfsig.ts` (verifier), `evidence-api/src/c08.ts` (the check).
+
+For every signature dictionary (`/ByteRange [a b c d]` + `/Contents <hex>`, SubFilter
+`adbe.pkcs7.detached` or `ETSI.CAdES.detached`) the verifier checks: the ByteRange covers the whole file
+except exactly the `/Contents` string (any byte after the signed ranges, e.g. an incremental update, is
+"modified after signing"); CMS SignedData is detached with one signer and signed attributes; `messageDigest`
+equals the SHA-256/384/512 of the ranges; the signature verifies (RSA PKCS#1 v1.5 or PSS, 2048+ bits;
+ECDSA P-256/P-384); the chain from the embedded certificates reaches a trusted root; every certificate on it
+is valid **at the report's `as_of`** (never the wall clock); issuers are CAs; the signer has
+digitalSignature or nonRepudiation keyUsage when keyUsage is present. Parsing is bounded (10 MiB file,
+64 KiB CMS, 8 signatures) and never throws.
+
+| Status | When |
+|---|---|
+| `verified` | title, appraisal and insurance are each signed by a trusted signer, and every signature present is valid. Sets bit 7. |
+| `failed` | any signature present (on any document) is invalid, untrusted, expired at `as_of`, or the file was modified after signing. **Forces `overall = FAIL`.** |
+| `manual_review` | some of the three are signed (all validly), some are not. Does not affect `overall`. |
+| `not_checked` | none of the three carries a signature. **C08 is then left out of `checks`**, so reports for unsigned packs are byte-identical to reports from before C08. |
+
+The `detail` names each document's outcome and the signer's subject CN, e.g.
+`title.pdf: valid, signer CN="Synthetic Land Registry"; ...`.
+
+**FAIL rule.** C08 is `required: false` and never counts towards `tier` (the clean pack stays tier 3 when
+signed). But a broken issuer signature is evidence of tampering, so `overallOf` in `packages/core` treats
+the checks in `FAIL_IF_FAILED` (only C08) like required checks for FAIL, and only for FAIL.
+
+**Documents per asset type** (`SIGNED_DOCS` in `c08.ts`): `real_estate` = title, appraisal, insurance.
+An asset type without an entry gets `not_checked`.
+
+**Trust list.** `INQUEST_TRUST_ROOTS` = path to a PEM bundle of trusted root certificates (relative paths
+resolve against the repo root). Default: `fixtures/trust/roots.pem`, the synthetic **TEST ONLY** root
+that signs the fixture packs. In production this must be the real issuers' CAs (land registry, licensed
+valuers, insurers); the test root must never be trusted there. An unreadable or invalid bundle stops the
+pipeline with an error. The trust list is configuration, like `code_hash`: the same pack verified against a
+different list can give a different C08.
+
+**Fixtures.** `fixtures/trust/` holds the synthetic PKI (made once by `pnpm --filter @inquest/evidence-api
+make-test-pki`; keys are random, so CI never re-runs it). The issuer keys in `fixtures/trust/test-keys/`
+are **public test keys**, committed on purpose. make-packs signs with RSA PKCS#1 v1.5 (deterministic) and a
+fixed signingTime, so signed packs regenerate byte-identically.
+
+| Pack | C08 | overall | tier | bitmap |
+|---|---|---|---|---|
+| `signed_clean` | verified | PASS | 3 | 255 |
+| `signed_modified_after_signing` | failed (insurance has bytes appended after signing) | FAIL | 3 | 127 |
+| `signed_untrusted` | failed (appraisal signed under a CA not in the trust list) | FAIL | 3 | 127 |
+| `signed_wrong_digest` | failed (appraisal carries title's signature) | FAIL | 3 | 127 |
+
 ## Contract changes since plan v3.2
 
 All are in `packages/core/src/schema.ts` and in `fixtures/report.schema.json`:
@@ -221,7 +286,7 @@ All are in `packages/core/src/schema.ts` and in `fixtures/report.schema.json`:
 | Change | Where | Why |
 |---|---|---|
 | `declared.units` in the manifest | manifest | C07 checks units against the unit register (gap 11). |
-| `required: boolean` on each check | `checks[]` | `overall` and `tier` only count required checks. All of C01–C07 are `true` today. |
+| `required: boolean` on each check | `checks[]` | `overall` and `tier` only count required checks. All of C01–C07 are `true`; C08 is `false`, but a failed C08 still forces FAIL (`FAIL_IF_FAILED`). |
 | `nav.remainder_minor` | `nav` | Per-unit NAV is floor division; the remainder is recorded (§3.4). |
 | `inputs_hash` = manifest without `files`, files listed separately | binding | `SHA256(0x02 ‖ canonical({manifest: <manifest minus files>, files: [[name, doc_type, sha256], ...] sorted by name}))` |
 | **C01 excluded from `tier`** (freeze v2) | `tier` | C01 (T4) only proves the bytes arrived intact. Counting it pinned every report at tier 4, so a gate with `max_tier < 4` would reject every asset. C01 still gates PASS/FAIL. The clean pack is now tier 3. |
@@ -238,7 +303,8 @@ unchanged. There is no FX conversion.
 | `fixtures/report_fail_c02.json` | tampered owner, FAIL on C02 |
 | `fixtures/vectors/merkle.json` | Merkle vectors for 1, 2, 3, 5, 8 leaves (shared with your TS verifier) |
 | `fixtures/report.schema.json` | JSON Schema exported from zod |
-| `fixtures/packs/<variant>/` | the clean pack and 7 failing variants (synthetic data) |
+| `fixtures/packs/<variant>/` | the clean pack, 7 failing variants and 4 signed C08 variants (synthetic data) |
+| `fixtures/trust/` | synthetic TEST ONLY PKI for C08: `roots.pem` (default trust list), issuer certs, public test keys |
 
 Both report fixtures were generated with `pack_secret` = 32 bytes of `0x07`, `pack_id` = `pk_fixture`, and
 `code_hash` = `bd8e8f51fe1ec51689120973243395cb18ca53bf` (the freeze v2 commit). At that commit,

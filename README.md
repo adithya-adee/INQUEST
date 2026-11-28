@@ -18,7 +18,7 @@ without a valid, fresh, passing attestation.
 
 ```
 packages/core/   shared: zod report contract, canonical JSON, Merkle, hashes   (Engineer A)
-evidence-api/    Fastify API, checks C01-C07, NAV, replay CLI, tests            (Engineer A)
+evidence-api/    Fastify API, checks C01-C08, NAV, replay CLI, tests            (Engineer A)
 fixtures/        packs.yaml, generated packs, report fixtures, JSON Schema, vectors
 docs/            evidence-api.md: API reference for the Solana layer
 programs/ tests/gate/ publisher/ cli/   Solana layer                            (Engineer B)
@@ -66,6 +66,23 @@ pnpm --filter @inquest/evidence-api start      # http://localhost:8000
 The service refuses to start without `INQUEST_CODE_HASH`, if it isn't `HEAD`, or if report-producing code
 has uncommitted changes. `INQUEST_ALLOW_DIRTY=1` overrides only the last check, for local development; it
 prints a warning and must never be used for the demo, publishing or replay.
+
+| Check | Tier | Required | Verified when |
+|---|---|---|---|
+| C01 transit integrity | 4 | yes | files match manifest hashes (excluded from tier) |
+| C02 owner match | 3 | yes | owner agrees on manifest, title, appraisal, insurance |
+| C03 asset ID match | 3 | yes | survey number and asset ID agree |
+| C04 appraisal fresh | 3 | yes | valuation within 12 months of `as_of` |
+| C05 insurance valid | 3 | yes | policy covers `as_of` |
+| C06 liabilities match | 3 | yes | statement within 0.5% of declared |
+| C07 NAV inputs | 3 | yes | NAV inputs present, units match register |
+| C08 PDF signatures | 1 | no | title, appraisal, insurance signed (PAdES/CMS) by issuers in the trust list |
+
+C08 is not required, but a **failed** C08 (a present signature that is invalid, untrusted, expired at
+`as_of`, or broken by edits after signing) forces `overall = FAIL`. Unsigned packs omit C08. The trust list
+is `INQUEST_TRUST_ROOTS` (PEM bundle); the default `fixtures/trust/roots.pem` is a synthetic TEST ONLY root,
+and the keys in `fixtures/trust/test-keys/` are **public test keys** that sign only the synthetic fixtures.
+Production must trust the real issuers' CAs instead.
 
 Full reference with examples, status codes and the report fields the publisher reads:
 **[docs/evidence-api.md](docs/evidence-api.md)**.
