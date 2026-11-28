@@ -28,10 +28,18 @@ export function checksBitmap(checks: CheckResult[]): number {
   return bm >>> 0;
 }
 
-/** PASS if every required check verified; FAIL if any failed; else REVIEW. */
+/**
+ * Overall verdict (contract freeze v2 + C08 sign-off):
+ *   FAIL   if ANY check failed, required or optional: a failed check is evidence against the
+ *          asset (e.g. a tampered issuer signature on C08).
+ *   PASS   if every REQUIRED check is verified and nothing is unresolved. Optional checks can
+ *          never block PASS: absent, not_checked, source_unavailable or manual_review are fine.
+ *   REVIEW otherwise.
+ * Only required checks count towards tierOf.
+ */
 export function overallOf(checks: CheckResult[], unresolved: string[] = []): Overall {
+  if (checks.some((c) => c.status === "failed")) return "FAIL";
   const req = checks.filter((c) => c.required);
-  if (req.some((c) => c.status === "failed")) return "FAIL";
   if (req.every((c) => c.status === "verified") && unresolved.length === 0) return "PASS";
   return "REVIEW";
 }

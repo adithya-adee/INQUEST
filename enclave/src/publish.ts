@@ -1,16 +1,17 @@
-// /publish: pull the report by pack_id from the evidence API and run the
-// publisher's reconcile with the ENCLAVE key as publisher. Same log line as
-// `inquest-publish`.
+// /publish: take the report the enclave itself computed for pack_id (sealed
+// storage, POST /packs/{id}/run) and run the publisher's reconcile with the
+// ENCLAVE key as publisher. Same log line as `inquest-publish`. Nothing is
+// fetched from outside: the operator cannot supply the report.
 import { address, type Address, type KeyPairSigner } from "@solana/kit";
 import {
   createRpcChainClient,
-  fetchReport,
+  parseReport,
   reconcile,
   requireEnv,
-  type ApiConfig,
   type ChainClient,
   type PublisherReport,
 } from "@inquest/publisher";
+import { PACK_ID_RE, type PackBackend } from "@inquest/evidence-api";
 
 export interface PublishLine {
   pack_id: string;
@@ -138,20 +139,38 @@ export function makePublisher(d: PublisherDeps): PublishFn {
   };
 }
 
-/** Env: EVIDENCE_API_URL, API_KEY, RPC_URL, [RPC_WS_URL], SAS_CREDENTIAL, SAS_SCHEMA, [GATE_PROGRAM_ID]. */
-export function publisherFromEnv(signer: KeyPairSigner, env: NodeJS.ProcessEnv = process.env): PublishFn {
-  const api: ApiConfig = {
-    baseUrl: requireEnv("EVIDENCE_API_URL", env),
-    apiKey: requireEnv("API_KEY", env),
-    fetch: timeoutFetch(DEFAULT_FETCH_TIMEOUT_MS),
+/**
+ * Reports for /publish come from the enclave's own sealed store, validated the
+ * same way as an HTTP-fetched report (publisher parseReport + pack_id check).
+ */
+export function storedReports(backend: PackBackend): (packId: string) => Promise<PublisherReport> {
+  return async (packId) => {
+    if (!PACK_ID_RE.test(packId)) throw new Error(`unknown pack ${packId}`);
+    const stored = await backend.report(packId);
+    if (!stored) {
+      throw new Error(
+        (await backend.manifest(packId)) ? `pack ${packId} has not been run; POST /packs/${packId}/run first` : `unknown pack ${packId}`,
+      );
+    }
+    const report = parseReport(JSON.parse(JSON.stringify(stored)) as unknown);
+    if (report.pack_id !== packId) throw new Error(`stored report is for pack ${report.pack_id}, not ${packId}`);
+    return report;
   };
+}
+
+/** Env: RPC_URL, [RPC_WS_URL], SAS_CREDENTIAL, SAS_SCHEMA, [GATE_PROGRAM_ID]. Reports come from `reports`. */
+export function publisherFromEnv(
+  signer: KeyPairSigner,
+  reports: (packId: string) => Promise<PublisherReport>,
+  env: NodeJS.ProcessEnv = process.env,
+): PublishFn {
   const gate = env.GATE_PROGRAM_ID?.trim();
   return makePublisher({
     signer,
     credential: address(requireEnv("SAS_CREDENTIAL", env)),
     schema: address(requireEnv("SAS_SCHEMA", env)),
     gate: gate ? address(gate) : undefined,
-    fetchReport: (id) => fetchReport(id, api),
+    fetchReport: reports,
     chain: createRpcChainClient({
       rpcUrl: requireEnv("RPC_URL", env),
       wsUrl: env.RPC_WS_URL?.trim() || undefined,

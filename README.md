@@ -21,9 +21,9 @@ card can be bought; a forged slab is blocked by the gate.
 
 ```
 packages/core/   shared: zod report contract, canonical JSON, Merkle, hashes   (Engineer A)
-evidence-api/    Fastify API, checks C01-C07, NAV, replay CLI, tests            (Engineer A)
+evidence-api/    Fastify API, checks C01-C08, NAV, replay CLI, tests            (Engineer A)
 fixtures/        packs.yaml, generated packs (packs/ real estate, collectibles/), report fixtures,
-                 JSON Schema, vectors
+                 JSON Schema, vectors, trust/ (C08 test PKI, certs only)
 docs/            evidence-api.md: API reference for the Solana layer; demo.md: local stack; web-demo.md: web demo runbook
 programs/ tests/gate/ publisher/ cli/   Solana layer                            (Engineer B)
 scripts/         setup-sas, local demo stack (local:up, local:demo, local:down), devnet:setup / devnet:demo
@@ -37,7 +37,7 @@ web/             Next.js demo frontend: collection, card, auditor, property     
                                │
                                ▼
   ┌──────────────── Evidence API ─────────────────┐
-  │ checks C01-C07 · NAV · Merkle evidence root   │   real estate or collectible,
+  │ checks C01-C08 · NAV · Merkle evidence root   │   real estate or collectible,
   │ report = inquest-report-v1 (canonical JSON)   │   same seven check slots
   └───────────────────────┬───────────────────────┘
                           │ GET /packs/{id}/report (API key)
@@ -115,6 +115,23 @@ The service refuses to start without `INQUEST_CODE_HASH`, if it isn't `HEAD`, or
 has uncommitted changes. `INQUEST_ALLOW_DIRTY=1` overrides only the last check, for local development; it
 prints a warning and must never be used for the demo, publishing or replay.
 
+| Check | Tier | Required | Verified when |
+|---|---|---|---|
+| C01 transit integrity | 4 | yes | files match manifest hashes (excluded from tier) |
+| C02 owner match | 3 | yes | owner agrees on manifest, title, appraisal, insurance |
+| C03 asset ID match | 3 | yes | survey number and asset ID agree |
+| C04 appraisal fresh | 3 | yes | valuation within 12 months of `as_of` |
+| C05 insurance valid | 3 | yes | policy covers `as_of` |
+| C06 liabilities match | 3 | yes | statement within 0.5% of declared |
+| C07 NAV inputs | 3 | yes | NAV inputs present, units match register |
+| C08 PDF signatures | 1 | no | issuer documents (real estate: title, appraisal, insurance; collectible: grading certificate, vault receipt, vault insurance) signed (PAdES/CMS) by issuers in the trust list |
+
+C08 is not required, but a **failed** C08 (a present signature that is invalid, untrusted, expired at
+`as_of`, or broken by edits after signing) forces `overall = FAIL`. Unsigned packs omit C08. The trust list
+is the committed `fixtures/trust/roots.pem` (covered by `code_hash`; no env override), a synthetic TEST ONLY root,
+and the signed test packs are committed as built (their TEST signing keys are never committed).
+Production must trust the real issuers' CAs instead.
+
 Full reference with examples, status codes and the report fields the publisher reads:
 **[docs/evidence-api.md](docs/evidence-api.md)**.
 
@@ -125,7 +142,7 @@ IDs, tiers, required flags and bitmap), so the report shape is identical; only t
 source documents differ. A collectible pack holds a purchase invoice, grading certificate, vault custody receipt,
 price appraisal, vault insurance, lien statement and fractional share register. C03 is where a forged grading
 slab is caught: its certificate number doesn't match the vault receipt. See
-[docs/evidence-api.md#asset-types](docs/evidence-api.md#asset-types) for the check-by-check table.
+[docs/evidence-api.md#asset-types](docs/evidence-api.md#asset-types) for the check-by-check table. C08 applies to both asset types (see above); unsigned packs of either type omit it.
 
 Every card, card set, grading service, vault and company in the collectible fixtures is invented.
 

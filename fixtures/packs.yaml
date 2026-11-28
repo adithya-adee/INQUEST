@@ -64,6 +64,12 @@ variants:
   undisclosed_lien:  { 'docs.liabilities\.pdf.fields.Total Outstanding': "INR 4,000,000.00" }
   unit_mismatch:     { 'docs.unit_register\.pdf.fields.Total Units': "1200" }
 
+  # C08 (PDF signatures). Signed with the TEST ONLY PKI in fixtures/trust/ (see sign-packs.ts).
+  signed_clean:                  { "$sign": &issuers { title.pdf: land_registry, appraisal.pdf: valuer, insurance.pdf: insurer } }
+  signed_modified_after_signing: { "$sign": *issuers, "$append_after_signing": insurance.pdf }
+  signed_untrusted:              { "$sign": { title.pdf: land_registry, appraisal.pdf: untrusted_valuer, insurance.pdf: insurer } }
+  signed_wrong_digest:           { "$sign": *issuers, "$contents_from": { appraisal.pdf: title.pdf } }
+
 # Graded trading-card collectibles. Same seven check slots as real estate.
 # Every name here is invented: the creatures, the card set, the grading
 # service, the vault, the insurer and every company. SYNTHETIC SAMPLE DATA.

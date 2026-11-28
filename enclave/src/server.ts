@@ -1,11 +1,12 @@
 // Enclave HTTP API (shared contract with the local demo stack):
-//   GET  /health       -> {ok:true}
+//   GET  /health       -> {ok:true, status:"ok", code_hash}  (superset of the evidence API's)
 //   GET  /attestation  -> {pubkey, code_hash, report_data_hex, quote_hex, event_log,
 //                          measurement_hex, doc_hash_hex, platform: 5}
 //   POST /publish      body {pack_id} -> publisher JSON log line
 //                      requires Authorization: Bearer <ENCLAVE_PUBLISH_TOKEN>
 // The enclave never accepts a report in the request body: only pack_id.
 // /health and /attestation are public; /publish is disabled (503) without a token.
+// Any other path goes to `fallback` when given (the evidence API routes, service.ts).
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { PACK_ID_RE } from "@inquest/publisher";
@@ -24,6 +25,8 @@ export interface ServerDeps {
   publishToken?: string | undefined;
   /** Max publishes running or queued at once; beyond that 429 (default 8). */
   maxInFlight?: number;
+  /** Handles every path that is not /health, /attestation or /publish. */
+  fallback?: (req: IncomingMessage, res: ServerResponse) => void;
 }
 
 const digest = (s: string) => createHash("sha256").update(s, "utf8").digest();
@@ -94,7 +97,9 @@ export function handler(deps: ServerDeps) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     try {
       const path = new URL(req.url ?? "/", "http://localhost").pathname;
-      if (path === "/health" && req.method === "GET") return send(res, 200, { ok: true });
+      if (path === "/health" && req.method === "GET") {
+        return send(res, 200, { ok: true, status: "ok", code_hash: deps.attestation.code_hash });
+      }
       if (path === "/attestation" && req.method === "GET") return send(res, 200, deps.attestation);
       if (path === "/publish" && req.method === "POST") {
         if (deps.publishToken === undefined) throw new HttpError(503, "publish disabled: ENCLAVE_PUBLISH_TOKEN not set");
@@ -117,6 +122,7 @@ export function handler(deps: ServerDeps) {
         }
       }
       if (["/health", "/attestation", "/publish"].includes(path)) throw new HttpError(405, "method not allowed");
+      if (deps.fallback) return deps.fallback(req, res);
       throw new HttpError(404, "not found");
     } catch (e) {
       if (e instanceof HttpError) return send(res, e.status, { error: e.message });

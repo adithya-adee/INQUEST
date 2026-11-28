@@ -2,20 +2,28 @@
   "name": "@inquest/evidence-api",
   "version": "0.1.0",
   "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./src/*": "./src/*.ts"
+  },
   "scripts": {
     "start": "tsx src/server.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "make-packs": "tsx scripts/make-packs.ts && tsx scripts/make-reports.ts",
     "validate-fixtures": "tsx scripts/validate-fixtures.ts",
+    "make-test-pki": "tsx scripts/make-test-pki.ts",
     "make-vectors": "tsx scripts/make-attestation-vector.ts"
   },
   "dependencies": {
     "@fastify/multipart": "10.1.8",
     "@inquest/core": "workspace:*",
     "@inquest/publisher": "workspace:*",
+    "asn1js": "3.0.6",
     "fastify": "5.12.8",
     "pdf-lib": "^1.17.1",
+    "pkijs": "3.4.0",
     "unpdf": "^1.9.1",
     "yaml": "^2.6.0"
   },

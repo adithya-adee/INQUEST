@@ -11,6 +11,8 @@ export const PATHS = {
   keys: join(LOCALNET_DIR, "keys"),
   logs: join(LOCALNET_DIR, "logs"),
   data: join(LOCALNET_DIR, "data"),
+  /** Enclave mode: the enclave's sealed pack storage (ciphertext only). */
+  enclaveData: join(LOCALNET_DIR, "enclave-data"),
   env: join(LOCALNET_DIR, "env"),
   pids: join(LOCALNET_DIR, "pids.json"),
   state: join(LOCALNET_DIR, "demo-state.json"),
