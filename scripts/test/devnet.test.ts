@@ -1,7 +1,7 @@
 // devnet:setup / devnet:demo pure parts: cluster guard, RPC retry/fallback,
 // idempotent setup decisions (pinned against real SAS + gate bytes in LiteSVM),
 // links.md rendering, args/env parsing and key loading. No network.
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createKeyPairSignerFromPrivateKeyBytes, lamports, type Address, type Instruction, type KeyPairSigner } from "@solana/kit";
@@ -13,7 +13,7 @@ import { RpcError, RpcHttpError, RpcPool, backoffMs, isTransient } from "../devn
 import { CONFIG_LEN, decideConfig, decideCredential, decideSchema, decodeConfig, type WantConfig } from "../devnet/setup-plan.js";
 import { renderLinksMd, txUrl, addressUrl, type LinksData } from "../devnet/links.js";
 import { DEFAULT_RPC_URL, UsageError, formatSol, keyLoadReason, keyPaths, loadRoleKeys, parseDevnetArgs } from "../devnet/args.js";
-import { DEVNET_ENV_KEYS, formatDevnetEnv, readDevnetEnv } from "../devnet/env.js";
+import { DEVNET_ENV_KEYS, WEB_DEVNET_HINT, formatDevnetEnv, portableKeyPath, readDevnetEnv } from "../devnet/env.js";
 import { gateIx, initConfigIx, setEnclavePolicyIx } from "../local/gate-ix.js";
 import { changeAuthorizedSignersIx } from "../local/sas-signers.js";
 import { PATHS } from "../local/paths.js";
@@ -339,6 +339,27 @@ describe("devnet args and env", () => {
     expect(() => readDevnetEnv(join(dir, "env"))).toThrow(/pnpm devnet:setup/);
     writeFileSync(join(dir, "env"), text);
     expect(readDevnetEnv(join(dir, "env"))).toEqual(vals);
+  });
+
+  it("key paths in .devnet/env are absolute, so web/ (INQUEST_ENV_FILE) resolves the same files", () => {
+    expect(portableKeyPath("keys/admin.json", "/repo")).toBe("/repo/keys/admin.json");
+    expect(portableKeyPath("./k.json", "/repo")).toBe("/repo/k.json");
+    expect(portableKeyPath("/abs/k.json", "/repo")).toBe("/abs/k.json");
+    expect(portableKeyPath("~/.config/inquest/admin.json", "/repo")).toBe("~/.config/inquest/admin.json");
+  });
+
+  it(".devnet/env names every chain-mode variable the web UI reads (web/.env.example)", () => {
+    const example = readFileSync(new URL("../../web/.env.example", import.meta.url), "utf8");
+    const webChainKeys = ["RPC_URL", "SAS_CREDENTIAL", "SAS_SCHEMA", "GATE_PROGRAM_ID", "PUBLISHER_KEYPAIR", "CALLER_KEYPAIR"];
+    for (const k of webChainKeys) {
+      expect(example, `web/.env.example lost ${k}`).toMatch(new RegExp(`^${k}=`, "m"));
+      expect(DEVNET_ENV_KEYS as readonly string[]).toContain(k);
+    }
+    // The web's own API key never comes from .devnet/env; the hint says so.
+    expect(DEVNET_ENV_KEYS as readonly string[]).not.toContain("API_KEY");
+    expect(WEB_DEVNET_HINT).toMatch(/CHAIN_MODE=chain/);
+    expect(WEB_DEVNET_HINT).toMatch(/INQUEST_ENV_FILE=\.\.\/\.devnet\/env/);
+    expect(WEB_DEVNET_HINT).toMatch(/API_KEY=/);
   });
 
   it("formats SOL", () => {

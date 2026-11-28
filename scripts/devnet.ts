@@ -40,7 +40,7 @@ import {
   type RoleKeys,
 } from "./devnet/args.js";
 import type { Cluster } from "./devnet/cluster.js";
-import { formatDevnetEnv, readDevnetEnv } from "./devnet/env.js";
+import { WEB_DEVNET_HINT, formatDevnetEnv, portableKeyPath, readDevnetEnv } from "./devnet/env.js";
 import { addressUrl, renderLinksMd, txUrl, type LinkedTx } from "./devnet/links.js";
 import { RpcPool, TxFailedError, isTransient, poolChainClient, sendAndPoll, sendOk } from "./devnet/rpc.js";
 import { decideConfig, decideCredential, decideSchema, type WantConfig } from "./devnet/setup-plan.js";
@@ -227,9 +227,9 @@ async function setup(ctx: Ctx): Promise<void> {
       SAS_CREDENTIAL: plan.credential,
       SAS_SCHEMA: plan.schema,
       GATE_CONFIG: config,
-      ADMIN_KEYPAIR: paths.admin,
-      PUBLISHER_KEYPAIR: paths.publisher,
-      CALLER_KEYPAIR: paths.caller,
+      ADMIN_KEYPAIR: portableKeyPath(paths.admin, REPO_ROOT),
+      PUBLISHER_KEYPAIR: portableKeyPath(paths.publisher, REPO_ROOT),
+      CALLER_KEYPAIR: portableKeyPath(paths.caller, REPO_ROOT),
     }),
   );
   // Keep the setup transactions of earlier runs (same cluster + credential) for links.md.
@@ -239,6 +239,8 @@ async function setup(ctx: Ctx): Promise<void> {
   say(`    wrote ${DEVNET_PATHS.env}`);
   say("");
   say(`devnet setup done (${sent.length ? `${sent.length} transaction(s) sent` : "nothing to do: already set up"}). next: pnpm devnet:demo`);
+  say("");
+  say(WEB_DEVNET_HINT);
 }
 
 // --- demo --------------------------------------------------------------------------

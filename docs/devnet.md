@@ -75,9 +75,29 @@ pnpm devnet:setup
    `ChangeAuthorizedSigners` for the credential) with the admin key. A Config whose admin is another key cannot be
    changed from here. SAS schemas are immutable, so a differing schema is always an error.
 5. Writes `.devnet/env` (git-ignored, not secret): `RPC_URL`, `CLUSTER_GENESIS`, program IDs, `SAS_CREDENTIAL`,
-   `SAS_SCHEMA`, `GATE_CONFIG` and the three key **paths**.
+   `SAS_SCHEMA`, `GATE_CONFIG` and the three key **paths** (made absolute, `~/` kept, so the file reads the
+   same from the repo root and from `web/`). It ends by printing the web UI settings below.
 
 Re-running setup is safe: a second run sends nothing.
+
+### Point the web UI at devnet
+
+The web UI's chain mode reads the same variable names (`RPC_URL`, `SAS_CREDENTIAL`, `SAS_SCHEMA`,
+`GATE_PROGRAM_ID`, `PUBLISHER_KEYPAIR`, `CALLER_KEYPAIR`; see `web/.env.example`), so it can read `.devnet/env`
+directly. In `web/.env.local`:
+
+```sh
+CHAIN_MODE=chain
+INQUEST_ENV_FILE=../.devnet/env    # relative to web/; its values override web/.env.local
+API_KEY=<your evidence API key>    # not in .devnet/env: the same API_KEY your evidence API runs with
+EVIDENCE_API_URL=http://localhost:8000
+```
+
+Then start the evidence API and the web server as in the README's web demo quickstart. `RPC_URL` is not
+localhost, so the web labels the cluster devnet and links Explorer with `?cluster=devnet`. The publisher key
+signs (`PUBLISH_MODE=direct`, the default): devnet runs enclave policy 0, so no `ENCLAVE_RECORD` is needed.
+The extra keys in `.devnet/env` (`ADMIN_KEYPAIR`, `CLUSTER_GENESIS`, `GATE_CONFIG`, ...) are ignored by the web.
+Every publish and purchase is a real devnet transaction paid by the publisher and caller keys.
 
 ## 5. Demo
 

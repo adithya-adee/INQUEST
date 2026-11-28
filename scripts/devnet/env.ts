@@ -1,6 +1,7 @@
 // .devnet/env: non-secret settings written by devnet:setup, read by devnet:demo.
 // Key PATHS only (never key bytes), and no API key or pack secret.
 import { readFileSync } from "node:fs";
+import { isAbsolute, resolve } from "node:path";
 import { formatEnvFile, parseEnvFile, type EnvMap } from "../local/env-file.js";
 
 export const DEVNET_ENV_KEYS = [
@@ -30,6 +31,22 @@ export function formatDevnetEnv(vars: Partial<Record<DevnetEnvKey, string>>): st
   }
   return formatEnvFile(out, "INQUEST devnet settings (pnpm devnet:setup). Not secret: key file PATHS only.");
 }
+
+/**
+ * A key path as written to .devnet/env: absolute (or ~/...), so the file means the same from the
+ * repo root (devnet:demo) and from web/ (the web UI reads it through INQUEST_ENV_FILE).
+ */
+export function portableKeyPath(p: string, cwd: string): string {
+  return p === "~" || p.startsWith("~/") || isAbsolute(p) ? p : resolve(cwd, p);
+}
+
+/** What the web UI needs to run CHAIN_MODE=chain against this .devnet/env (docs/devnet.md). */
+export const WEB_DEVNET_HINT = [
+  "web UI on this cluster: in web/.env.local set",
+  "  CHAIN_MODE=chain",
+  "  INQUEST_ENV_FILE=../.devnet/env    # RPC_URL, SAS_CREDENTIAL, SAS_SCHEMA, GATE_PROGRAM_ID, PUBLISHER_KEYPAIR, CALLER_KEYPAIR",
+  "  API_KEY=<your evidence API key>    # never in .devnet/env; run the evidence API with the same key",
+].join("\n");
 
 export function readDevnetEnv(path: string): EnvMap {
   let text: string;
