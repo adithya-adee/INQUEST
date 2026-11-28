@@ -255,8 +255,9 @@ The `detail` names each document's outcome and the signer's subject CN, e.g.
 `title.pdf: valid, signer CN="Synthetic Land Registry"; ...`.
 
 **FAIL rule.** C08 is `required: false` and never counts towards `tier` (the clean pack stays tier 3 when
-signed). But a broken issuer signature is evidence of tampering, so `overallOf` in `packages/core` treats
-the checks in `FAIL_IF_FAILED` (only C08) like required checks for FAIL, and only for FAIL.
+signed). `overallOf` in `packages/core`: **any failed check, required or optional, forces FAIL** (a broken
+issuer signature is evidence of tampering); optional checks can never block PASS by being absent,
+`not_checked`, `source_unavailable` or `manual_review`.
 
 **Documents per asset type** (`SIGNED_DOCS` in `c08.ts`): `real_estate` = title, appraisal, insurance.
 An asset type without an entry gets `not_checked`.
@@ -289,7 +290,7 @@ All are in `packages/core/src/schema.ts` and in `fixtures/report.schema.json`:
 | Change | Where | Why |
 |---|---|---|
 | `declared.units` in the manifest | manifest | C07 checks units against the unit register (gap 11). |
-| `required: boolean` on each check | `checks[]` | `overall` and `tier` only count required checks. All of C01–C07 are `true`; C08 is `false`, but a failed C08 still forces FAIL (`FAIL_IF_FAILED`). |
+| `required: boolean` on each check | `checks[]` | `overall` and `tier` only count required checks. All of C01–C07 are `true`; C08 is `false`. Any `failed` check (required or not) forces FAIL; optional checks never block PASS. |
 | `nav.remainder_minor` | `nav` | Per-unit NAV is floor division; the remainder is recorded (§3.4). |
 | `inputs_hash` = manifest without `files`, files listed separately | binding | `SHA256(0x02 ‖ canonical({manifest: <manifest minus files>, files: [[name, doc_type, sha256], ...] sorted by name}))` |
 | **C01 excluded from `tier`** (freeze v2) | `tier` | C01 (T4) only proves the bytes arrived intact. Counting it pinned every report at tier 4, so a gate with `max_tier < 4` would reject every asset. C01 still gates PASS/FAIL. The clean pack is now tier 3. |

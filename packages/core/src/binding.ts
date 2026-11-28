@@ -29,17 +29,17 @@ export function checksBitmap(checks: CheckResult[]): number {
 }
 
 /**
- * Non-required checks whose `failed` still forces overall = FAIL. C08 (PDF signatures) is not
- * required, so an unsigned pack can PASS, but a present signature that is invalid, untrusted,
- * expired or broken by later edits is evidence of tampering. Their other statuses never
- * affect overall, and they never count towards tierOf.
+ * Overall verdict (contract freeze v2 + C08 sign-off):
+ *   FAIL   if ANY check failed, required or optional: a failed check is evidence against the
+ *          asset (e.g. a tampered issuer signature on C08).
+ *   PASS   if every REQUIRED check is verified and nothing is unresolved. Optional checks can
+ *          never block PASS: absent, not_checked, source_unavailable or manual_review are fine.
+ *   REVIEW otherwise.
+ * Only required checks count towards tierOf.
  */
-export const FAIL_IF_FAILED: ReadonlySet<string> = new Set(["C08"]);
-
-/** PASS if every required check verified; FAIL if any required or FAIL_IF_FAILED check failed; else REVIEW. */
 export function overallOf(checks: CheckResult[], unresolved: string[] = []): Overall {
+  if (checks.some((c) => c.status === "failed")) return "FAIL";
   const req = checks.filter((c) => c.required);
-  if (checks.some((c) => c.status === "failed" && (c.required || FAIL_IF_FAILED.has(c.id)))) return "FAIL";
   if (req.every((c) => c.status === "verified") && unresolved.length === 0) return "PASS";
   return "REVIEW";
 }

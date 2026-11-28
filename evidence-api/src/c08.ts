@@ -7,7 +7,7 @@
 //   verified     every document type in SIGNED_DOCS is signed by a trusted signer, and every
 //                signature present anywhere in the pack is valid
 //   failed       any signature present is invalid, untrusted, expired at as_of, or the file was
-//                modified after signing (forces overall FAIL via FAIL_IF_FAILED in core)
+//                modified after signing (forces overall FAIL: any failed check does, see overallOf in core)
 //   not_checked  none of the SIGNED_DOCS documents carries a signature (or no policy for the
 //                asset type)
 //   manual_review  some but not all of them are signed, all validly
