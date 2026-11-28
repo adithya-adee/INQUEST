@@ -8,6 +8,8 @@ id.json
 keypairs/
 *.key
 *.pem
+# Exception: synthetic C08 test PKI (public TEST-ONLY certs and keys; see fixtures/trust/README.md)
+!fixtures/trust/**/*.pem
 
 # node
 node_modules/
