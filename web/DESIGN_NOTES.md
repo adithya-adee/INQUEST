@@ -208,5 +208,5 @@ Rejected:
   never both; Publish to Solana is the mint button once a report is in.
 
 Trade-offs: the slab in the /demo pane is smaller (~165px wide) so Publish fits; in chain mode the
-publish result adds transaction links, which can push the bottom of the On Solana panel a few
-pixels past the pane after publishing (the button and result line stay in view).
+publish result adds transaction links; not measured in chain mode, but the button and the result
+line are above the links, so they stay in view.
