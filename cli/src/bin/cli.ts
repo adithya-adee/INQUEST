@@ -1,5 +1,6 @@
 // inquest-cli derive --asset <id> [--admin <pubkey>]
 // inquest-cli check  --asset <id> [--rpc <url>] [--simulate]
+// inquest-cli proof  --pack <id> --record <id> (--root <hex> | --asset <id> [--rpc <url>])  (see proof-cmd.ts)
 // Env: SAS_CREDENTIAL + SAS_SCHEMA (or --admin), RPC_URL, CALLER_KEYPAIR (fee payer), [GATE_PROGRAM_ID].
 import { parseArgs } from "node:util";
 import {
@@ -23,9 +24,11 @@ import {
   type Derivation,
 } from "@inquest/publisher";
 import { describeGateError, requireVerifiedIx } from "../gate.js";
+import { PROOF_USAGE, runProofCommand } from "../proof-cmd.js";
 
 const USAGE = `usage: inquest-cli derive --asset <id> [--admin <pubkey>]
-       inquest-cli check  --asset <id> [--admin <pubkey>] [--rpc <url>] [--simulate]`;
+       inquest-cli check  --asset <id> [--admin <pubkey>] [--rpc <url>] [--simulate]
+${PROOF_USAGE}`;
 
 function print(obj: unknown): void {
   console.log(JSON.stringify(obj, null, 2));
@@ -46,6 +49,7 @@ async function resolve(assetId: string, admin: string | undefined, gate: Address
 
 async function main(): Promise<number> {
   const [cmd, ...rest] = process.argv.slice(2).filter((a) => a !== "--");
+  if (cmd === "proof") return runProofCommand(rest);
   const { values } = parseArgs({
     args: rest,
     strict: true,
