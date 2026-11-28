@@ -2,12 +2,22 @@
   "name": "inquest",
   "private": true,
   "license": "MIT",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",
     "test": "pnpm -r --if-present test",
-    "lint": "pnpm -r --if-present lint",
+    "lint": "eslint .",
     "typecheck": "pnpm -r --if-present typecheck",
-    "secrets": "gitleaks git --redact -v"
-  }
+    "secrets": "gitleaks git --redact -v",
+    "setup-sas": "pnpm --filter @inquest/publisher setup-sas"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.14.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2"
+  },
+  "type": "module"
 }

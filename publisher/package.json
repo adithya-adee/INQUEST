@@ -1,0 +1,27 @@
+{
+  "name": "@inquest/publisher",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "exports": { ".": "./src/index.ts" },
+  "bin": { "inquest-publish": "./bin/inquest-publish.mjs" },
+  "scripts": {
+    "publish:pack": "tsx src/bin/publish.ts",
+    "setup-sas": "tsx ../scripts/setup-sas.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@solana/kit": "8.6.0",
+    "tsx": "4.23.15",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.21",
+    "litesvm": "1.6.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

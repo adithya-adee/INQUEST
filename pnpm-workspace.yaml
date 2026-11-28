@@ -4,3 +4,6 @@ packages:
   - publisher
   - cli
   - tests/gate
+
+allowBuilds:
+  esbuild: true
