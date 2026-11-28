@@ -14,7 +14,8 @@ RUN case "$INQUEST_CODE_HASH" in \
 ENV INQUEST_CODE_HASH=${INQUEST_CODE_HASH} \
     NODE_ENV=production \
     ENCLAVE_HOST=0.0.0.0 \
-    ENCLAVE_PORT=8787
+    ENCLAVE_PORT=8787 \
+    ENCLAVE_DATA_DIR=/data
 
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
@@ -31,8 +32,13 @@ COPY scripts/package.json scripts/
 RUN pnpm install --frozen-lockfile --ignore-scripts --prod --filter "@inquest/enclave..."
 
 COPY packages/core/src packages/core/src
+COPY evidence-api/src evidence-api/src
 COPY publisher/src publisher/src
 COPY enclave/src enclave/src
+
+# Sealed pack storage (ciphertext only; the key never leaves the TEE). Mounted
+# as a persistent volume by the compose.
+RUN mkdir -p /data && chown node:node /data && chmod 700 /data
 
 # Non-root by default. The enclave needs read+write on the dstack socket
 # (/var/run/dstack.sock, mounted by the compose). At startup it checks this and

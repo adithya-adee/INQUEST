@@ -10,8 +10,8 @@
 #   phala deploy -n inquest-enclave -c .dstack/deploy/docker-compose.yml -e .env --wait
 #
 # The image is built separately (enclave/Dockerfile). Runtime env names below are
-# passed through from the sealed env file; they are data inputs (API URL/key,
-# RPC, SAS addresses, publish token), not code.
+# passed through from the sealed env file; they are data inputs (API key for
+# /report and /proof, RPC, SAS addresses, publish token), not code.
 services:
   inquest-enclave:
     image: inquest-enclave@sha256:0000000000000000000000000000000000000000000000000000000000000000
@@ -19,13 +19,14 @@ services:
       - "8787:8787"
     volumes:
       - /var/run/dstack.sock:/var/run/dstack.sock
+      # sealed pack storage: AES-256-GCM ciphertext under a key derived in the TEE
+      - inquest-data:/data
     # The image runs as uid 1000 (node). If the enclave exits with "dstack socket
     # ... is not readable/writable", the platform socket is root-only: uncomment
     # ONE of these (group_add preferred), then re-render the compose.
     # group_add: ["<gid of /var/run/dstack.sock>"]
     # user: "0:0"
     environment:
-      - EVIDENCE_API_URL
       - API_KEY
       - RPC_URL
       - RPC_WS_URL
@@ -34,3 +35,6 @@ services:
       - GATE_PROGRAM_ID
       - ENCLAVE_PUBLISH_TOKEN
     restart: unless-stopped
+
+volumes:
+  inquest-data:
