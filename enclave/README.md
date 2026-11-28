@@ -24,7 +24,7 @@ quote's `code_hash` covers the checks, the NAV and the Merkle tree:
 
 ```
 sponsor ── POST /packs (manifest + PDFs) ──► enclave ─┬─ evidence pipeline (evidence-api, unchanged):
-                                                      │    ingest, extraction, checks C01-C07, NAV, Merkle
+                                                      │    ingest, extraction, checks, NAV, Merkle
                                                       ├─ sealed storage: manifest, PDFs, pack_secret, report
                                                       │    as AES-256-GCM ciphertext under a TEE-derived key
         POST /packs/{id}/run ──────────────────────►  ├─ report (deterministic, code_hash = INQUEST_CODE_HASH)
@@ -36,7 +36,9 @@ sponsor ── POST /packs (manifest + PDFs) ──► enclave ─┬─ evidenc
   `buildPackApp` over a `PackBackend`, and `runStoredPack`. The enclave
   supplies the storage, so nothing is copied or forked. Same pack, same
   `pack_secret` and same `code_hash` give byte-identical reports: tests check
-  `fixtures/report_pass.json` and `report_fail_c02.json` byte for byte.
+  `fixtures/report_pass.json` and `report_fail_c02.json` byte for byte, and the
+  collectible packs (`fixtures/collectibles/cindermaw/`) uploaded over HTTP
+  reproduce `report_collectible_pass.json` and `report_collectible_fail_c03.json`.
 - **Publish:** `POST /publish` reads the report the enclave stored for that
   `pack_id`. There is no `EVIDENCE_API_URL` and no outbound fetch, so an
   operator cannot hand the enclave a report to sign.
@@ -63,12 +65,14 @@ sponsor ── POST /packs (manifest + PDFs) ──► enclave ─┬─ evidenc
   data migration with that in mind.
 
 **Verdict inputs belong in the image.** Anything that changes verdicts must be
-measured, so it ships in the image and never comes from the sealed env. The PDF
-signature trust list from PR #12 (C08, `INQUEST_TRUST_ROOTS`) is one example:
-once #12 lands, the Dockerfile copies the bundle into the image and sets
-`INQUEST_TRUST_ROOTS` there (see the comment in `enclave/Dockerfile`).
-`INQUEST_TRUST_ROOTS` is not in the compose env allow-list, so the
-unmeasured env cannot swap the trust list. The in-process pipeline runs
+measured, so it ships in the image and never comes from the sealed env. The C08
+PDF signature trust list (`fixtures/trust/roots.pem`) is one example: it is
+committed code, covered by `code_hash`, and evidence-api loads it only from that
+path (there is no env override). The Dockerfile copies `fixtures/` and
+`Dockerfile.dockerignore` keeps only `fixtures/trust/roots.pem` and the public
+certificates in `fixtures/trust/certs/`, so the list is part of the measured
+image and no test key enters the build. The compose env allow-list still
+rejects any trust-list variable, so the unmeasured env cannot swap it. The in-process pipeline runs
 evidence-api's own `ingest`/`runPipeline`, so new `PackFile` fields and
 checks arrive with no enclave change.
 

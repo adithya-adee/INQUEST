@@ -232,6 +232,10 @@ and `/run`, and `inquest-cli proof` (with `API_KEY`), all go to the enclave. It 
 pipeline locally from the documents and the returned `pack_secret` and compares the result with the
 chain, as before. Default mode (no `ENCLAVE_URL`) is unchanged.
 
+The enclave runs evidence-api's pipeline in-process, so property and collectible packs both work. The
+C08 PDF signature trust list (`fixtures/trust/roots.pem`) is part of the code: `code_hash` covers it,
+the enclave image ships it (`enclave/Dockerfile`), and no env variable can replace it.
+
 The enclave service answers (same paths and status codes as [docs/evidence-api.md](evidence-api.md) for the
 evidence routes):
 

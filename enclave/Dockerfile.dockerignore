@@ -9,3 +9,16 @@
 .dstack
 target
 programs
+# web/: only its manifest (pnpm --frozen-lockfile wants every importer).
+web/*
+!web/package.json
+# fixtures/: only the C08 trust list (public certificates) enters the image.
+fixtures/*
+!fixtures/trust
+fixtures/trust/*
+!fixtures/trust/roots.pem
+!fixtures/trust/certs
+fixtures/trust/test-keys
+**/*.key
+**/*-key.pem
+**/*.p12

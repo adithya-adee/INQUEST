@@ -29,6 +29,7 @@ COPY cli/package.json cli/
 COPY publisher/package.json publisher/
 COPY enclave/package.json enclave/
 COPY scripts/package.json scripts/
+COPY web/package.json web/
 RUN pnpm install --frozen-lockfile --ignore-scripts --prod --filter "@inquest/enclave..."
 
 COPY packages/core/src packages/core/src
@@ -36,11 +37,14 @@ COPY evidence-api/src evidence-api/src
 COPY publisher/src publisher/src
 COPY enclave/src enclave/src
 
-# PDF signature trust list (PR #12, C08): when it lands, ship the bundle IN the
-# image so it is covered by the measurement, never via the sealed env:
-#   COPY fixtures/trust/roots.pem /app/trust/roots.pem
-#   ENV INQUEST_TRUST_ROOTS=/app/trust/roots.pem
-# (INQUEST_TRUST_ROOTS is deliberately not in the compose env allow-list.)
+# C08 PDF signature trust list. It is part of the code (code_hash covers it), so it
+# ships IN the measured image and is never read from the sealed env. Copying the
+# whole directory keeps this build working whether or not fixtures/trust/ exists
+# yet: enclave/Dockerfile.dockerignore drops everything under fixtures/ except
+# fixtures/trust/roots.pem and fixtures/trust/certs/ (public certificates only;
+# test keys never enter the build context). evidence-api loads
+# /app/fixtures/trust/roots.pem.
+COPY fixtures/ fixtures/
 
 # Sealed pack storage (ciphertext only; the key never leaves the TEE). Mounted
 # as a persistent volume by the compose.
