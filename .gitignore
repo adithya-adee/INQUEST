@@ -21,6 +21,7 @@ target/
 .anchor/
 test-ledger/
 .localnet/
+.devnet/
 **/*.rs.bk
 
 # runtime data
