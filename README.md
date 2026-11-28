@@ -5,7 +5,10 @@ Document verification and evidence-backed NAV for real-world assets, enforced on
 An evidence API turns an evidence pack (PDFs plus a manifest) into a check log, a NAV and a Merkle
 evidence root. It handles two asset types: real estate and graded trading-card collectibles. A Solana layer publishes that result as a Solana Attestation Service (SAS) attestation,
 and a gate program exposes `require_verified(asset_id)`, which any Solana app can call to refuse an asset
-without a valid, fresh, passing attestation.
+without a valid, fresh, passing attestation. A web demo shows the whole loop on a graded card: a verified
+card can be bought; a forged slab is blocked by the gate.
+
+![A verified card: seven checks passed, NAV computed, attestation published, purchase allowed](docs/images/verified.png)
 
 > **Synthetic sample data.** Every evidence pack in this repository (`fixtures/`) is synthetic sample
 > data. It does not describe a real asset, company or person.
@@ -21,10 +24,40 @@ packages/core/   shared: zod report contract, canonical JSON, Merkle, hashes   (
 evidence-api/    Fastify API, checks C01-C07, NAV, replay CLI, tests            (Engineer A)
 fixtures/        packs.yaml, generated packs (packs/ real estate, collectibles/), report fixtures,
                  JSON Schema, vectors
-docs/            evidence-api.md: API reference for the Solana layer
+docs/            evidence-api.md: API reference for the Solana layer; DEMO.md: recording runbook
 programs/ tests/gate/ publisher/ cli/   Solana layer                            (Engineer B)
 scripts/         setup-sas, local demo stack (local:up, local:demo, local:down)
+web/             Next.js demo frontend: collection, card, auditor, property     (shared)
 ```
+
+## Architecture
+
+```
+                  evidence pack (manifest + PDFs)
+                               │
+                               ▼
+  ┌──────────────── Evidence API ─────────────────┐
+  │ checks C01-C07 · NAV · Merkle evidence root   │   real estate or collectible,
+  │ report = inquest-report-v1 (canonical JSON)   │   same seven check slots
+  └───────────────────────┬───────────────────────┘
+                          │ GET /packs/{id}/report (API key)
+                          ▼
+                     Publisher ──SAS create / close──▶ SAS attestation (inquest-asset v1)
+                                                              ▲ reads
+          buyer's app ──require_verified(asset_id)──▶ Gate program ── PASS or named error
+
+  web/ (Next.js) drives the same loop from a browser: it uploads a pack to the API, has the
+  publisher reconcile the attestation, calls require_verified for a purchase, re-verifies Merkle
+  proofs in the browser and replays the pack. Chain mode: simulated (in-memory SAS and gate, no
+  keys) or devnet (real transactions).
+```
+
+- **Asset types.** `real_estate` (title, appraisal, insurance, liabilities, unit register) and
+  `collectible` (grading certificate, vault receipt, invoice, price appraisal, vault insurance, lien
+  statement, share register). Both produce the same report shape; see [Asset types](#asset-types).
+- **Trust.** The API never sees chain keys; the publisher attests only reports it pulls from the API; the
+  gate checks owner, address, issuer, expiry, freshness, asset and PASS in that order, each with its own
+  error. Anyone with the documents and `pack_secret` can [replay](#replay) a report.
 
 ## Setup
 
@@ -81,6 +114,54 @@ slab is caught: its certificate number doesn't match the vault receipt. See
 [docs/evidence-api.md#asset-types](docs/evidence-api.md#asset-types) for the check-by-check table.
 
 Every card, card set, grading service, vault and company in the collectible fixtures is invented.
+
+## Web demo
+
+`web/` is a Next.js app that walks through the loop on invented graded cards (and one property):
+inspect a card, watch the checks arrive, see the attestation published, buy a share; then inspect the
+forged slab, see C03 fail and the attestation revoked, and watch the same purchase get blocked by the
+gate. An auditor screen re-verifies any record's Merkle proof in the browser and replays the pack.
+
+### Quickstart (simulated mode, no keys)
+
+Simulated mode runs the real evidence API and the real publisher logic against an in-memory SAS and
+gate. No Solana keys, RPC or deploy needed; every on-chain step is labelled **Simulated**.
+
+```sh
+corepack enable
+pnpm install
+cp .env.example .env                  # evidence API; the defaults work locally
+cp web/.env.example web/.env.local    # web server; same API_KEY as .env
+
+# terminal 1: evidence API (refuses to start with uncommitted report code)
+export INQUEST_CODE_HASH=$(git rev-parse HEAD)     # PowerShell: $env:INQUEST_CODE_HASH = git rev-parse HEAD
+pnpm --filter @inquest/evidence-api start          # http://localhost:8000
+
+# terminal 2: web
+pnpm --filter @inquest/web dev                     # http://localhost:3100
+```
+
+Open http://localhost:3100, choose **Inspect card** under Cindermaw, then **Inspect card**, **Buy share**,
+pick **Forged slab**, **Inspect card** and **Buy share** again.
+
+| | |
+|---|---|
+| ![Collection: two graded cards in their slabs](docs/images/collection.png) | ![Forged slab: C03 fails, attestation revoked, purchase blocked](docs/images/blocked.png) |
+| ![Verified: checks passed, seal on the slab, purchase allowed](docs/images/verified.png) | ![Auditor: Merkle proof built up to the on-chain root; replay matches all seven fields](docs/images/auditor.png) |
+
+### Devnet mode
+
+Set `CHAIN_MODE=devnet` and the Solana variables in `web/.env.local` (see `web/.env.example`), then
+restart the web server. Publishing then sends real SAS transactions, and a refused purchase lands as a
+failed `require_verified` transaction linked on Solana Explorer. It needs the gate deployed and
+configured, the SAS credential and schema, and funded publisher and caller keypairs.
+
+Recording the video: **[docs/DEMO.md](docs/DEMO.md)** (start order, reset, click path, gotchas).
+
+```sh
+pnpm --filter @inquest/web test       # chain adapters (simulated + fake devnet cluster), proof walk, reset
+pnpm --filter @inquest/web lint
+```
 
 ## Replay
 
