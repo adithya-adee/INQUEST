@@ -92,7 +92,7 @@ pnpm inquest replay --pack fixtures/packs/clean \
   credential and schema, and exits `2` if the attestation is missing or revoked. Mainnet RPCs are refused.
 - `--json` gives machine-readable output.
 
-`fixtures/report_pass.json` was generated at commit `bd8e8f5`. Run the command above at that commit and
+`fixtures/report_pass.json` was generated at commit `d82c493`. Run the command above at that commit and
 every field matches; at a later commit only `code_hash` differs.
 
 ## Tests

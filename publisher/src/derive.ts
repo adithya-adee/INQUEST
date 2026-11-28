@@ -1,9 +1,9 @@
 // Address derivation chain (contract §3):
 //   asset_id -SHA-256+tag-> asset_hash -PDA(GATE)-> asset_pda -PDA(SAS, cred, schema)-> attestation
-import { createHash } from "node:crypto";
+// Imported by path, like core.ts: core's index pulls in modules outside the strict tsconfig.
+import { assetHash as coreAssetHash } from "../../packages/core/src/hash.js";
 import { getAddressEncoder, getProgramDerivedAddress, type Address } from "@solana/kit";
 import {
-  ASSET_HASH_DOMAIN,
   ASSET_ID_RE,
   ASSET_SEED,
   CONFIG_SEED,
@@ -35,13 +35,10 @@ export function assertAssetId(id: string): void {
   if (!isValidAssetId(id)) throw new InvalidAssetIdError(id);
 }
 
-/** SHA-256("inquest:asset:v1" || utf8(asset_id)). */
+/** SHA-256("inquest:asset:v1" || utf8(asset_id)), from packages/core (single implementation). */
 export function assetHash(assetId: string): Uint8Array {
   assertAssetId(assetId);
-  const h = createHash("sha256");
-  h.update(ASSET_HASH_DOMAIN, "utf8");
-  h.update(assetId, "utf8");
-  return new Uint8Array(h.digest());
+  return new Uint8Array(coreAssetHash(assetId));
 }
 
 export async function assetPda(assetId: string, gate: Address = GATE_PROGRAM_ID): Promise<Address> {

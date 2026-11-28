@@ -9,7 +9,8 @@ export const SYSTEM_PROGRAM_ID: Address = address("11111111111111111111111111111
 
 export const CONFIG_SEED = "config";
 export const ASSET_SEED = "asset";
-export const ASSET_HASH_DOMAIN = "inquest:asset:v1";
+// Single source: packages/core (re-exported for callers of /publisher).
+export { ASSET_HASH_DOMAIN } from "../../packages/core/src/hash.js";
 export const MAX_ASSET_ID_LEN = 64;
 export const ASSET_ID_RE = /^[A-Z0-9](?:[A-Z0-9-]{0,62}[A-Z0-9])?$/;
 

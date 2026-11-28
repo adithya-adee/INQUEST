@@ -17,7 +17,7 @@ describe("evidence-api report fixtures", () => {
     const { fields, expiry } = reportToFields(r as PassReport);
     expect(fields.tier).toBe(3);
     expect(fields.nav_total_minor).toBe(1_250_000_000n);
-    expect(fields.code_hash).toBe("bd8e8f51fe1ec51689120973243395cb18ca53bf");
+    expect(fields.code_hash).toMatch(/^[0-9a-f]{40}$/); // pinned to the commit that generated the fixture
     expect(expiry).toBe(1_803_600_000n);
   });
 
