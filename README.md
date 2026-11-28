@@ -259,7 +259,7 @@ Engineer B. Spec: **[docs/contract/onchain-v1.md](docs/contract/onchain-v1.md)**
 
 | Component | Path | Does |
 |---|---|---|
-| Gate program (Anchor 1.2.2) | `programs/gate/` | `init_config`, `update_config`, `require_verified`; enclave mode: `register_enclave`, `revoke_enclave`, `set_enclave_policy` |
+| Gate program (Anchor 1.2.2) | `programs/gate/` | `init_config` (upgrade authority only), `update_config`, `require_verified`; enclave mode: `register_enclave`, `revoke_enclave`, `set_enclave_policy` |
 | Test-only CPI caller | `programs/cpi-caller/` | proves `require_verified` works and propagates errors through CPI (never deployed) |
 | Publisher | `publisher/` | pulls `GET /packs/{id}/report`, encodes the attestation, reconciles (create / close+create in one tx / close) |
 | SAS setup | `scripts/setup-sas.ts` | creates credential `inquest` and schema `inquest-asset` v1 (dry run by default) |

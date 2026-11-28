@@ -16,6 +16,8 @@ import { DEFAULT_RPC_URL, UsageError, formatSol, keyLoadReason, keyPaths, loadRo
 import { DEVNET_ENV_KEYS, WEB_DEVNET_HINT, formatDevnetEnv, portableKeyPath, readDevnetEnv } from "../devnet/env.js";
 import { gateIx, initConfigIx, setEnclavePolicyIx } from "../local/gate-ix.js";
 import { changeAuthorizedSignersIx } from "../local/sas-signers.js";
+import { checkUpgradeAuthority, programDataPda } from "../local/upgradeable.js";
+import { setUpgradeAuthority } from "./upgradeable-svm.js";
 import { PATHS } from "../local/paths.js";
 import { GATE_POLICY } from "../local/policy.js";
 
@@ -147,6 +149,7 @@ describe.skipIf(!haveBinaries)("idempotent setup decisions (real SAS + gate byte
     svm.addProgramFromFile(GATE_PROGRAM_ID, PATHS.gateSo);
     [admin, publisher, other] = await Promise.all([key(0x11), key(0x22), key(0x55)]);
     for (const k of [admin, publisher, other]) svm.airdrop(k.address, lamports(10_000_000_000n));
+    await setUpgradeAuthority(svm, GATE_PROGRAM_ID, admin.address);
     plan = await planSetup(admin.address, publisher.address);
     config = await configPda();
     want = {
@@ -166,10 +169,30 @@ describe.skipIf(!haveBinaries)("idempotent setup decisions (real SAS + gate byte
     expect(decideConfig(acct(config), want)).toEqual({ action: "create" });
   });
 
+  it("preflight: init_config only for the gate upgrade authority (§7)", async () => {
+    const pd = await programDataPda(GATE_PROGRAM_ID);
+    expect(await checkUpgradeAuthority(acct(GATE_PROGRAM_ID), acct(pd), admin.address)).toEqual([]);
+    const [wrong] = await checkUpgradeAuthority(acct(GATE_PROGRAM_ID), acct(pd), other.address);
+    expect(wrong).toMatch(new RegExp(`upgrade authority is ${admin.address}, but ADMIN_KEYPAIR is ${other.address}`));
+    expect(wrong).toMatch(/set-upgrade-authority/);
+    // The chain agrees: a non-authority init_config fails with Unauthorized (6007 = 0x1777).
+    await expect(sendOk([await initConfigIx({ ...want, admin: other.address, config })], other)).rejects.toThrow(/0x1777/);
+    expect(acct(config)).toBeNull();
+    // Deployed --final: nobody can init.
+    await setUpgradeAuthority(svm, GATE_PROGRAM_ID, null);
+    expect((await checkUpgradeAuthority(acct(GATE_PROGRAM_ID), acct(pd), admin.address))[0]).toMatch(/--final/);
+    await expect(sendOk([await initConfigIx({ ...want, config })], admin)).rejects.toThrow(/0x1777/);
+    await setUpgradeAuthority(svm, GATE_PROGRAM_ID, admin.address);
+    // Not deployed / non-upgradeable loader.
+    expect(await checkUpgradeAuthority(null, null, admin.address)).toEqual([`gate ${GATE_PROGRAM_ID} is not deployed`]);
+    expect((await checkUpgradeAuthority({ owner: SAS_PROGRAM_ID, data: new Uint8Array(36) }, null, admin.address))[0]).toMatch(/not the upgradeable loader/);
+    expect((await checkUpgradeAuthority(acct(GATE_PROGRAM_ID), null, admin.address))[0]).toMatch(/ProgramData .* missing/);
+  });
+
   it("after setup -> exists and matches (second run is a no-op)", async () => {
     await sendOk([plan.credentialIx], admin);
     await sendOk([plan.schemaIx], admin);
-    await sendOk([initConfigIx({ ...want, config })], admin);
+    await sendOk([await initConfigIx({ ...want, config })], admin);
     expect(decideCredential(acct(plan.credential), { authority: admin.address, publisher: publisher.address })).toEqual({ action: "exists", notes: [] });
     expect(decideSchema(acct(plan.schema), { credential: plan.credential })).toEqual({ action: "exists", notes: [] });
     expect(decideConfig(acct(config), want)).toEqual({ action: "exists" });
