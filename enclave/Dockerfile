@@ -27,8 +27,10 @@ COPY evidence-api/package.json evidence-api/
 COPY cli/package.json cli/
 COPY publisher/package.json publisher/
 COPY enclave/package.json enclave/
+COPY scripts/package.json scripts/
 RUN pnpm install --frozen-lockfile --ignore-scripts --prod --filter "@inquest/enclave..."
 
+COPY packages/core/src packages/core/src
 COPY publisher/src publisher/src
 COPY enclave/src enclave/src
 

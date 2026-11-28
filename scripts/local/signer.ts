@@ -133,7 +133,7 @@ export class EnclaveSigner implements Signer {
 
 export function selectSigner(env: Record<string, string | undefined>, localEnv: Record<string, string>): Signer {
   const url = env.ENCLAVE_URL?.trim();
-  const token = env.ENCLAVE_PUBLISH_TOKEN ?? localEnv.ENCLAVE_PUBLISH_TOKEN;
+  const token = env.ENCLAVE_PUBLISH_TOKEN?.trim() || localEnv.ENCLAVE_PUBLISH_TOKEN;
   return url ? new EnclaveSigner(url, globalThis.fetch, token) : new LocalPublisherSigner(localEnv);
 }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { address, type Instruction } from "@solana/kit";
 import { parseReport, type ChainClient, type PublisherReport } from "@inquest/publisher";
 import { createIdentity, makePublisher, timeoutFetch, withTimeout, TimeoutError } from "../src/index.js";
@@ -28,6 +28,8 @@ function gatedChain() {
 }
 
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+/** Wait for a condition instead of a fixed delay (signing is async; CI runners vary in speed). */
+const until = (cond: () => void) => vi.waitFor(cond, { timeout: 5_000, interval: 5 });
 const reports: Record<string, PublisherReport> = { a1: PASS, a2: PASS, b: OTHER };
 const fetchReport = async (id: string) => reports[id]!;
 
@@ -36,8 +38,7 @@ describe("publisher concurrency", () => {
     const g = gatedChain();
     const publish = makePublisher({ signer, credential: CREDENTIAL, schema: SCHEMA, fetchReport, chain: g.chain });
     const a = publish("a1");
-    await tick();
-    expect(g.sent).toHaveLength(1); // a1 is stuck in send
+    await until(() => expect(g.sent).toHaveLength(1)); // a1 is stuck in send
     const b = await publish("b");
     expect(b).toMatchObject({ asset_id: "INQ-OTHER-0002", action: "create", signatures: ["sig2"] });
     g.release();
@@ -49,8 +50,9 @@ describe("publisher concurrency", () => {
     const publish = makePublisher({ signer, credential: CREDENTIAL, schema: SCHEMA, fetchReport, chain: g.chain });
     const first = publish("a1");
     const second = publish("a2");
-    await tick();
-    expect(g.sent).toHaveLength(1); // second waits for the first's lock
+    await until(() => expect(g.sent).toHaveLength(1)); // first is stuck in send
+    await tick(50);
+    expect(g.sent).toHaveLength(1); // second still waits for the first's lock
     g.release();
     expect((await first).signatures).toEqual(["sig1"]);
     expect((await second).signatures).toEqual(["sig2"]);
