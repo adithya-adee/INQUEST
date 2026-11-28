@@ -4,6 +4,7 @@
 //     `pnpm fixtures` is re-run;
 //   - report.schema.json equals the JSON Schema exported from the zod Report;
 //   - every Merkle vector's root recomputes and every proof verifies.
+//   - samples/*.zip and samples/README.md equal a fresh build from the packs (deterministic zips).
 // Packs are checked separately in CI by regenerating them and running git diff.
 import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
@@ -12,6 +13,8 @@ import { Report, buildTree, hex, reportJsonSchema, verifyProof } from "@inquest/
 import { loadPackDir } from "../src/ingest.js";
 import { runPipeline } from "../src/pipeline.js";
 import { FIXTURE_OPTS, REPORT_FIXTURES } from "./report-fixtures.js";
+import { readdir } from "node:fs/promises";
+import { SAMPLES, buildSamples } from "./samples.js";
 
 const FIX = new URL("../../fixtures/", import.meta.url);
 const read = async (p: string) => JSON.parse(await readFile(new URL(p, FIX), "utf8"));
@@ -47,6 +50,21 @@ for (const v of vec.vectors) {
   if (bad.length) problems.push(`merkle ${v.leaves} leaves: ${bad.length} proofs do not verify`);
 }
 if (!problems.some((p) => p.startsWith("merkle"))) ok(`merkle vectors (${vec.vectors.map((v: { leaves: number }) => v.leaves).join(", ")} leaves)`);
+
+{
+  const { zips, readme } = await buildSamples();
+  const before = problems.length;
+  const onDisk = new Set((await readdir(SAMPLES).catch(() => [] as string[])).filter((f) => f.endsWith(".zip")));
+  for (const [name, bytes] of zips) {
+    const got = await readFile(new URL(name, SAMPLES)).catch(() => null);
+    if (!got) problems.push(`samples/${name}: missing; run pnpm fixtures`);
+    else if (!got.equals(bytes)) problems.push(`samples/${name}: stale, differs from its pack; run pnpm fixtures`);
+  }
+  for (const f of onDisk) if (!zips.has(f)) problems.push(`samples/${f}: no pack in fixtures/ makes it; run pnpm fixtures`);
+  const readmeOnDisk = await readFile(new URL("README.md", SAMPLES), "utf8").catch(() => null);
+  if (readmeOnDisk !== readme) problems.push("samples/README.md: stale; run pnpm fixtures");
+  if (problems.length === before) ok(`samples/: ${zips.size} zips and README.md match the packs`);
+}
 
 if (problems.length) {
   for (const p of problems) console.error(`FAIL ${p}`);
