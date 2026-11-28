@@ -7,6 +7,8 @@ import {
   getBase58Decoder,
   getBase64Encoder,
   getCompiledTransactionMessageDecoder,
+  getAddressEncoder,
+  getProgramDerivedAddress,
   getTransactionDecoder,
   type Address,
   type Base64EncodedWireTransaction,
@@ -15,10 +17,10 @@ import {
   type KeyPairSigner,
   type Signature,
 } from "@solana/kit";
-import { GATE_PROGRAM_ID, SAS_PROGRAM_ID, credentialAddress, schemaAddress } from "@inquest/publisher";
+import { GATE_PROGRAM_ID, SAS_PROGRAM_ID, configPda, credentialAddress, schemaAddress } from "@inquest/publisher";
 import { REQUIRE_VERIFIED_DISCRIMINATOR } from "@inquest/cli";
 import { ConfirmTimeout, RealChainAdapter } from "@/lib/server/chain/real";
-import { RpcError, kitRpc, type ChainRpc, type SignatureStatus } from "@/lib/server/chain/rpc";
+import { RpcError, kitRpc, rpcHost, scrubUrls, type ChainRpc, type SignatureStatus } from "@/lib/server/chain/rpc";
 import { GateFailure, simulateRequireVerified } from "@/lib/server/chain/simulated";
 import { SimulatedSas } from "@/lib/server/chain/sim-sas";
 import {
@@ -69,8 +71,12 @@ class FakeCluster implements ChainRpc {
 
   constructor(private readonly gateCtx: { publisher: Address; credential: Address; schema: Address; gate: Address }) {}
 
+  /** Accounts outside SAS, e.g. the gate's Config. */
+  readonly extra = new Map<string, { owner: Address; data: Uint8Array }>();
+
   getAccount(a: Address) {
-    return this.sas.getAccount(a);
+    const x = this.extra.get(a);
+    return x ? Promise.resolve(x) : this.sas.getAccount(a);
   }
 
   async latestBlockhash() {
@@ -210,6 +216,34 @@ describe("chain adapter: checkGate (require_verified, skipPreflight)", () => {
     const accounts = cluster.sent.at(-1)?.instructions[0]?.accounts ?? [];
     expect(accounts).toHaveLength(3);
     expect(accounts[2]).toMatchObject({ address: record, role: AccountRole.READONLY });
+  });
+
+  /** A 215-byte gate Config (contract §6) with expected_signer and enclave_mode set. */
+  async function plantConfig(cluster: FakeCluster, gate: Address, signer: Address, mode: number) {
+    const data = new Uint8Array(215);
+    data.set(getAddressEncoder().encode(signer), 106);
+    data[151] = mode;
+    cluster.extra.set(await configPda(gate), { owner: gate, data });
+  }
+
+  it("enclave_mode 1 on chain: appends PDA(gate, [enclave, expected_signer]), whatever ENCLAVE_RECORD says", async () => {
+    const { adapter, cluster } = await setup({ enclaveRecord: SAS_PROGRAM_ID as string });
+    const signer = (await getKeys()).publisher.address;
+    await plantConfig(cluster, GATE_PROGRAM_ID, signer, 1);
+    await adapter.publish("pass");
+    await adapter.checkGate(ASSET);
+    const [want] = await getProgramDerivedAddress({ programAddress: GATE_PROGRAM_ID, seeds: [new TextEncoder().encode("enclave"), getAddressEncoder().encode(signer)] });
+    const accounts = cluster.sent.at(-1)?.instructions[0]?.accounts ?? [];
+    expect(accounts).toHaveLength(3);
+    expect(accounts[2]).toMatchObject({ address: want, role: AccountRole.READONLY });
+  });
+
+  it("enclave_mode 0 on chain: no remaining account, even with ENCLAVE_RECORD set", async () => {
+    const { adapter, cluster } = await setup({ enclaveRecord: SAS_PROGRAM_ID as string });
+    await plantConfig(cluster, GATE_PROGRAM_ID, (await getKeys()).publisher.address, 0);
+    await adapter.publish("pass");
+    expect(await adapter.checkGate(ASSET)).toMatchObject({ ok: true });
+    expect(cluster.sent.at(-1)?.instructions[0]?.accounts).toHaveLength(2);
   });
 
   it("lands a refused purchase as a failed transaction: AttestationMissing with a signature", async () => {
@@ -356,6 +390,25 @@ describe("chain configuration", () => {
     expect(() => chainSettings(base)).toThrow(/CHAIN_MODE=chain needs RPC_URL/);
   });
 
+  it("RPC errors name the host only, never a provider API key", async () => {
+    const key = "0000aaaa-secret-key";
+    expect(() => clusterOf(`not a url ${key}`)).toThrow(/RPC_URL is not a valid URL/);
+    expect(() => clusterOf(`not a url ${key}`)).not.toThrow(new RegExp(key));
+    expect(rpcHost(`https://devnet.example-rpc.com/?api-key=${key}`)).toBe("devnet.example-rpc.com");
+    expect(scrubUrls(`request to https://devnet.example-rpc.com/v1/${key}?api-key=${key} failed`)).toBe(
+      "request to https://devnet.example-rpc.com/… failed",
+    );
+    // Real client against an unroutable URL with a key: the thrown message must not carry the key.
+    const rpc = kitRpc(`http://127.0.0.1:9/?api-key=${key}`);
+    const err = await rpc.latestBlockhash().then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(RpcError);
+    expect((err as Error).message).toMatch(/The Solana RPC at 127\.0\.0\.1:9 didn't answer/);
+    expect((err as Error).message).not.toContain(key);
+  });
+
   it("INQUEST_ENV_FILE (pnpm local:up's .localnet/env) overrides the process env", () => {
     const file = [
       "# INQUEST local stack (pnpm local:up).",
@@ -390,7 +443,7 @@ describe("chain configuration", () => {
     const rpc = kitRpc("http://127.0.0.1:1");
     const err = await rpc.latestBlockhash().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(RpcError);
-    expect((err as Error).message).toContain("The Solana RPC at http://127.0.0.1:1 didn't answer");
+    expect((err as Error).message).toContain("The Solana RPC at 127.0.0.1:1 didn't answer");
   });
 
   it("explorer links use devnet, or the custom-cluster URL for a local validator", () => {

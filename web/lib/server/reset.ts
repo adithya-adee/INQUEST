@@ -1,19 +1,20 @@
 // Reset demo: restore the listed state.
-//   simulated: clear the simulated chain and the session's packs.
-//   chain:     for each asset inspected this session, upload and run its clean pack and
+//   simulated: clear the simulated chain, the session's packs and publish log.
+//   chain:     for each catalogue asset inspected this session, inspect its clean sample and
 //              publish it (reconcile recreates or refreshes the attestation). Nothing else
 //              on chain is touched, and nothing is deleted.
 import "server-only";
 import type { PublishView } from "@/lib/shared/chain-types";
-import { scenarioFor } from "@/lib/shared/catalog";
+import { assetById } from "@/lib/shared/catalog";
 import type { ChainAdapter } from "./chain/adapter";
-import type { CurrentPack } from "./state";
+import type { CurrentPack, LastPublish } from "./state";
 
 export interface ResetDeps {
   chain: Pick<ChainAdapter, "mode" | "reset" | "publish">;
   packs: Map<string, CurrentPack>;
-  /** Upload + run a listed pack; returns what the inspect route would store. */
-  inspectListed: (assetId: string, scenario: string, dir: string) => Promise<CurrentPack>;
+  publishes: Map<string, LastPublish>;
+  /** Inspect the asset's clean sample zip and store it as the asset's latest pack. */
+  inspectClean: (assetId: string) => Promise<CurrentPack>;
 }
 
 export interface ResetResult {
@@ -25,15 +26,15 @@ export async function resetDemo(d: ResetDeps): Promise<ResetResult> {
   if (d.chain.mode === "simulated") {
     await d.chain.reset();
     d.packs.clear();
+    d.publishes.clear();
     return { mode: d.chain.mode, republished: [] };
   }
   const republished: ResetResult["republished"] = [];
   for (const assetId of [...d.packs.keys()].sort()) {
-    const clean = scenarioFor(assetId, "clean");
-    if (!clean) continue;
-    const current = await d.inspectListed(assetId, clean.key, clean.dir);
+    if (!assetById(assetId)) continue; // uploaded unknown assets have no clean sample
+    const current = await d.inspectClean(assetId);
     const pub = await d.chain.publish(current.packId);
-    d.packs.set(assetId, current);
+    d.publishes.set(assetId, { packId: current.packId, action: pub.action });
     republished.push({ assetId, action: pub.action });
   }
   return { mode: d.chain.mode, republished };

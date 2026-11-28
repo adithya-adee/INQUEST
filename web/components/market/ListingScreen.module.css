@@ -1,0 +1,70 @@
+/* The badge Tidemark shows: read from Solana, never computed by Tidemark. */
+.badge {
+  display: grid;
+  gap: 4px;
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.badge.ok {
+  background: var(--ok-wash);
+  box-shadow: inset 3px 0 0 var(--mint), inset 0 0 0 1px var(--rule);
+}
+
+.badge.bad {
+  background: var(--bad-wash);
+  box-shadow: inset 3px 0 0 var(--bad), inset 0 0 0 1px var(--rule);
+}
+
+.badgeHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-weight: 800;
+  font-size: var(--t-20);
+  line-height: 1.3;
+}
+
+.ok .badgeHead,
+.ok .icon {
+  color: var(--ok);
+}
+
+.bad .badgeHead,
+.bad .icon {
+  color: var(--bad);
+}
+
+.badgeSub {
+  color: var(--muted);
+}
+
+/* "How this app uses INQUEST": calm, small, the one call in mono. */
+.uses {
+  display: grid;
+  gap: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: var(--t-16);
+  max-width: 60ch;
+}
+
+.usesTitle {
+  font-size: var(--t-16);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.code {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(20, 5, 26, 0.45);
+  color: var(--mint);
+  overflow-x: auto;
+  font-size: var(--t-16);
+}

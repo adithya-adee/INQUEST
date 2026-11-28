@@ -46,3 +46,6 @@ Add require_verified expiry and stale checks
 - Reject as_of older than max_age_secs with Stale
 - Add gate matrix cases 7 and 8
 ```
+
+## Working style
+- Work through multi-step tasks to the end; only stop for genuine blockers, and list decisions made in the final report.

@@ -1,8 +1,6 @@
-// Thin client for the evidence API. Uploads fixture packs, runs them and fetches proofs.
+// Thin client for the evidence API. Uploads packs, runs them and fetches proofs.
 // The API key is attached here and never leaves the server.
 import "server-only";
-import { readFile } from "node:fs/promises";
-import { join, resolve, sep } from "node:path";
 import type { MerkleProof, Report } from "@inquest/core";
 import type { WebConfig } from "./config";
 
@@ -51,23 +49,17 @@ const withKey = (cfg: WebConfig): HeadersInit => {
   return { "x-api-key": cfg.apiKey };
 };
 
-/** Resolve a repo-relative pack directory, refusing anything outside fixtures/. */
-export function packDirPath(cfg: WebConfig, dir: string): string {
-  const fixtures = resolve(cfg.repoRoot, "fixtures");
-  const full = resolve(cfg.repoRoot, dir);
-  if (!full.startsWith(fixtures + sep)) throw new Error(`pack directory ${dir} is outside fixtures/`);
-  return full;
-}
-
-/** Build the multipart body from a pack directory: manifest.json plus every file it lists. */
-export async function packForm(dirPath: string): Promise<FormData> {
-  const manifestRaw = await readFile(join(dirPath, "manifest.json"), "utf8");
-  const manifest = JSON.parse(manifestRaw) as { files: { name: string }[] };
+/**
+ * The multipart body for POST /packs from a pack's files: the manifest, then every other file.
+ * Files the manifest doesn't list are passed through; the evidence API decides what it accepts.
+ */
+export function formFromFiles(files: ReadonlyMap<string, Uint8Array>): FormData {
+  const manifest = files.get("manifest.json");
+  if (!manifest) throw new Error("pack has no manifest.json");
   const form = new FormData();
-  form.append("manifest", manifestRaw);
-  for (const f of manifest.files) {
-    const bytes = await readFile(join(dirPath, f.name)).catch(() => null);
-    if (bytes) form.append("file", new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), f.name);
+  form.append("manifest", Buffer.from(manifest).toString("utf8"));
+  for (const [name, bytes] of files) {
+    if (name !== "manifest.json") form.append("file", new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), name);
   }
   return form;
 }

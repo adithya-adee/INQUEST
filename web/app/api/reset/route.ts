@@ -1,10 +1,12 @@
 // Reset demo: restore the listed state (see lib/server/reset.ts).
+import { assetById, sampleFile } from "@/lib/shared/catalog";
 import { chain } from "@/lib/server/chain";
 import { webConfig } from "@/lib/server/config";
-import { inspectForm, packDirPath, packForm } from "@/lib/server/evidence";
 import { handle } from "@/lib/server/http";
+import { inspectZip } from "@/lib/server/intake";
 import { resetDemo } from "@/lib/server/reset";
-import { packs } from "@/lib/server/state";
+import { readSample } from "@/lib/server/samples";
+import { packs, publishes } from "@/lib/server/state";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,10 +17,12 @@ export async function POST() {
     return resetDemo({
       chain: chain(),
       packs: packs(),
-      inspectListed: async (assetId, scenario, dir) => {
-        const r = await inspectForm(cfg, await packForm(packDirPath(cfg, dir)));
-        if (r.report.asset_id !== assetId) throw new Error(`clean pack ${dir} is for ${r.report.asset_id}, not ${assetId}`);
-        return { packId: r.packId, scenario, dir, packSecret: r.packSecret, report: r.report };
+      publishes: publishes(),
+      inspectClean: async (assetId) => {
+        const file = sampleFile(assetById(assetId)!);
+        const r = await inspectZip(cfg, await readSample(cfg, file), { kind: "sample", file }, packs());
+        if (r.assetId !== assetId) throw new Error(`clean sample ${file} is for ${r.assetId}, not ${assetId}`);
+        return packs().get(assetId)!;
       },
     });
   });

@@ -80,3 +80,55 @@
     gap: 10px;
   }
 }
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 12px;
+  padding-left: 16px;
+  border-left: 1px solid var(--rule);
+}
+
+.navLink {
+  font-size: var(--t-16);
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--muted);
+  padding: 6px 10px;
+  border-radius: 999px;
+}
+
+.navLink:hover {
+  color: var(--text);
+}
+
+.navLink[aria-current="page"] {
+  color: var(--text);
+  box-shadow: inset 0 -3px 0 var(--mint);
+  border-radius: 0;
+}
+
+.embed .inner {
+  min-height: 52px;
+}
+
+@media (max-width: 760px) {
+  .nav {
+    margin-left: 0;
+    padding-left: 10px;
+    gap: 0;
+  }
+  .navLink {
+    font-size: var(--t-13);
+    padding: 6px 6px;
+  }
+}
+
+@media (max-width: 480px) {
+  .inner {
+    flex-wrap: wrap;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}

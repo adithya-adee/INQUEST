@@ -136,3 +136,77 @@ Property: survey sheet recoloured for jamun; same sparkles, peel and sticker as 
 Reduced motion: every moment (fan-out, scanner, row light-up and flash, seal press and sparkles, invite
 glow, owned token, peel, slam, shake, proof link-up, root glow) has a still version with the same
 information.
+
+## 2026-11-28: chain mode, enclave publish, neutral check states
+
+- `CHAIN_MODE=devnet` became `chain`; the seal names the network (SIMULATED, LOCALNET, DEVNET).
+- Check rows: only `failed` is chili. `manual_review` (Needs review), `not_checked` (Not checked) and
+  `source_unavailable` (Source unavailable) share one muted style with a bloom bar and differ by icon
+  and word. C08 appears as "Issuer signatures" only when the report has it.
+- Empty rows before a run say "Waiting" (dashed placeholder icon), so "Not checked" only ever means a
+  real `not_checked` result.
+
+## 2026-11-28: v3 plan, verification layer (not built yet)
+
+Why: the app looked like a card marketplace, so INQUEST read as the shop. INQUEST is a verification
+layer, like a certificate authority: issuers submit evidence, INQUEST stamps the result on Solana,
+other apps call `require_verified`. The judge has to see that in seconds.
+
+Planned (DESIGN_PLAN.md §0 and §5):
+- Three labelled spaces: INQUEST Console (issuers), Partner marketplace (Tidemark, a third-party demo
+  app), Auditor. Home is one sentence and three doors.
+- The marketplace keeps the slabs and the blocked stamp but loses every inspect and upload control; a
+  cream partner bar and its own header make it clearly not INQUEST. A small note shows the one
+  `require_verified` call it makes.
+- The Console takes a zip (drop zone or sample), inspects it, and publishing becomes an explicit
+  "Publish to Solana" button that says what it will do (create, refresh, revoke).
+- Demo view: two iframes of the real pages side by side at 1440px; the marketplace badge updates live
+  over a BroadcastChannel when the Console publishes.
+
+Rejected while planning (see DESIGN_PLAN.md §8.2): a marketing hero with three identical feature cards,
+numbered upload/inspect/publish steps, "Powered by INQUEST" chrome on the marketplace, auto-publish
+after inspect, a re-implemented split screen, Console stat tiles, a cloud-upload drop zone.
+
+## 2026-11-29: Console intake in an "Inspect a pack" dialog
+
+Why: the product owner's note. The drop zone, Inspect pack and a 20-row sample list filled the left
+column, so in /demo (Console at ~700px) the checks and Publish were below the fold and the take
+needed a scroll.
+
+Built (DESIGN_PLAN.md §5.2):
+- The intake (drop zone and "Use a sample", with Use and Download) moved into a native modal
+  `<dialog>`, "Inspect a pack". Choosing is the intent: a valid zip or a sample's Use closes it and
+  the inspection starts at once; there is no separate Inspect click. A pre-check error keeps it open
+  with the chili line; a server error (bad zip, manifest, API down) reopens it with the message.
+- Accessibility by hand on top of `showModal()`: `aria-modal`, labelled and described, focus to the
+  drop zone, Tab wraps, Esc / Close / backdrop close, focus back to the opener, page scroll locked.
+- The page is only the inspection: empty state with the mint **Inspect a pack**; then a head row
+  (asset, ID and pack file, **Inspect another pack**) and one row of case, checks + verdict, and On
+  Solana. On Solana shows from the start ("Waiting for the checks.", Publish disabled) so nothing
+  jumps when the verdict lands. Assets on Solana sits below.
+- Columns follow the container (`@container`), not the viewport: the /demo pane is an iframe. At
+  1440 three columns; in the ~700px pane case and checks side by side with On Solana full width
+  under them (text left, button right); one column under 560px.
+
+Loop:
+- Iteration 1: in the /demo pane the verdict's figures wrapped (tier on a second line), the head
+  row's button pushed the pack name to two lines, and a failed report put Publish below 790px.
+- Iteration 2: case 4 / checks 8 in the pane, NAV figures one step down there (20px), the pane's
+  title at 25px and **Inspect another pack** one size down (42px, 13px text). Measured with every
+  sample kind: Publish's bottom at 691–741px of 790 before publishing; the publish result fits after.
+- Found by the jsdom test: **Inspect another pack** was `disabled` while a pack is read, so focus
+  had nowhere to return when the dialog closed. It's `aria-disabled` now (still focusable, click
+  ignored); `.btn[aria-disabled="true"]` looks like `.btn:disabled`.
+
+Rejected:
+- Opening the dialog by itself on first visit: in /demo the first frame would be a dialog over the
+  Console instead of the two apps side by side, and opening it is a good narrated first action.
+- An entrance animation (fade and scale): chrome stays still; the inspection is the moment. No motion
+  means nothing to switch off for reduced motion.
+- A wizard (Upload, Review, Confirm) inside the dialog: the stepper template, and one more click.
+- Two mint buttons: the button lives either in the empty state (mint) or in the head row (plain),
+  never both; Publish to Solana is the mint button once a report is in.
+
+Trade-offs: the slab in the /demo pane is smaller (~165px wide) so Publish fits; in chain mode the
+publish result adds transaction links; not measured in chain mode, but the button and the result
+line are above the links, so they stay in view.

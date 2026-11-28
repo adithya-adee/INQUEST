@@ -1,6 +1,6 @@
 import type { Report } from "@inquest/core";
-import { ROW_WORD, checkCopy, rowState } from "@/lib/shared/checks";
-import { BlockedIcon, CheckIcon, PendingIcon, ReviewIcon } from "../icons";
+import { ROW_WORD, checkCopy, rowState, type RowState } from "@/lib/shared/checks";
+import { BlockedIcon, CheckIcon, NotCheckedIcon, PendingIcon, ReviewIcon, UnavailableIcon } from "../icons";
 import s from "./CheckList.module.css";
 
 const SLOTS = ["C01", "C02", "C03", "C04", "C05", "C06", "C07"];
@@ -14,14 +14,28 @@ const COLLECTIBLE_NAMES = [
   "share_register_match",
 ];
 
-const ROW_CLASS = { passed: s.ok, review: s.review, failed: s.bad };
-const ROW_ICON = { passed: CheckIcon, review: ReviewIcon, failed: BlockedIcon };
+// Only `failed` is red. The three neutral states share a muted style and differ by icon and word.
+const ROW_CLASS: Record<RowState, string | undefined> = {
+  passed: s.ok,
+  review: s.neutral,
+  not_checked: s.neutral,
+  unavailable: s.neutral,
+  failed: s.bad,
+};
+const ROW_ICON: Record<RowState, typeof CheckIcon> = {
+  passed: CheckIcon,
+  review: ReviewIcon,
+  not_checked: NotCheckedIcon,
+  unavailable: UnavailableIcon,
+  failed: BlockedIcon,
+};
 
 /**
  * Seven rows, plus one per optional check the report carries (C08 "Issuer signatures" when the
  * pack is signed). Before a run they list what will be checked; during the reveal each row fills
- * in, in order. A failed row says what went wrong; a manual_review row is neutral ("Needs
- * review"). The report's detail is one click away.
+ * in, in order. Only a failed row is red and says what went wrong; manual_review, not_checked
+ * and source_unavailable are neutral ("Needs review", "Not checked", "Source unavailable").
+ * The report's detail is one click away.
  */
 export function CheckList({
   report,
@@ -58,7 +72,7 @@ export function CheckList({
               <li key={id} className={`${s.row} ${s.pending}`}>
                 <PendingIcon className={s.icon} />
                 <span className={s.label}>{copy.label}</span>
-                <span className={s.word}>{report ? "" : "Not checked"}</span>
+                <span className={s.word}>{report ? "" : "Waiting"}</span>
               </li>
             );
           }

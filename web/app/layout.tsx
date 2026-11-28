@@ -27,8 +27,8 @@ const shrikhand = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Tidemark, checked by INQUEST",
-  description: "Graded cards and property with verified evidence, enforced on Solana.",
+  title: "INQUEST",
+  description: "Evidence-backed verification for real-world assets, stamped on Solana.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
