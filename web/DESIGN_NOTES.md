@@ -62,3 +62,20 @@ panel naming the decider, the error and the program.
   390 keeps two thumbnails side by side with listings under them. Stopped.
 - Status line reads the chain adapter: "Verified on Solana, tier 3" (with the Simulated tag in
   simulated mode) or "Not inspected yet".
+
+## 2026-11-28: auditor screen, loop iterations 1–3
+
+- Kept: proof column (7/12) and replay column (5/12); the path drawn as a spine from the record
+  up to the root, revealed bottom-up at 280 ms per hash, then the root locks against the
+  on-chain root (the one motion moment; instant with reduced motion). Full 64-hex hashes are
+  shown, because they are real code.
+- Iteration 1: the root row repeated the last level's hash (the last step *is* the root). The
+  last step's sibling now sits on the root row.
+- Replay showed "Code version: Differs" because the running API predated HEAD. Correct
+  behaviour, not a UI bug; restarted the API at a clean HEAD and it reads all 7 match.
+- Iteration 2: for the forged pack the root row turned green ("matches the report's root"),
+  which read as a pass beside a failed pack. Now neutral (ink outline), with the copy "The record
+  is in this report. The report failed, so its root is not on Solana."; the record's `failed`
+  status carries the red. The replay "nothing to compare" state was a block of bold red for an
+  expected outcome; now a calm note.
+- Iteration 3: nothing material at 1440 or 390. Stopped.

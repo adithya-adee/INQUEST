@@ -34,11 +34,11 @@ async function audit(page: Page, tag: string, full: boolean, scenario = "clean")
   await page.getByRole("button", { name: "Check a record" }).click();
   await page.waitForTimeout(700);
   await shot("1-building");
-  await page.getByRole("status").filter({ hasText: /evidence root/ }).waitFor({ timeout: 15000 });
+  await page.getByRole("status").filter({ hasText: /root/ }).waitFor({ timeout: 15000 });
   await page.waitForTimeout(400);
   await shot("2-locked");
   await page.getByRole("button", { name: "Replay pack" }).click();
-  await page.getByText(/fields? (match|don't match)|Nothing to compare/).first().waitFor({ timeout: 60000 });
+  await page.getByText(/fields? (match|don't match)|Nothing to replay/).first().waitFor({ timeout: 60000 });
   await page.waitForTimeout(300);
   await shot("3-replayed");
 }

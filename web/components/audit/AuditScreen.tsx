@@ -171,7 +171,7 @@ export function AuditScreen({
           {walk && proof && (
             <div className={s.tree}>
               <ol className={s.path} aria-label="Proof path, from the root down to the record">
-                <li className={`${s.node} ${s.rootNode} ${shown >= total ? (reached ? s.locked : s.broken) : rootShown ? "" : s.hidden}`}>
+                <li className={`${s.node} ${s.rootNode} ${shown >= total ? (!reached ? s.broken : onChainRoot ? s.locked : s.neutral) : rootShown ? "" : s.hidden}`}>
                   <span className={s.nodeLabel}>Evidence root</span>
                   <code className={s.hash}>{walk.root}</code>
                   {top && (
@@ -180,15 +180,15 @@ export function AuditScreen({
                     </span>
                   )}
                   {shown >= total && (
-                    <p className={`${s.lock} ${reached ? s.lockOk : s.lockBad}`} role="status">
-                      {reached ? <CheckIcon size={18} /> : <BlockedIcon size={18} />}
+                    <p className={`${s.lock} ${!reached ? s.lockBad : onChainRoot ? s.lockOk : s.lockNeutral}`} role="status">
+                      {!reached ? <BlockedIcon size={18} /> : onChainRoot ? <CheckIcon size={18} /> : null}
                       <span>
                         {onChainRoot
                           ? reached
                             ? "Matches the evidence root on Solana"
                             : "Doesn't match the evidence root on Solana"
                           : reached
-                            ? "Matches the report's evidence root. Nothing is attested on Solana for this card."
+                            ? "The record is in this report. The report failed, so its root is not on Solana."
                             : "Doesn't match the report's evidence root"}
                       </span>
                       {onChainRoot && simulated && <Simulated />}
@@ -220,7 +220,9 @@ export function AuditScreen({
                 {Object.entries(proof.record).map(([k, v]) => (
                   <div key={k}>
                     <dt>{k}</dt>
-                    <dd>{k === "record_id" || k === "sha256" ? <code>{String(v)}</code> : String(v)}</dd>
+                    <dd className={k === "status" && v === "failed" ? s.bad : undefined}>
+                      {k === "record_id" || k === "sha256" ? <code>{String(v)}</code> : String(v)}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -244,8 +246,7 @@ export function AuditScreen({
           )}
           {replay && "unavailable" in replay && (
             <p className={s.unavailable} role="status">
-              <BlockedIcon size={18} />
-              <span>Nothing to compare against: {replay.unavailable}.</span>
+              Nothing to replay against: {replay.unavailable}.
             </p>
           )}
           {replay && "fields" in replay && <ReplayTable r={replay} simulated={simulated} />}

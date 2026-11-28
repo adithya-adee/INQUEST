@@ -211,6 +211,16 @@
   border-color: var(--verdigris);
 }
 
+.neutral {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.neutral::before {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
 .broken {
   background: var(--stamp-wash);
   box-shadow: inset 0 0 0 2px var(--stamp);
@@ -238,6 +248,11 @@
 
 .lockBad {
   color: var(--stamp);
+}
+
+.lockNeutral {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 @keyframes lock {
@@ -270,6 +285,10 @@
 
 .record dd {
   overflow-wrap: anywhere;
+}
+
+.record dd.bad {
+  font-weight: 700;
 }
 
 .note {
@@ -363,11 +382,10 @@
 }
 
 .unavailable {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  color: var(--stamp);
-  font-weight: 600;
+  max-width: 52ch;
+  padding: 12px 14px;
+  border-left: 3px solid var(--steel);
+  background: var(--paper);
 }
 
 @media (max-width: 960px) {
