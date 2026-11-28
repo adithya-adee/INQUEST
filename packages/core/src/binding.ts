@@ -36,8 +36,16 @@ export function overallOf(checks: CheckResult[], unresolved: string[] = []): Ove
   return "REVIEW";
 }
 
-/** Weakest (highest number) tier among required checks. */
+/**
+ * Checks left out of the overall tier. C01 (transit integrity, T4) only proves the
+ * bytes arrived as the manifest says; it says nothing about the documents' strength,
+ * and counting it would pin every report at tier 4. It still gates PASS/FAIL via
+ * overallOf. (Contract freeze v2.)
+ */
+export const TIER_EXCLUDED: ReadonlySet<string> = new Set(["C01"]);
+
+/** Weakest (highest number) tier among required checks, excluding TIER_EXCLUDED. 4 if none. */
 export function tierOf(checks: CheckResult[]): number {
-  const req = checks.filter((c) => c.required);
+  const req = checks.filter((c) => c.required && !TIER_EXCLUDED.has(c.id));
   return req.length ? Math.max(...req.map((c) => c.tier)) : 4;
 }

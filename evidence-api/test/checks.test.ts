@@ -27,6 +27,7 @@ describe("clean pack", () => {
     expect(report.checks.map((c) => c.status)).toEqual(Array(7).fill("verified"));
     expect(report.overall).toBe("PASS");
     expect(report.checks_bitmap).toBe(127);
+    expect(report.tier).toBe(3); // C01 (T4) excluded; C02-C07 are T3
     expect(report.nav).toMatchObject({ total_minor: 1250000000, units: 1000, per_unit_minor: 1250000, remainder_minor: 0 });
     expect(report.unresolved).toEqual([]);
   });

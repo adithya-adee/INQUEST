@@ -85,8 +85,18 @@ describe("binding + aggregation", () => {
     expect(overallOf([...all, c("C04", "failed")])).toBe("FAIL");
     expect(overallOf([...all, c("C04", "manual_review")])).toBe("REVIEW");
     expect(overallOf(all, ["N:appraised_value"])).toBe("REVIEW");
-    expect(tierOf([c("C01", "verified", 4), c("C02", "verified", 3)])).toBe(4);
+    expect(tierOf([c("C02", "verified", 2), c("C03", "verified", 3)])).toBe(3);
     expect(checksBitmap(all)).toBe(0b111);
+  });
+  it("C01 is excluded from tier but still decides PASS/FAIL", () => {
+    expect(tierOf([c("C01", "verified", 4), c("C02", "verified", 3)])).toBe(3);
+    expect(tierOf([c("C01", "verified", 4), c("C02", "verified", 2)])).toBe(2);
+    expect(tierOf([c("C01", "verified", 4)])).toBe(4); // nothing left to rate
+    expect(overallOf([c("C01", "failed", 4), c("C02", "verified", 3)])).toBe("FAIL");
+    expect(overallOf([c("C01", "manual_review", 4), c("C02", "verified", 3)])).toBe("REVIEW");
+  });
+  it("non-required checks never affect tier", () => {
+    expect(tierOf([c("C02", "verified", 2), c("C08", "not_checked", 4, false)])).toBe(2);
   });
   it("asset_hash is 32 bytes", () => {
     expect(assetHash("INQ-IN-2026-0001").length).toBe(32);
