@@ -8,7 +8,8 @@
     "node": ">=22"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./verify": "./src/verify.ts"
   },
   "scripts": {
     "start": "tsx src/bin/enclave.ts",
@@ -18,7 +19,8 @@
     "capture-fixture": "tsx scripts/capture-fixture.ts",
     "simulator": "bash scripts/simulator.sh",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.deps.json && tsc -p tsconfig.check.json"
+    "typecheck": "tsc -p tsconfig.deps.json && tsc -p tsconfig.check.json",
+    "appkeys": "tsx scripts/appkeys.ts"
   },
   "dependencies": {
     "@inquest/core": "workspace:*",

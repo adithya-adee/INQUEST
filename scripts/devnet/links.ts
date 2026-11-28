@@ -17,6 +17,10 @@ export interface LinkedTx {
   sig: string;
 }
 
+export type LinksSigner =
+  | { kind: "publisher" }
+  | { kind: "enclave"; pubkey: string; record: string; measurement: string; trustRoot: string; devRoot: boolean };
+
 export interface LinksData {
   cluster: Cluster;
   rpcUrl: string;
@@ -33,6 +37,8 @@ export interface LinksData {
     admin: string;
     publisher: string;
   };
+  /** Who signed the attestations (default: the publisher key). */
+  signer?: LinksSigner;
   /** Setup transactions (only the ones this setup actually sent). */
   setupTxs: LinkedTx[];
   /** Demo transactions in story order. */
@@ -43,6 +49,7 @@ const mdCell = (s: string) => s.replace(/\|/g, "\\|");
 
 export function renderLinksMd(d: LinksData): string {
   const a = d.addresses;
+  const sg: LinksSigner = d.signer ?? { kind: "publisher" };
   const addr = (x: string) => `[\`${x}\`](${addressUrl(x, d.cluster, d.rpcUrl)})`;
   const tx = (t: LinkedTx) => `| ${mdCell(t.label)} | [\`${short(t.sig)}\`](${txUrl(t.sig, d.cluster, d.rpcUrl)}) |`;
   const where = d.cluster.kind === "devnet" ? "devnet" : `custom cluster ${d.cluster.genesis} (${d.rpcUrl})`;
@@ -60,12 +67,21 @@ export function renderLinksMd(d: LinksData): string {
     `| Gate config (PDA \`["config"]\`) | ${addr(a.config)} |`,
     `| PASS attestation for \`${d.assetId}\` | ${addr(a.attestation)} |`,
     `| Admin (credential authority, config admin) | ${addr(a.admin)} |`,
-    `| Publisher (authorized signer, \`expected_signer\`) | ${addr(a.publisher)} |`,
+    ...(sg.kind === "enclave"
+      ? [
+          `| Enclave signer (authorized signer, \`expected_signer\`) | ${addr(sg.pubkey)} |`,
+          `| EnclaveRecord (PDA \`["enclave", signer]\`) | ${addr(sg.record)} |`,
+          `| Publisher (authorized signer, not accepted by the gate in enclave mode 1) | ${addr(a.publisher)} |`,
+        ]
+      : [`| Publisher (authorized signer, \`expected_signer\`) | ${addr(a.publisher)} |`]),
     "",
     "## Explorer links",
     "",
-    `Asset \`${d.assetId}\`, evidence API at commit \`${d.codeHash}\`, signed with the publisher key ` +
-      "(the enclave signer runs on localnet only; see docs/demo.md).",
+    sg.kind === "enclave"
+      ? `Asset \`${d.assetId}\`, evidence pipeline and signer at commit \`${d.codeHash}\`, signed inside the enclave ` +
+        `(${sg.devRoot ? "local dstack simulator, dev root" : "TEE"}). The gate runs enclave mode 1: it accepts only attestations signed by the registered ` +
+        `enclave key with measurement (RTMR3) \`${sg.measurement.slice(0, 16)}…\`. Quote verified against ${sg.trustRoot}`
+      : `Asset \`${d.assetId}\`, evidence API at commit \`${d.codeHash}\`, signed with the publisher key (enclave mode 0).`,
     "",
     "| Step | Transaction |",
     "|---|---|",

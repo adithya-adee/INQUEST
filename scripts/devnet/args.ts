@@ -14,6 +14,10 @@ export const DEVNET_PATHS = {
   env: join(DEVNET_DIR, "env"),
   state: join(DEVNET_DIR, "state.json"),
   links: join(DEVNET_DIR, "links.md"),
+  /** ENCLAVE_PUBLISH_TOKEN + API_KEY for the local enclave (mode 0600). */
+  secrets: join(DEVNET_DIR, "enclave-secrets"),
+  /** The enclave's sealed pack storage (ciphertext only). */
+  enclaveData: join(DEVNET_DIR, "enclave-data"),
   data: join(DEVNET_DIR, "data"),
   logs: join(DEVNET_DIR, "logs"),
 } as const;
@@ -29,13 +33,24 @@ export const MIN_LAMPORTS: Record<Role, bigint> = { admin: 20_000_000n, publishe
 export const SUGGEST_SOL: Record<Role, string> = { admin: "0.1 SOL (about 3.5 SOL before the program deploy)", publisher: "0.2 SOL", caller: "0.1 SOL" };
 
 export const USAGE = `usage: pnpm devnet:setup [--allow-cluster <genesis>] [--update]
+                          [--enclave-url <url> [--trust-roots <pem>] [--expect-rtmr3 <hex>] [--rotate]]
+                          [--publisher-mode]
        pnpm devnet:demo  [--allow-cluster <genesis>] [--api-port <port>]
   env:  ADMIN_KEYPAIR, PUBLISHER_KEYPAIR, CALLER_KEYPAIR   paths to Solana CLI key files
         RPC_URL (default ${DEFAULT_RPC_URL}), RPC_URL_FALLBACK (optional)
   setup  preflight (programs deployed, balances), then idempotently: SAS credential
          "inquest" + schema "inquest-asset" v1, gate init_config; writes .devnet/env
-  demo   starts the evidence API on 127.0.0.1, runs pass -> tamper -> proof on the
-         cluster, leaves a live PASS attestation and writes .devnet/links.md
+  demo   runs pass -> tamper -> proof on the cluster, leaves a live PASS attestation and
+         writes .devnet/links.md. Publisher mode: starts the evidence API on 127.0.0.1.
+         Enclave mode (after setup --enclave-url): packs, runs and publishes go to the enclave
+  --enclave-url    setup: enclave mode 1 with the enclave at <url> (also ENCLAVE_URL): verify its quote,
+                   add it to the SAS signers, register_enclave, expected_signer = enclave, set_enclave_policy(1)
+  --trust-roots    PEM root(s) to verify the quote against (also ENCLAVE_TRUST_ROOTS; default
+                   ENCLAVE_DEV_PKI_DIR/root.cert.pem)
+  --expect-rtmr3   pin the code measurement (48-byte hex); otherwise the recorded one is the pin
+  --rotate         accept a changed enclave (new key, dev PKI, code_hash or measurement): revoke + re-register
+  --publisher-mode setup: switch the gate back to the publisher key (update_config + set_enclave_policy(0))
+  --allow-public-simulator-key  rehearsal only: register the public upstream simulator key
   --update         setup: fix a Config / credential that differs (update_config,
                    set_enclave_policy(0), change_authorized_signers) instead of stopping
   --allow-cluster  accept a non-devnet cluster with this genesis hash (local rehearsal only)
@@ -49,7 +64,17 @@ export interface DevnetArgs {
   update: boolean;
   apiPort: number;
   rpcUrls: string[];
+  /** setup: enclave mode 1 with the enclave at this URL (--enclave-url or ENCLAVE_URL). */
+  enclaveUrl?: string;
+  trustRoots?: string;
+  expectRtmr3?: string;
+  rotate: boolean;
+  publisherMode: boolean;
+  allowPublicKey: boolean;
 }
+
+const SETUP_ONLY = ["enclave-url", "trust-roots", "expect-rtmr3", "rotate", "publisher-mode", "allow-public-simulator-key"] as const;
+const NEEDS_ENCLAVE = ["trust-roots", "expect-rtmr3", "rotate", "allow-public-simulator-key"] as const;
 
 export function parseDevnetArgs(argv: readonly string[], env: Record<string, string | undefined> = {}): DevnetArgs | { help: true } {
   let parsed;
@@ -62,6 +87,12 @@ export function parseDevnetArgs(argv: readonly string[], env: Record<string, str
         "allow-cluster": { type: "string" },
         "api-port": { type: "string" },
         update: { type: "boolean" },
+        "enclave-url": { type: "string" },
+        "trust-roots": { type: "string" },
+        "expect-rtmr3": { type: "string" },
+        rotate: { type: "boolean" },
+        "publisher-mode": { type: "boolean" },
+        "allow-public-simulator-key": { type: "boolean" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -80,6 +111,24 @@ export function parseDevnetArgs(argv: readonly string[], env: Record<string, str
     if (allow === MAINNET_GENESIS) throw new UsageError("--allow-cluster cannot allow mainnet-beta");
   }
   if (values.update && command !== "setup") throw new UsageError("--update only applies to setup");
+  for (const f of SETUP_ONLY) if (values[f] !== undefined && command !== "setup") throw new UsageError(`--${f} only applies to setup`);
+  const enclaveUrl = command === "setup" ? values["enclave-url"]?.trim() || env.ENCLAVE_URL?.trim() || undefined : undefined;
+  if (values["publisher-mode"] && values["enclave-url"]) throw new UsageError("--publisher-mode and --enclave-url are opposites; pick one");
+  if (values["publisher-mode"] && enclaveUrl) throw new UsageError("--publisher-mode: ENCLAVE_URL is set in your shell; unset it first");
+  if (enclaveUrl) {
+    let u: URL;
+    try {
+      u = new URL(enclaveUrl);
+    } catch {
+      throw new UsageError(`--enclave-url is not a URL: ${enclaveUrl}`);
+    }
+    if (u.protocol !== "http:" && u.protocol !== "https:") throw new UsageError(`--enclave-url must be http(s): ${enclaveUrl}`);
+  } else {
+    for (const f of NEEDS_ENCLAVE) if (values[f] !== undefined) throw new UsageError(`--${f} needs --enclave-url (or ENCLAVE_URL)`);
+  }
+  const rtmr3 = values["expect-rtmr3"]?.trim().toLowerCase().replace(/^0x/, "");
+  if (rtmr3 !== undefined && !/^[0-9a-f]{96}$/.test(rtmr3)) throw new UsageError("--expect-rtmr3 must be 48 bytes of hex");
+  const trustRoots = values["trust-roots"]?.trim() || undefined;
   if (values["api-port"] !== undefined && command !== "demo") throw new UsageError("--api-port only applies to demo");
   const portRaw = values["api-port"] ?? String(DEFAULT_API_PORT);
   const apiPort = Number(portRaw);
@@ -95,7 +144,19 @@ export function parseDevnetArgs(argv: readonly string[], env: Record<string, str
       throw new UsageError((e as Error).message);
     }
   }
-  return { command, update: values.update === true, apiPort, rpcUrls, ...(allow !== undefined ? { allowCluster: allow } : {}) };
+  return {
+    command,
+    update: values.update === true,
+    apiPort,
+    rpcUrls,
+    rotate: values.rotate === true,
+    publisherMode: values["publisher-mode"] === true,
+    allowPublicKey: values["allow-public-simulator-key"] === true,
+    ...(allow !== undefined ? { allowCluster: allow } : {}),
+    ...(enclaveUrl ? { enclaveUrl } : {}),
+    ...(trustRoots ? { trustRoots } : {}),
+    ...(rtmr3 ? { expectRtmr3: rtmr3 } : {}),
+  };
 }
 
 /** The key PATHS for each role: shell env first, then `fallback` (.devnet/env). Throws naming every missing one. */

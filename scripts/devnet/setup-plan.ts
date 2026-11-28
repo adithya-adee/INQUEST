@@ -108,6 +108,8 @@ export interface ConfigFields {
   requiredBitmap: number;
   maxAgeSecs: bigint;
   enclaveMode: number;
+  /** 48 bytes; zero unless enclave_mode = 1 (contract §6, bytes 152..200). */
+  enclaveMeasurement: Uint8Array;
 }
 
 export function decodeConfig(b: Uint8Array): ConfigFields {
@@ -123,28 +125,41 @@ export function decodeConfig(b: Uint8Array): ConfigFields {
     requiredBitmap: v.getUint32(139, true),
     maxAgeSecs: v.getBigInt64(143, true),
     enclaveMode: b[151] as number,
+    enclaveMeasurement: b.slice(152, 200),
   };
 }
 
-export type WantConfig = Omit<ConfigFields, "version" | "enclaveMode">;
+/**
+ * What setup wants the Config to hold. Without `enclave`: publisher signing (enclave_mode 0).
+ * With `enclave`: enclave_mode 1 with that measurement (expected_signer must then be the enclave key).
+ */
+export type WantConfig = Omit<ConfigFields, "version" | "enclaveMode" | "enclaveMeasurement"> & {
+  enclave?: { measurement: Uint8Array } | undefined;
+};
 
 export type ConfigDecision =
   | { action: "create" }
   | { action: "exists" }
-  /** `fixable`: the admin key we hold can fix it with update_config (+ set_enclave_policy). */
-  | { action: "differs"; problems: string[]; fixable: boolean; enclaveOn: boolean };
+  /**
+   * `fixable`: the admin key we hold can fix it. `fieldsDiffer`: update_config is needed;
+   * `policyDiffers`: set_enclave_policy is needed. `enclaveOn`: the chain is in enclave mode now.
+   */
+  | { action: "differs"; problems: string[]; fixable: boolean; enclaveOn: boolean; fieldsDiffer: boolean; policyDiffers: boolean };
+
+const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
 
 export function decideConfig(acc: ExistingAccount | null, want: WantConfig, gate: Address = GATE_PROGRAM_ID): ConfigDecision {
   if (!acc) return { action: "create" };
-  if (acc.owner !== gate) return { action: "differs", problems: [`owned by ${acc.owner}, not the gate ${gate}`], fixable: false, enclaveOn: false };
+  const broken = (p: string): ConfigDecision => ({ action: "differs", problems: [p], fixable: false, enclaveOn: false, fieldsDiffer: true, policyDiffers: true });
+  if (acc.owner !== gate) return broken(`owned by ${acc.owner}, not the gate ${gate}`);
   let c: ConfigFields;
   try {
     c = decodeConfig(acc.data);
   } catch (e) {
-    return { action: "differs", problems: [(e as Error).message], fixable: false, enclaveOn: false };
+    return broken((e as Error).message);
   }
   const problems: string[] = [];
-  const cmp = <K extends keyof WantConfig>(k: K, label: string) => {
+  const cmp = <K extends Exclude<keyof WantConfig, "enclave">>(k: K, label: string) => {
     if (c[k] !== want[k]) problems.push(`${label} is ${String(c[k])}, expected ${String(want[k])}`);
   };
   cmp("admin", "admin");
@@ -154,8 +169,24 @@ export function decideConfig(acc: ExistingAccount | null, want: WantConfig, gate
   cmp("maxTier", "max_tier");
   cmp("requiredBitmap", "required_bitmap");
   cmp("maxAgeSecs", "max_age_secs");
+  const fieldsDiffer = problems.length > 0;
   const enclaveOn = c.enclaveMode !== 0;
-  if (enclaveOn) problems.push(`enclave_mode is ${c.enclaveMode}; the devnet demo signs with the publisher key and needs mode 0`);
+  let policyDiffers = false;
+  if (want.enclave) {
+    policyDiffers = c.enclaveMode !== 1 || hex(c.enclaveMeasurement) !== hex(want.enclave.measurement);
+    if (c.enclaveMode !== 1) {
+      problems.push(`enclave_mode is ${c.enclaveMode} (publisher key signs); enclave signing needs mode 1 (set_enclave_policy)`);
+    } else if (hex(c.enclaveMeasurement) !== hex(want.enclave.measurement)) {
+      problems.push(`enclave_measurement is ${hex(c.enclaveMeasurement)}, the enclave reports ${hex(want.enclave.measurement)}`);
+    }
+  } else if (enclaveOn) {
+    policyDiffers = true;
+    problems.push(
+      `enclave_mode is ${c.enclaveMode}: the gate accepts only the registered enclave key (expected_signer ${c.expectedSigner}). ` +
+        "This run signs with the publisher key: `pnpm devnet:setup --publisher-mode` switches back to mode 0, " +
+        "`pnpm devnet:setup --enclave-url <url>` keeps enclave mode",
+    );
+  }
   if (!problems.length) return { action: "exists" };
-  return { action: "differs", problems, fixable: c.admin === want.admin, enclaveOn };
+  return { action: "differs", problems, fixable: c.admin === want.admin, enclaveOn, fieldsDiffer, policyDiffers };
 }

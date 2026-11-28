@@ -196,6 +196,9 @@ importers:
       '@inquest/cli':
         specifier: workspace:*
         version: link:../cli
+      '@inquest/enclave':
+        specifier: workspace:*
+        version: link:../enclave
       '@inquest/publisher':
         specifier: workspace:*
         version: link:../publisher

@@ -304,14 +304,17 @@ describe("links.md", () => {
 
 // --- args, env and keys ---------------------------------------------------------------
 
+const MODE_DEFAULTS = { rotate: false, publisherMode: false, allowPublicKey: false };
+
 describe("devnet args and env", () => {
   it("parses setup/demo with defaults", () => {
-    expect(parseDevnetArgs(["setup"])).toEqual({ command: "setup", update: false, apiPort: 8000, rpcUrls: [DEFAULT_RPC_URL] });
+    expect(parseDevnetArgs(["setup"])).toEqual({ command: "setup", update: false, apiPort: 8000, rpcUrls: [DEFAULT_RPC_URL], ...MODE_DEFAULTS });
     expect(parseDevnetArgs(["--", "demo", "--api-port", "8123"], { RPC_URL: "https://my.rpc", RPC_URL_FALLBACK: "https://fb.rpc" })).toEqual({
       command: "demo",
       update: false,
       apiPort: 8123,
       rpcUrls: ["https://my.rpc", "https://fb.rpc"],
+      ...MODE_DEFAULTS,
     });
     expect(parseDevnetArgs(["setup", "--update", "--allow-cluster", LOCAL_GENESIS])).toMatchObject({ update: true, allowCluster: LOCAL_GENESIS });
     expect(parseDevnetArgs(["-h"])).toEqual({ help: true });
