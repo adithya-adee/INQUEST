@@ -86,3 +86,6 @@ export type Overall = z.infer<typeof Overall>;
 export type Report = z.infer<typeof Report>;
 
 export const EXPIRY_SECS = 90 * 24 * 60 * 60; // as_of + 90 days
+
+/** JSON Schema for outside consumers (fixtures/report.schema.json). */
+export const reportJsonSchema = () => z.toJSONSchema(Report);
