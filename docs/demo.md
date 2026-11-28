@@ -16,6 +16,9 @@ or keys from `~/.config`. Every client talks to `127.0.0.1` only.
                      caller ── require_verified(INQ-IN-2026-0001) ── Verified event / named error
 ```
 
+In [enclave mode](#enclave-mode-enclave_url-pipeline-and-signer-inside-the-tee) the enclave replaces both the
+evidence API and the publisher: it runs the pipeline over sealed storage and signs its own report.
+
 ## Prerequisites
 
 | Tool | Version | Check |
@@ -183,50 +186,85 @@ Run `pnpm local:up` before you start talking (it takes about 20 s). Keep two pan
 Fallback: if anything breaks live, `pnpm local:down && pnpm local:up && pnpm local:demo all` gets you back to
 a clean state in under a minute.
 
-## Enclave signer (`ENCLAVE_URL`)
+## Enclave mode (`ENCLAVE_URL`): pipeline and signer inside the TEE
 
-By default the local publisher key signs attestations. Point the stack at the enclave service and the
-enclave's key becomes the only signer the gate trusts:
+By default the external evidence API computes reports and the local publisher key signs them. In
+enclave mode the enclave service (`enclave/`, a dstack TEE app; locally the dstack simulator plus a
+local Quoting Service) does both:
 
-The enclave service is `enclave/` (dstack TEE; locally against the dstack simulator, `DSTACK_SIMULATOR_ENDPOINT`).
-Its key is derived inside the TEE, so it stays the same across restarts. The enclave reads its publisher
-settings at startup, which gives a two-phase start:
+```
+PDFs ─► enclave: evidence pipeline (evidence-api code, unchanged) + sealed storage ─► report
+        └─ POST /publish {pack_id}: reconcile from its own stored report, signed with the enclave key
+           ─► SAS attestation ─► gate (expected_signer = enclave key, EnclaveRecord required)
+```
+
+The quote's `code_hash` therefore covers the checks, the NAV and the Merkle tree, and the operator
+cannot supply a report: there is no external evidence API in this mode. Everything for a pack
+(manifest, PDFs, `pack_secret`, report) is stored under `ENCLAVE_DATA_DIR` (`.localnet/enclave-data`)
+as AES-256-GCM ciphertext only, under a key the enclave derives from dstack
+(`GetKey("inquest/storage/v1")`). Details are in [enclave/README.md](../enclave/README.md).
+
+> **Honest caveat:** with the simulator the storage and signing keys come from the simulator's fixed
+> app keys, so they are reproducible and **not hardware-protected**. Locally this demonstrates the flow,
+> not confidentiality. On Phala Cloud the keys are derived by the dstack KMS from the app identity; a new
+> build gets a different storage key unless the KMS policy allows migration.
+
+The enclave's keys are stable across restarts, and it reads its settings at startup, which gives a
+two-phase start:
 
 ```sh
-# 1. enclave up (any env) so local:up can read /attestation; default 127.0.0.1:8787
+# 0. local TEE environment: dstack simulator + local Quoting Service
+enclave/scripts/simulator.sh start
+# 1. enclave up (any env) so local:up can read /attestation and /health; default 127.0.0.1:8787
 INQUEST_CODE_HASH=$(git rev-parse HEAD) DSTACK_SIMULATOR_ENDPOINT=http://127.0.0.1:8090 pnpm --filter @inquest/enclave start
-# 2. local stack with the enclave as the trusted signer
+# 2. local stack in enclave mode (no external evidence API is started)
 ENCLAVE_URL=http://127.0.0.1:8787 pnpm local:up     # or: pnpm local:up -- --enclave-url http://127.0.0.1:8787
-# 3. restart the enclave with the stack env (RPC_URL, SAS_CREDENTIAL, SAS_SCHEMA, GATE_PROGRAM_ID,
-#    EVIDENCE_API_URL, API_KEY, INQUEST_CODE_HASH, and ENCLAVE_PUBLISH_TOKEN, which local:up generates;
-#    the demo sends it as `Authorization: Bearer <token>` and /publish refuses anything else)
-set -a; . .localnet/env; set +a; DSTACK_SIMULATOR_ENDPOINT=http://127.0.0.1:8090 pnpm --filter @inquest/enclave start
-# 4. demo; publishing goes through the enclave
+# 3. restart the enclave with the stack env: API_KEY (for /report and /proof), ENCLAVE_PUBLISH_TOKEN,
+#    ENCLAVE_DATA_DIR, INQUEST_CODE_HASH, RPC_URL, SAS_CREDENTIAL, SAS_SCHEMA, GATE_PROGRAM_ID
+bash -c 'set -a; . .localnet/env; set +a; DSTACK_SIMULATOR_ENDPOINT=http://127.0.0.1:8090 exec pnpm --filter @inquest/enclave start'
+# 4. demo: upload + run on the enclave, publish via the enclave, proof from the enclave, replay vs chain
 pnpm local:demo all
 ```
 
-The enclave service answers:
+In enclave mode `.localnet/env` sets `EVIDENCE_API_URL` to `ENCLAVE_URL`, so the demo's uploads
+and `/run`, and `inquest-cli proof` (with `API_KEY`), all go to the enclave. It does not contain
+`PACK_SECRET_KEY`: `pack_secret` lives only inside the sealed pack. `inquest replay` re-runs the
+pipeline locally from the documents and the returned `pack_secret` and compares the result with the
+chain, as before. Default mode (no `ENCLAVE_URL`) is unchanged.
+
+The enclave runs evidence-api's pipeline in-process, so property and collectible packs both work. The
+C08 PDF signature trust list (`fixtures/trust/roots.pem`) is part of the code: `code_hash` covers it,
+the enclave image ships it (`enclave/Dockerfile`), and no env variable can replace it.
+
+The enclave service answers (same paths and status codes as [docs/evidence-api.md](evidence-api.md) for the
+evidence routes):
 
 | Call | Returns |
 |---|---|
-| `GET {ENCLAVE_URL}/health` | `200 {"ok":true}` (local:up checks it first) |
-| `GET {ENCLAVE_URL}/attestation` | `{pubkey, code_hash, report_data_hex, quote_hex, event_log, measurement_hex (RTMR3, 48 bytes), doc_hash_hex (SHA-256 of the quote), platform: 5}`. Only `pubkey`, `measurement_hex`, `doc_hash_hex`, `platform` (and an optional `expires_at`) are used; `platform` may also be 1/2/3 or `amd-sev-snp`/`aws-nitro`/`gcp`/`intel-tdx` |
-| `POST {ENCLAVE_URL}/publish` with body exactly `{"pack_id": "..."}` | `200 {pack_id, asset_id, attestation, action, signatures}`, or `502 {pack_id, action: "error", signatures: [], error}` (the demo shows the `error`) |
+| `GET {ENCLAVE_URL}/health` | `200 {"ok":true,"status":"ok","code_hash":…}` (local:up checks it, and requires `code_hash` = HEAD) |
+| `GET {ENCLAVE_URL}/attestation` | `{pubkey, code_hash, report_data_hex, quote_hex, event_log, measurement_hex (RTMR3, 48 bytes), doc_hash_hex (SHA-256 of the quote), platform: 5, trust_root_fingerprint}` |
+| `POST {ENCLAVE_URL}/packs`, `POST /packs/{id}/run`, `GET /packs/{id}/report`, `GET /packs/{id}/proof/{record}` | as the evidence API (`/report` and `/proof` need `x-api-key: API_KEY`) |
+| `POST {ENCLAVE_URL}/publish` with body exactly `{"pack_id": "..."}` and `Authorization: Bearer <ENCLAVE_PUBLISH_TOKEN>` | `200 {pack_id, asset_id, attestation, action, signatures}` from the enclave's own report, or `502 {pack_id, action: "error", signatures: [], error}` |
 
 With `ENCLAVE_URL`, `local:up` also:
 
-1. airdrops SOL to the enclave key (it pays attestation rent);
-2. calls SAS `ChangeAuthorizedSigners` (tag 3) so the credential's signers are `[publisher, enclave]`;
-3. calls `init_config` with `expected_signer` = the enclave key;
-4. calls `register_enclave(pubkey, platform, measurement, doc_hash, expires_at)` (default expiry: 30 days)
+1. requires the enclave's `code_hash` to equal HEAD and treats `enclave/` as report-producing code;
+2. airdrops SOL to the enclave key (it pays attestation rent);
+3. calls SAS `ChangeAuthorizedSigners` (tag 3) so the credential's signers are `[publisher, enclave]`;
+4. calls `init_config` with `expected_signer` = the enclave key;
+5. calls `register_enclave(pubkey, platform, measurement, doc_hash, expires_at)` (default expiry: 30 days)
    and `set_enclave_policy(1, measurement)`;
-5. adds `ENCLAVE_URL`, `ENCLAVE_PUBKEY` and `ENCLAVE_RECORD` to `.localnet/env`.
+6. writes `ENCLAVE_URL`, `ENCLAVE_PUBKEY`, `ENCLAVE_RECORD`, `ENCLAVE_PUBLISH_TOKEN`, `ENCLAVE_DATA_DIR` to
+   `.localnet/env`.
 
-`local:demo` first checks that `GET /attestation` still reports `ENCLAVE_PUBKEY`, then publishes through `POST /publish` and passes the EnclaveRecord as `remaining_accounts[0]`
-of `require_verified` (contract §15, check 3b). The enclave service can read its chain and API settings
-from `.localnet/env`. If `ENCLAVE_URL` in your shell doesn't match the one the stack was started with, the
-demo refuses to run. The instruction sequence is covered in LiteSVM against the real SAS and gate binaries
-(`scripts/test/litesvm.test.ts`), including the `EnclaveNotRegistered` and `UntrustedIssuer` failures.
+`local:up` registers the enclave straight from `/attestation`, without `verify-enclave --send` and its
+code pin. That trusts the local operator, who runs the simulator, the QE and the enclave on the same
+machine; it is a demo convenience, not a verification. `local:demo` first checks that `GET /attestation`
+still reports `ENCLAVE_PUBKEY`, then publishes through `POST /publish` and passes the EnclaveRecord as
+`remaining_accounts[0]` of `require_verified` (contract §15, check 3b). If `ENCLAVE_URL` in your shell
+doesn't match the one the stack was started with, the demo refuses to run. The instruction sequence is
+covered in LiteSVM against the real SAS and gate binaries (`scripts/test/litesvm.test.ts`), including the
+`EnclaveNotRegistered` and `UntrustedIssuer` failures.
 
 ## Troubleshooting
 

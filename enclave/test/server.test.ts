@@ -74,7 +74,7 @@ describe("enclave HTTP API", () => {
   it("GET /health", async () => {
     const r = await fetch(`${base}/health`);
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ ok: true });
+    expect(await r.json()).toEqual({ ok: true, status: "ok", code_hash: CODE_HASH });
   });
 
   it("GET /attestation returns exactly the contract fields", async () => {

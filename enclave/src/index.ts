@@ -15,3 +15,5 @@ export * from "./deploy.js";
 export * from "./der.js";
 export * from "./eventlog.js";
 export * from "./dstack-socket.js";
+export * from "./sealed-store.js";
+export * from "./service.js";

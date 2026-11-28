@@ -16,9 +16,75 @@ dstack GetQuote(report_data) ─► TDX v4 quote, signed by a Quoting Enclave
 measurement = RTMR3 (48 B)      doc_hash = SHA-256(raw quote bytes)      platform = 5 (Intel TDX)
 ```
 
-The enclave reuses `@inquest/publisher` unchanged: `fetchReport` (pull by
-`pack_id` with the API key), `reconcile` (contract §10) and the RPC chain
-client, with the enclave signer as payer and SAS signer.
+### Evidence pipeline inside the enclave
+
+The enclave does not sign a report somebody else computed. It receives the
+PDFs, runs the evidence pipeline itself and signs its own verdict, so the
+quote's `code_hash` covers the checks, the NAV and the Merkle tree:
+
+```
+sponsor ── POST /packs (manifest + PDFs) ──► enclave ─┬─ evidence pipeline (evidence-api, unchanged):
+                                                      │    ingest, extraction, checks, NAV, Merkle
+                                                      ├─ sealed storage: manifest, PDFs, pack_secret, report
+                                                      │    as AES-256-GCM ciphertext under a TEE-derived key
+        POST /packs/{id}/run ──────────────────────►  ├─ report (deterministic, code_hash = INQUEST_CODE_HASH)
+        POST /publish {pack_id} (Bearer) ──────────►  └─ reconcile from its OWN stored report, signed with the
+                                                           enclave key ─► SAS attestation ─► gate (mode 1)
+```
+
+- **Pipeline:** the routes and logic are `@inquest/evidence-api`'s own:
+  `buildPackApp` over a `PackBackend`, and `runStoredPack`. The enclave
+  supplies the storage, so nothing is copied or forked. Same pack, same
+  `pack_secret` and same `code_hash` give byte-identical reports: tests check
+  `fixtures/report_pass.json` and `report_fail_c02.json` byte for byte, and the
+  collectible packs (`fixtures/collectibles/cindermaw/`) uploaded over HTTP
+  reproduce `report_collectible_pass.json` and `report_collectible_fail_c03.json`.
+- **Publish:** `POST /publish` reads the report the enclave stored for that
+  `pack_id`. There is no `EVIDENCE_API_URL` and no outbound fetch, so an
+  operator cannot hand the enclave a report to sign.
+- **Sealed storage** (`src/sealed-store.ts`, data dir `ENCLAVE_DATA_DIR`,
+  default `/data`):
+  - Root key = dstack `GetKey("inquest/storage/v1")`, 32 bytes, derived inside
+    the TEE. It is never logged or written.
+  - Pack key = HKDF-SHA256(root, salt = `pack_id`, info = `"inquest:pack:v1"`).
+  - Each object is stored as `nonce(12) ‖ AES-256-GCM ciphertext ‖ tag(16)`,
+    with AAD = `pack_id "/" object`. Moving or swapping an object fails
+    authentication.
+  - On-disk names are `HMAC(pack key, object)`, so document file names don't
+    leak either. Writes are atomic, and reads decrypt in memory only.
+  - `pack_secret` exists only inside the sealed pack. The enclave has no
+    `PACK_SECRET_KEY`.
+- **Simulator caveat:** with the dstack simulator, `GetKey` comes from the
+  simulator's fixed app keys (`sdk/simulator/appkeys.json`). The storage key
+  is then reproducible by anyone with the simulator and **not
+  hardware-protected**. Local sealed data is a functional demo, not
+  confidentiality.
+- **Phala Cloud:** `GetKey` is derived by the dstack KMS from the app identity.
+  A new build (new compose hash) gets a different key, so it cannot read the old
+  sealed packs unless the KMS policy allows key migration for that app. Plan
+  data migration with that in mind.
+
+**Verdict inputs belong in the image.** Anything that changes verdicts must be
+measured, so it ships in the image and never comes from the sealed env. The C08
+PDF signature trust list (`fixtures/trust/roots.pem`) is one example: it is
+committed code, covered by `code_hash`, and evidence-api loads it only from that
+path (there is no env override). The Dockerfile copies `fixtures/` and
+`Dockerfile.dockerignore` keeps only `fixtures/trust/roots.pem` and the public
+certificates in `fixtures/trust/certs/`, so the list is part of the measured
+image and no test key enters the build. The compose env allow-list still
+rejects any trust-list variable, so the unmeasured env cannot swap it. The in-process pipeline runs
+evidence-api's own `ingest`/`runPipeline`, so new `PackFile` fields and
+checks arrive with no enclave change.
+
+The enclave reuses `@inquest/publisher` for `reconcile` (contract §10) and
+the RPC chain client, with the enclave signer as payer and SAS signer.
+
+**Typing note:** evidence-api and core are written for the base tsconfig, which
+doesn't have `noUncheckedIndexedAccess`. The enclave keeps its strict config:
+`tsconfig.deps.json` checks those two packages under their own config and
+emits declarations into `dist/types/`, and `tsconfig.check.json` (used by
+`pnpm typecheck`) maps the packages to those declarations. Runtime resolution
+(tsx, vitest) uses the real sources.
 
 ### Local TEE environment
 
@@ -55,7 +121,7 @@ export ENCLAVE_TRUST_ROOTS=$PWD/.dstack/dev-pki/root.cert.pem
 enclave/scripts/simulator.sh status    # simulator version + dev root fingerprint
 
 INQUEST_CODE_HASH=$(git rev-parse HEAD) ENCLAVE_PUBLISH_TOKEN=<random, ≥16 chars> \
-EVIDENCE_API_URL=http://127.0.0.1:8000 API_KEY=... \
+API_KEY=... ENCLAVE_DATA_DIR=$PWD/.localnet/enclave-data \
 RPC_URL=http://127.0.0.1:8899 SAS_CREDENTIAL=... SAS_SCHEMA=... \
   pnpm --filter @inquest/enclave start          # listens on 127.0.0.1:8787
 
@@ -73,15 +139,17 @@ Before `/publish` can create attestations the enclave pubkey (`GET
 signer of the SAS credential, and the gate's `expected_signer` must be that
 key. That is demo-stack setup, not done by this package.
 
-Env: `INQUEST_CODE_HASH` (required, 40 lowercase hex), `ENCLAVE_PUBLISH_TOKEN`
+Env: `INQUEST_CODE_HASH` (required, 40 lowercase hex; the `code_hash` in
+every report and in the quote binding), `API_KEY` (x-api-key for
+`/packs/{id}/report` and `/proof`; unset makes them always 401),
+`ENCLAVE_DATA_DIR` (sealed storage, default `/data`), `ENCLAVE_PUBLISH_TOKEN`
 (bearer token for `/publish`, at least 16 non-space chars; unset disables
 `/publish`), `ENCLAVE_PORT` (default 8787), `ENCLAVE_HOST` (default
 127.0.0.1; 0.0.0.0 in the image),
 `DSTACK_SIMULATOR_ENDPOINT` (simulator only), `ENCLAVE_QE_URL` (local Quoting
 Service; defaults to `http://127.0.0.1:8091` when the simulator endpoint is
-set, `none` disables it, unset on Phala), and the publisher's
-`EVIDENCE_API_URL`, `API_KEY`, `RPC_URL`, `RPC_WS_URL`, `SAS_CREDENTIAL`,
-`SAS_SCHEMA`, `GATE_PROGRAM_ID`. Without the publisher env the service still
+set, `none` disables it, unset on Phala), and the publisher's `RPC_URL`,
+`RPC_WS_URL`, `SAS_CREDENTIAL`, `SAS_SCHEMA`, `GATE_PROGRAM_ID`. Without the publisher env the service still
 starts and serves `/attestation`; `/publish` returns an error line. The
 Quoting Service reads `ENCLAVE_QE_HOST` / `ENCLAVE_QE_PORT` (127.0.0.1:8091)
 and `ENCLAVE_DEV_PKI_DIR`. The verifier reads `ENCLAVE_TRUST_ROOTS` (PEM
@@ -94,7 +162,11 @@ Enclave:
 
 | Route | Response |
 |---|---|
-| `GET /health` | `200 {"ok":true}` |
+| `GET /health` | `200 {"ok":true, "status":"ok", "code_hash"}` (the enclave's and the evidence API's shapes in one) |
+| `POST /packs` (multipart manifest + PDFs) | `201 {pack_id, asset_id, pack_secret, files_received, note}`; `pack_secret` is returned once. Errors 413/415/422 as in [docs/evidence-api.md](../docs/evidence-api.md) |
+| `POST /packs/{id}/run` | `200` report (idempotent, byte-identical); 404 unknown pack |
+| `GET /packs/{id}/report` | `200` report; `x-api-key: <API_KEY>` (or `Authorization: Bearer <API_KEY>`); 401/404/409 |
+| `GET /packs/{id}/proof/{record_id}` | `200` Merkle proof; API key; 401/404/409 |
 | `GET /attestation` | `200 {pubkey, code_hash, report_data_hex, quote_hex, event_log, measurement_hex, doc_hash_hex, platform: 5, trust_root_fingerprint}` |
 | `POST /publish` body `{"pack_id":"…"}`, header `Authorization: Bearer <ENCLAVE_PUBLISH_TOKEN>` | `200` publisher log line `{pack_id, asset_id, attestation, action, signatures}`; `502 {pack_id, action:"error", signatures:[], error}` on failure |
 
@@ -111,17 +183,20 @@ Enclave:
   local env as that header; the enclave must be started with the same
   `ENCLAVE_PUBLISH_TOKEN`. On Phala it comes from the sealed env.
 - `/publish` accepts exactly `{pack_id}`. A body carrying a report or any other
-  field is `400`; the report is always pulled from `EVIDENCE_API_URL`. Bodies
-  over 4 KiB are `413`.
+  field is `400`; the report is always the one the enclave computed and
+  sealed for that pack (`POST /packs/{id}/run` first, otherwise `502` "has
+  not been run"). Bodies over 4 KiB are `413`.
 - Publishes are serialized per asset (two publishes for the same asset would
-  race on its attestation PDA); different assets run concurrently. The
-  evidence API fetch is bounded at 15 s (AbortSignal) and each RPC call
+  race on its attestation PDA); different assets run concurrently. Reading
+  the stored report is bounded at 15 s and each RPC call
   (account read, send + confirm) at 60 s, so a stuck publish returns a `502`
   error line promptly. A timed-out **send** may still land, so its asset stays
   locked until the raw send settles, capped at 180 s (a transaction cannot
   land after its blockhash expires, about 60–90 s). The next publish for that
   asset then sees the result. Other assets are never blocked.
-- Wrong method `405`, unknown path `404`.
+- The evidence routes are evidence-api's, so their status codes and error
+  shape (`{error, message}`) are the same as in docs/evidence-api.md. On the
+  enclave paths, a wrong method is `405`.
 
 Local Quoting Service: `GET /health`; `GET /root` → `{name, pem, fingerprint}`;
 `POST /quote {quote_hex}` → `{quote_hex}` (input: a TDX v4 quote or its
@@ -306,7 +381,7 @@ deployed as-is.
    and note the pushed digest.
 2. Render the measured compose (refuses tags, placeholders, `${…}`
    interpolation, `build:`, `env_file:`, and any environment name outside
-   the allow-list `EVIDENCE_API_URL API_KEY RPC_URL RPC_WS_URL SAS_CREDENTIAL
+   the allow-list `API_KEY RPC_URL RPC_WS_URL SAS_CREDENTIAL
    SAS_SCHEMA GATE_PROGRAM_ID ENCLAVE_PUBLISH_TOKEN`, so for example
    `NODE_OPTIONS` cannot be injected from the unmeasured env; prints the
    compose SHA-256):
@@ -344,7 +419,15 @@ template and re-render: `group_add: ["<socket gid>"]` (preferred) or
 - **Intel conformance:** checks against the captured Intel quote.
 - **Identity and auditor:** report_data binding, signer derivation, and the auditor checks.
 - **Gate:** instruction encoding against the IDL.
-- **HTTP:** enclave and Quoting Service routes, with mocked dstack, evidence API and chain.
+- **HTTP:** enclave and Quoting Service routes, with mocked dstack and chain.
+- **Sealed storage and pipeline:**
+  - The store round-trips every object.
+  - No plaintext on disk: no `%PDF`, owner name, asset id, file names or `pack_secret` bytes.
+  - Tampered ciphertext, a swapped object or pack (AAD) and a different root key all fail.
+  - The fixture reports come out byte-identical.
+- **Service (`service.test.ts`):**
+  - Mirrors evidence-api's route tests: 422/413/415/404/409/401, idempotent `/run`, proofs, offline replay.
+  - `/publish` from the stored report makes no outbound fetch.
 
 `test/simulator.integration.test.ts` runs against the live simulator and
 Quoting Service when `DSTACK_SIMULATOR_ENDPOINT` is set. Refresh the raw

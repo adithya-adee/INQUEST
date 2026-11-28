@@ -1,0 +1,13 @@
+{
+  // `pnpm typecheck` uses this file. @inquest/evidence-api and @inquest/core are
+  // checked against the declarations tsconfig.deps.json builds from them under
+  // the base config they are written for; enclave/src stays fully strict.
+  // (Kept out of tsconfig.json because tsx applies `paths` at runtime.)
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@inquest/evidence-api": ["./dist/types/evidence-api/src/index.d.ts"],
+      "@inquest/core": ["./dist/types/packages/core/src/index.d.ts"]
+    }
+  }
+}
