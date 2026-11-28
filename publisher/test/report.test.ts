@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { ReportError, encodeAttestationData, parseReport, reportToFields, toHex, type PassReport } from "../src/index.js";
-import { V, fixtureReport } from "./fixture.js";
+import { V, fixtureNav, fixtureReport, fixtureVerdict } from "./fixture.js";
 
 describe("report -> fields", () => {
   it("PASS report maps to the fixture bytes and expiry", () => {
@@ -11,19 +12,18 @@ describe("report -> fields", () => {
     expect(expiry).toBe(BigInt(V.expiry));
   });
 
-  it("accepts ISO-8601 UTC timestamps as unix seconds", () => {
-    const r = parseReport({ ...fixtureReport(), as_of: "2026-11-28T00:00:00Z", expires_at: "2027-02-26T00:00:00Z" }) as PassReport;
-    expect(r.as_of).toBe(V.fields.as_of);
-    expect(r.expires_at).toBe(V.expiry);
+  it("accepts the largest safe-integer NAV", () => {
+    const r = parseReport({ ...fixtureReport(), nav: fixtureNav(Number.MAX_SAFE_INTEGER) }) as PassReport;
+    expect(reportToFields(r).fields.nav_total_minor).toBe(BigInt(Number.MAX_SAFE_INTEGER));
   });
 
-  it("accepts total_minor above 2^53 as a string", () => {
-    const r = parseReport({ ...fixtureReport(), nav: { currency: "INR", total_minor: "18446744073709551615" } }) as PassReport;
-    expect(r.nav.total_minor).toBe(18446744073709551615n);
+  it("accepts NAV 0 and expires_at = as_of + 1", () => {
+    expect(parseReport({ ...fixtureReport(), nav: fixtureNav(0) }).overall).toBe("PASS");
+    expect(parseReport({ ...fixtureReport(), expires_at: V.fields.as_of + 1 }).overall).toBe("PASS");
   });
 });
 
-describe("report validation", () => {
+describe("report validation: schema_version and core schema", () => {
   it.each([["inquest-report-v2"], ["inquest-report-v0"], [1], [null]])("refuses schema_version %j", (v) => {
     expect(() => parseReport({ ...fixtureReport(), schema_version: v })).toThrow(/unknown schema_version/);
   });
@@ -38,24 +38,8 @@ describe("report validation", () => {
     expect(() => parseReport(v)).toThrow(ReportError);
   });
 
-  it("FAIL / REVIEW need only header fields", () => {
-    for (const overall of ["FAIL", "REVIEW"] as const) {
-      expect(parseReport({ schema_version: "inquest-report-v1", asset_id: "INQ-1", overall })).toEqual({
-        schema_version: "inquest-report-v1",
-        asset_id: "INQ-1",
-        overall,
-      });
-    }
-  });
-
-  it("refuses unknown overall and bad asset_id", () => {
-    expect(() => parseReport({ ...fixtureReport(), overall: "OK" })).toThrow(ReportError);
-    expect(() => parseReport({ ...fixtureReport(), asset_id: "inq-lower" })).toThrow(ReportError);
-  });
-
   it.each<[string, unknown]>([
-    ["tier", 0],
-    ["tier", 5],
+    ["overall", "OK"],
     ["checks_bitmap", -1],
     ["checks_bitmap", 1.5],
     ["evidence_root", "00".repeat(31)],
@@ -63,25 +47,82 @@ describe("report validation", () => {
     ["inputs_hash", "zz".repeat(32)],
     ["code_hash", "abc"],
     ["as_of", 1.5],
-    ["as_of", "2026-02-30T00:00:00Z"],
-    ["expires_at", "2027-02-26T00:00:00.123Z"],
+    ["as_of", -10],
     ["method_version", ""],
-    ["nav", { currency: "INR", total_minor: 1.5 }],
-    ["nav", { currency: "INR", total_minor: "18446744073709551616" }],
-    ["nav", { currency: "INR", total_minor: "-1" }],
-    ["nav", { currency: "inr", total_minor: "1" }],
-  ])("PASS refuses %s = %j", (k, v) => {
-    expect(() => parseReport({ ...fixtureReport(), [k]: v })).toThrow(ReportError);
+    ["method_version", "nav-v0.2"],
+    ["nav", { ...fixtureNav(), total_minor: 1.5 }],
+    ["nav", { ...fixtureNav(), total_minor: "1250000000" }],
+    ["nav", { currency: "INR", total_minor: 1 }],
+    ["unresolved", undefined],
+    ["pack_id", undefined],
+  ])("core refuses %s = %j", (k, v) => {
+    expect(() => parseReport({ ...fixtureReport(), [k]: v })).toThrow(/invalid report/);
   });
 
-  it("PASS refuses missing attested fields", () => {
-    const r = fixtureReport();
-    delete r.evidence_root;
-    expect(() => parseReport(r)).toThrow(ReportError);
+  it("timestamps are integer unix seconds only (no ISO strings)", () => {
+    expect(() => parseReport({ ...fixtureReport(), as_of: "2026-11-28T00:00:00Z" })).toThrow(/invalid report/);
+    expect(() => parseReport({ ...fixtureReport(), expires_at: "2027-02-26T00:00:00Z" })).toThrow(/invalid report/);
   });
 
-  it("PASS refuses expires_at <= as_of and expires_at 0", () => {
-    expect(() => parseReport({ ...fixtureReport(), expires_at: V.fields.as_of })).toThrow(/after as_of/);
-    expect(() => parseReport({ ...fixtureReport(), as_of: -10, expires_at: 0 })).toThrow(/never 0/);
+  it("core refuses a FAIL report missing core-required fields", () => {
+    expect(() => parseReport({ schema_version: "inquest-report-v1", asset_id: "INQ-1", overall: "FAIL" })).toThrow(
+      /invalid report/,
+    );
   });
 });
+
+describe("report validation: publisher rules stricter than core", () => {
+  it("refuses a lowercase asset_id", () => {
+    const asset_id = "inq-in-2026-0001";
+    const r = { ...fixtureReport(), asset_id, asset_hash: sha256Hex(asset_id) };
+    expect(() => parseReport(r)).toThrow(/asset_id fails charset rule/);
+  });
+
+  it("refuses an asset_hash that is not SHA-256(asset_id)", () => {
+    expect(() => parseReport({ ...fixtureReport(), asset_hash: "00".repeat(32) })).toThrow(/asset_hash does not match/);
+  });
+
+  it("refuses a negative NAV (would wrap in u64)", () => {
+    expect(() => parseReport({ ...fixtureReport(), nav: fixtureNav(-1) })).toThrow(/total_minor is negative/);
+  });
+
+  it.each([0, 5])("refuses tier %j", (tier) => {
+    expect(() => parseReport({ ...fixtureReport(), tier })).toThrow(/tier must be 1\.\.4|invalid report/);
+  });
+
+  it.each([0, -60])("refuses expires_at = as_of + %j", (d) => {
+    expect(() => parseReport({ ...fixtureReport(), expires_at: V.fields.as_of + d })).toThrow(/expires_at must be after as_of/);
+  });
+
+  it("refuses an abbreviated code_hash (core allows 7..40 hex)", () => {
+    expect(() => parseReport({ ...fixtureReport(), code_hash: "5e2b9c0" })).toThrow(/40-hex git commit/);
+  });
+
+  it("refuses a non-uppercase currency (core only checks length 3)", () => {
+    expect(() => parseReport({ ...fixtureReport(), nav: { ...fixtureNav(), currency: "inr" } })).toThrow(/ISO 4217/);
+  });
+});
+
+describe("FAIL / REVIEW (revoke only)", () => {
+  it.each(["FAIL", "REVIEW"] as const)("%s with only core-required fields is accepted", (overall) => {
+    const r = fixtureVerdict(overall);
+    delete r.extra;
+    expect(parseReport(r).overall).toBe(overall);
+  });
+
+  it.each(["FAIL", "REVIEW"] as const)("%s with negative NAV or expires_at <= as_of still revokes", (overall) => {
+    const r = { ...fixtureVerdict(overall), nav: fixtureNav(-5), expires_at: V.fields.as_of, code_hash: "5e2b9c0" };
+    expect(parseReport(r).overall).toBe(overall);
+  });
+
+  it("FAIL still needs a valid asset_id", () => {
+    const asset_id = "inq-lower";
+    expect(() => parseReport({ ...fixtureVerdict("FAIL"), asset_id, asset_hash: sha256Hex(asset_id) })).toThrow(
+      /asset_id fails charset rule/,
+    );
+  });
+});
+
+function sha256Hex(s: string): string {
+  return createHash("sha256").update(s, "utf8").digest("hex");
+}
