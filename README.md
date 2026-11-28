@@ -61,12 +61,14 @@ web/             Next.js demo frontend: collection, card, auditor, property     
 
 ## Setup
 
-Requires **Node 22 or later** and **pnpm 9** (the version is pinned in `package.json`; `corepack enable` picks it up).
+Requires **Node 22 or later** and **pnpm 9** (the version is pinned in `package.json`).
 **Node 26 is the tested version**: both developers use it, and CI runs every check on Node 26 and on Node 22
 (the minimum in `engines`).
 
+If `pnpm` isn't installed: on Node 22–24 run `corepack enable`; Node 25 and later no longer ship corepack,
+so run `npm install -g pnpm@9` instead.
+
 ```sh
-corepack enable
 pnpm install
 pnpm hooks                 # git hooks: gitleaks + fmt/lint pre-commit, strips AI trailers
 cp .env.example .env       # then set API_KEY and PACK_SECRET_KEY
@@ -127,8 +129,9 @@ gate. An auditor screen re-verifies any record's Merkle proof in the browser and
 Simulated mode runs the real evidence API and the real publisher logic against an in-memory SAS and
 gate. No Solana keys, RPC or deploy needed; every on-chain step is labelled **Simulated**.
 
+Needs Node 22+ and pnpm 9 (see [Setup](#setup) if `pnpm` is missing).
+
 ```sh
-corepack enable
 pnpm install
 cp .env.example .env                  # evidence API; the defaults work locally
 cp web/.env.example web/.env.local    # web server; same API_KEY as .env
