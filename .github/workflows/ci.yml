@@ -79,7 +79,7 @@ jobs:
             ~/.cargo/git
             ~/.cache/solana
             target
-          key: solana-${{ hashFiles(Cargo.lock, rust-toolchain.toml) }}
+          key: solana-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - name: Install Solana CLI 4.1.2
         run: |
           sh -c "$(curl -sSfL https://release.anza.xyz/v4.1.2/install)"

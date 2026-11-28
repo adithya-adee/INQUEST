@@ -1,0 +1,6 @@
+# GitGuardian / ggshield config. Only public, generated test data is ignored.
+version: 2
+secret:
+  ignored_paths:
+    # Public on-chain bytes, hashes and addresses generated against the SAS program.
+    - fixtures/vectors/attestation.json
