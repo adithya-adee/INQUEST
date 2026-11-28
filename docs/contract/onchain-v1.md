@@ -75,7 +75,7 @@ Schema description (part of the immutable CreateSchema bytes; TS and Rust must u
  off  size   field             type    rule
  0    1      overall           U8      1 PASS · 2 FAIL · 3 REVIEW (only PASS published)
  1    1      tier              U8      1 strongest … 4 weakest
- 2    4      checks_bitmap     U32     bit n-1 = Cn verified
+ 2    4      checks_bitmap     U32     bit n-1 = Cn verified (bit 7 = C08, see note)
  6    8      nav_total_minor   U64     integer minor units
  14   8      as_of             I64     unix seconds
  22   4+32   evidence_root     VecU8   length MUST be 32 (SAS does not enforce)
@@ -87,6 +87,11 @@ Schema description (part of the immutable CreateSchema bytes; TS and Rust must u
 ```
 
 Encoding: little-endian, `u32` length prefixes, no padding, no trailing bytes. Fixture `data` = 177 bytes.
+
+**`checks_bitmap` bit 7 = C08** (PDF signatures, PAdES). The bit exists and is set only when C08 is verified, but
+C08 is not a required check: the gate's default `required_bitmap` stays **127** (C01–C07), so unsigned assets
+still pass. Integrators who want issuer signatures can require bit 7 (`required_bitmap` = 255). A *failed*
+C08 already makes the report FAIL, and FAIL is never published. No layout change.
 
 ## 5. SAS Attestation account (owner = SAS)
 
