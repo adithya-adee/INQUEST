@@ -17,6 +17,19 @@ card can be bought; a forged slab is blocked by the gate.
 > NAV from them. It cannot prove legal title on its own, and its output is not legal, accounting or
 > valuation advice.
 
+## Who uses INQUEST
+
+INQUEST is a verification layer, not a marketplace. Think of a certificate authority for real-world assets:
+an issuer submits an asset's evidence pack, INQUEST checks it (in enclave mode, inside a TEE: the demo runs
+the local dstack simulator) and puts a time-limited stamp, a SAS attestation, on Solana. Any app that calls
+`require_verified` then refuses an asset without a valid stamp, automatically.
+
+| Who | Does | Where |
+|---|---|---|
+| **Issuer** (tokenization platform, asset owner) | Uploads the evidence pack, reads the report, publishes the result to Solana. The paying user. | Console, `/console` |
+| **Integrating app** (marketplace, lender) | Adds one `require_verified(asset_id)` instruction (or a CPI) before a sale or a loan. Never uploads or sees documents. | its own program; in the demo, the Tidemark marketplace, `/market` |
+| **Auditor** (investor, lender, regulator) | Checks any record's Merkle proof against the root on Solana and replays the verification. | Auditor, `/audit`; `pnpm inquest replay` |
+
 ## Repository layout
 
 ```
@@ -27,7 +40,8 @@ fixtures/        packs.yaml, generated packs (packs/ real estate, collectibles/)
 docs/            evidence-api.md: API reference for the Solana layer; demo.md: local stack; web-demo.md: web demo runbook
 programs/ tests/gate/ publisher/ cli/   Solana layer                            (Engineer B)
 scripts/         setup-sas, local demo stack (local:up, local:demo, local:down), devnet:setup / devnet:demo
-web/             Next.js demo frontend: collection, card, auditor, property     (shared)
+web/             Next.js demo frontend: Console, partner marketplace, auditor    (shared)
+samples/         every fixture pack as a zip, ready to upload in the Console
 ```
 
 ## Architecture
@@ -148,10 +162,12 @@ Every card, card set, grading service, vault and company in the collectible fixt
 
 ## Web demo
 
-`web/` is a Next.js app that walks through the loop on invented graded cards (and one property):
-inspect a card, watch the checks arrive, see the attestation published, buy a share; then inspect the
-forged slab, see C03 fail and the attestation revoked, and watch the same purchase get blocked by the
-gate. An auditor screen re-verifies any record's Merkle proof in the browser and replays the pack.
+`web/` is a Next.js app with one screen per user. In the **Console** (`/console`) the issuer uploads a
+pack, watches the checks arrive and publishes the result to Solana. **Tidemark** (`/market`), a demo
+partner marketplace, reads the stamp and sends `require_verified` when someone presses Buy: a verified
+card can be bought, a forged slab is blocked by the gate. The **Auditor** (`/audit`) re-verifies any
+record's Merkle proof in the browser and replays the pack. `/demo` shows the Console and Tidemark side by
+side.
 
 ### Quickstart (simulated mode, no keys)
 
@@ -173,13 +189,50 @@ pnpm --filter @inquest/evidence-api start          # http://localhost:8000
 pnpm --filter @inquest/web dev                     # http://localhost:3100
 ```
 
-Open http://localhost:3100, choose **Inspect card** under Cindermaw, then **Inspect card**, **Buy share**,
-pick **Forged slab**, **Inspect card** and **Buy share** again.
+Open http://localhost:3100/demo, then follow [Try it yourself](#try-it-yourself).
 
 | | |
 |---|---|
 | ![Collection: two graded cards in their slabs](docs/images/collection.png) | ![Forged slab: C03 fails, attestation revoked, purchase blocked](docs/images/blocked.png) |
 | ![Verified: checks passed, seal on the slab, purchase allowed](docs/images/verified.png) | ![Auditor: Merkle proof built up to the on-chain root; replay matches all seven fields](docs/images/auditor.png) |
+
+### Try it yourself
+
+With the web app running (the quickstart above is enough):
+
+1. **Get a pack.** Any zip in [`samples/`](samples/) (expected results in [samples/README.md](samples/README.md)),
+   or the **Download** link next to each sample in the Console.
+2. **Upload it.** Open http://localhost:3100/console, drop the zip on the drop zone (or click it to choose
+   the file) and press **Inspect pack**. **Use** next to a sample does the same without a download.
+3. **Read the result.** Seven checks, then **Verified** (NAV, per share, evidence tier) or **Not verified**
+   with the reason.
+4. **Publish.** Press **Publish to Solana**. A PASS creates or refreshes the stamp; a FAIL revokes the stamp
+   that's there.
+5. **Buy.** Open the listing on Tidemark (**See it on the partner marketplace**, or
+   http://localhost:3100/market/INQ-CL-2026-0001) and press **Buy share**: **Purchase allowed by Solana**
+   with a stamp, **Blocked by Solana** without one.
+
+Start with `cindermaw-clean.zip` (passes), then `cindermaw-forged-slab.zip` (C03 **Certificate matches**
+fails). **Reset demo** (top right on the Console, Auditor and Demo view) puts the listed state back.
+
+#### Tamper with it yourself
+
+Change one byte of one document in the clean pack and upload it. From the repo root (macOS or Linux):
+
+```sh
+rm -rf /tmp/inquest-tamper /tmp/cindermaw-tampered.zip && mkdir /tmp/inquest-tamper
+unzip -q samples/cindermaw-clean.zip -d /tmp/inquest-tamper
+printf ' ' >> /tmp/inquest-tamper/price_appraisal.pdf      # one extra byte at the end of one PDF
+# manifest.json and the PDFs at the top level of the zip, no folder (-j drops the paths)
+zip -X -j /tmp/cindermaw-tampered.zip /tmp/inquest-tamper/manifest.json /tmp/inquest-tamper/*.pdf
+```
+
+Upload `/tmp/cindermaw-tampered.zip` in the Console. C01 **Files arrived intact** fails: the PDF no longer
+matches the SHA-256 fingerprint recorded for it in `manifest.json` (the report says
+`Hash mismatch vs manifest: price_appraisal.pdf`). Press **Publish to Solana** and the clean pack's live
+stamp is revoked; **Buy share** on Tidemark is now blocked by Solana with `AttestationMissing` (6000). Any
+other edit works too, for example overwriting a byte in place with
+`printf 'X' | dd of=/tmp/inquest-tamper/price_appraisal.pdf bs=1 seek=200 conv=notrunc`.
 
 ### Chain mode (local stack or devnet)
 
@@ -193,12 +246,15 @@ Explorer. `RPC_URL` picks the cluster: a localhost RPC is localnet, anything els
   credential and schema, and funded publisher and caller keypairs. After `pnpm devnet:setup`,
   `INQUEST_ENV_FILE=../.devnet/env` supplies all of them ([docs/devnet.md](docs/devnet.md#point-the-web-ui-at-devnet)).
 - **Enclave publish:** `PUBLISH_MODE=enclave` publishes through `POST {ENCLAVE_URL}/publish` with the
-  bearer token, server-side; `direct` (this server signs with `PUBLISHER_KEYPAIR`) is the default.
+  bearer token, server-side; `direct` (this server signs with `PUBLISHER_KEYPAIR`) is the default. The
+  devnet gate runs enclave mode 1, so on devnet use `PUBLISH_MODE=enclave` with
+  `EVIDENCE_API_URL=<ENCLAVE_URL>` and `API_KEY` / `ENCLAVE_PUBLISH_TOKEN` from `.devnet/enclave-secrets`
+  ([docs/devnet.md](docs/devnet.md#enclave-on-devnet)).
 
 Recording the video: **[docs/web-demo.md](docs/web-demo.md)** (start order, reset, click path, gotchas).
 
 ```sh
-pnpm --filter @inquest/web test       # chain adapters (simulated + fake cluster), enclave publish, check rows, proof walk, reset
+pnpm --filter @inquest/web test       # chain adapters, enclave publish, Console flow, check rows, proof walk, reset, marketplace has no intake
 pnpm --filter @inquest/web lint
 ```
 
