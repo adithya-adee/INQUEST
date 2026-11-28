@@ -3,7 +3,6 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import { Report, hex, recordSalt, verifyProof } from "@inquest/core";
@@ -15,22 +14,18 @@ const fixture = (v: string) => fileURLToPath(new URL(`../../fixtures/packs/${v}/
 const KEY = "test-api-key";
 let app: FastifyInstance;
 let cfg: AppConfig;
-let base: string;
 
-// Real HTTP (listen + fetch) rather than app.inject: exercises actual multipart
-// encoding, and avoids light-my-request's require() of an ESM-only dep on Node 20.
+// In-process requests via Fastify inject() (needs Node >= 22: light-my-request
+// require()s an ESM-only dependency). FormData bodies are encoded as multipart.
 interface Res { statusCode: number; payload: string; json(): any }
-async function call(method: string, url: string, init: { headers?: Record<string, string>; body?: BodyInit } = {}): Promise<Res> {
-  const r = await fetch(base + url, { method, ...init });
-  const payload = await r.text();
-  return { statusCode: r.status, payload, json: () => JSON.parse(payload) };
+async function call(method: "GET" | "POST", url: string, init: { headers?: Record<string, string>; body?: FormData | string } = {}): Promise<Res> {
+  const r = await app.inject({ method, url, headers: init.headers, payload: init.body });
+  return { statusCode: r.statusCode, payload: r.payload, json: () => JSON.parse(r.payload) };
 }
 
 beforeAll(async () => {
   cfg = { apiKey: KEY, packSecretKey: "test-pack-secret-key", codeHash: "abc1234", dataDir: await mkdtemp(join(tmpdir(), "inquest-api-")), maxFileBytes: 64 * 1024 };
   app = await buildApp(cfg);
-  await app.listen({ host: "127.0.0.1", port: 0 });
-  base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
 });
 afterAll(async () => {
   await app.close();
