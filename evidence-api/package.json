@@ -14,7 +14,6 @@
     "@fastify/multipart": "10.1.8",
     "@inquest/core": "workspace:*",
     "@inquest/publisher": "workspace:*",
-    "@solana/kit": "8.6.0",
     "fastify": "5.12.8",
     "pdf-lib": "^1.17.1",
     "unpdf": "^1.9.1",
