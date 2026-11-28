@@ -1,13 +1,13 @@
 //! INQUEST gate program.
 //!
-//! Step 1 (contract): constants, account layout, errors, event, and the SAS
-//! attestation parser are frozen here. Instructions (init_config,
-//! update_config, require_verified) land in step 2.
+//! Constants, account layout, errors, event and the SAS attestation parser
+//! are frozen (contract v1). Instructions live in `instructions/`.
 
 pub mod attestation;
 pub mod constants;
 pub mod error;
 pub mod events;
+pub mod instructions;
 pub mod state;
 
 use anchor_lang::prelude::*;
@@ -15,9 +15,58 @@ use anchor_lang::prelude::*;
 pub use constants::*;
 pub use error::GateError;
 pub use events::*;
+pub use instructions::*;
 pub use state::*;
 
 declare_id!("J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG");
 
 #[program]
-pub mod inquest_gate {}
+pub mod inquest_gate {
+    use super::*;
+
+    pub fn init_config(
+        ctx: Context<InitConfig>,
+        credential: Pubkey,
+        schema: Pubkey,
+        expected_signer: Pubkey,
+        max_tier: u8,
+        required_bitmap: u32,
+        max_age_secs: i64,
+    ) -> Result<()> {
+        instructions::init_config_handler(
+            ctx,
+            credential,
+            schema,
+            expected_signer,
+            max_tier,
+            required_bitmap,
+            max_age_secs,
+        )
+    }
+
+    pub fn update_config(
+        ctx: Context<UpdateConfig>,
+        credential: Pubkey,
+        schema: Pubkey,
+        expected_signer: Pubkey,
+        max_tier: u8,
+        required_bitmap: u32,
+        max_age_secs: i64,
+    ) -> Result<()> {
+        instructions::update_config_handler(
+            ctx,
+            credential,
+            schema,
+            expected_signer,
+            max_tier,
+            required_bitmap,
+            max_age_secs,
+        )
+    }
+
+    /// Read-only check that `attestation` is a trusted, fresh PASS for
+    /// `asset_id`. Fails with a named GateError otherwise.
+    pub fn require_verified(ctx: Context<RequireVerified>, asset_id: String) -> Result<()> {
+        instructions::require_verified_handler(ctx, asset_id)
+    }
+}

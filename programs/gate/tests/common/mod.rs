@@ -1,6 +1,6 @@
 //! Test helpers: SAS instruction builders (hand-encoded from the SAS source),
 //! a reference encoder for schema "inquest-asset" v1, and fixed test keys.
-#![allow(dead_code)]
+#![allow(dead_code, clippy::result_large_err)]
 
 use anchor_lang::{
     prelude::{Clock, Pubkey},
@@ -206,18 +206,39 @@ pub fn create_attestation_ix(
     data_bytes: &[u8],
     expiry: i64,
 ) -> Instruction {
+    create_attestation_ix_under(
+        &env.publisher.pubkey(),
+        &env.credential,
+        &env.schema,
+        nonce,
+        attestation,
+        data_bytes,
+        expiry,
+    )
+}
+
+/// CreateAttestation under an explicit credential + schema; `signer` pays.
+pub fn create_attestation_ix_under(
+    signer: &Pubkey,
+    credential: &Pubkey,
+    schema: &Pubkey,
+    nonce: &Pubkey,
+    attestation: &Pubkey,
+    data_bytes: &[u8],
+    expiry: i64,
+) -> Instruction {
     let mut data = vec![IX_CREATE_ATTESTATION];
     data.extend_from_slice(nonce.as_ref());
     push_vec(&mut data, data_bytes);
     data.extend_from_slice(&expiry.to_le_bytes());
-    let p = env.publisher.pubkey();
+    let p = *signer;
     Instruction {
         program_id: SAS_PROGRAM_ID,
         accounts: vec![
             AccountMeta::new(p, true),          // payer
             AccountMeta::new_readonly(p, true), // authorized signer
-            AccountMeta::new_readonly(env.credential, false),
-            AccountMeta::new_readonly(env.schema, false),
+            AccountMeta::new_readonly(*credential, false),
+            AccountMeta::new_readonly(*schema, false),
             AccountMeta::new(*attestation, false),
             AccountMeta::new_readonly(system_program::ID, false),
         ],
@@ -248,4 +269,42 @@ pub fn is_gone(svm: &LiteSVM, key: &Pubkey) -> bool {
         None => true,
         Some(a) => a.lamports == 0 && a.data.is_empty(),
     }
+}
+
+/// Like `send`, but returns LiteSVM's full metadata (logs, compute units)
+/// on success and the typed error + logs on failure.
+pub fn send_meta(
+    svm: &mut LiteSVM,
+    ixs: &[Instruction],
+    payer: &Keypair,
+    signers: &[&Keypair],
+) -> Result<litesvm::types::TransactionMetadata, litesvm::types::FailedTransactionMetadata> {
+    let msg = Message::new_with_blockhash(ixs, Some(&payer.pubkey()), &svm.latest_blockhash());
+    let tx = VersionedTransaction::try_new(VersionedMessage::Legacy(msg), signers).unwrap();
+    let res = svm.send_transaction(tx);
+    svm.expire_blockhash();
+    res
+}
+
+/// Set the LiteSVM clock's unix_timestamp.
+pub fn warp_to(svm: &mut LiteSVM, unix_timestamp: i64) {
+    let mut clock = svm.get_sysvar::<Clock>();
+    clock.unix_timestamp = unix_timestamp;
+    svm.set_sysvar::<Clock>(&clock);
+}
+
+/// Create a credential + schema for `authority` exactly as `setup` does for
+/// admin; returns (credential, schema).
+pub fn create_issuer(
+    svm: &mut LiteSVM,
+    authority: &Keypair,
+    signers: &[Pubkey],
+) -> (Pubkey, Pubkey) {
+    let (credential, _) = att::credential_address(&authority.pubkey());
+    let (schema, _) = att::schema_address(&credential);
+    let ix = create_credential_ix(&authority.pubkey(), &credential, signers);
+    send(svm, &[ix], authority, &[authority]).expect("create credential");
+    let ix = create_schema_ix(&authority.pubkey(), &credential, &schema);
+    send(svm, &[ix], authority, &[authority]).expect("create schema");
+    (credential, schema)
 }
