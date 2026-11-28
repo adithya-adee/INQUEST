@@ -3,7 +3,7 @@
 Document verification and evidence-backed NAV for real-world assets, enforced on Solana.
 
 An evidence API turns an evidence pack (PDFs plus a manifest) into a check log, a NAV and a Merkle
-evidence root. A Solana layer publishes that result as a Solana Attestation Service (SAS) attestation,
+evidence root. It handles two asset types: real estate and graded trading-card collectibles. A Solana layer publishes that result as a Solana Attestation Service (SAS) attestation,
 and a gate program exposes `require_verified(asset_id)`, which any Solana app can call to refuse an asset
 without a valid, fresh, passing attestation.
 
@@ -19,7 +19,8 @@ without a valid, fresh, passing attestation.
 ```
 packages/core/   shared: zod report contract, canonical JSON, Merkle, hashes   (Engineer A)
 evidence-api/    Fastify API, checks C01-C07, NAV, replay CLI, tests            (Engineer A)
-fixtures/        packs.yaml, generated packs, report fixtures, JSON Schema, vectors
+fixtures/        packs.yaml, generated packs (packs/ real estate, collectibles/), report fixtures,
+                 JSON Schema, vectors
 docs/            evidence-api.md: API reference for the Solana layer
 programs/ tests/gate/ publisher/ cli/   Solana layer                            (Engineer B)
 scripts/         setup-sas, local demo stack (local:up, local:demo, local:down)
@@ -70,6 +71,17 @@ prints a warning and must never be used for the demo, publishing or replay.
 Full reference with examples, status codes and the report fields the publisher reads:
 **[docs/evidence-api.md](docs/evidence-api.md)**.
 
+### Asset types
+
+The manifest's `asset_type` is `real_estate` or `collectible`. Both run the same seven check slots (C01–C07: same
+IDs, tiers, required flags and bitmap), so the report shape is identical; only the check names, details and
+source documents differ. A collectible pack holds a purchase invoice, grading certificate, vault custody receipt,
+price appraisal, vault insurance, lien statement and fractional share register. C03 is where a forged grading
+slab is caught: its certificate number doesn't match the vault receipt. See
+[docs/evidence-api.md#asset-types](docs/evidence-api.md#asset-types) for the check-by-check table.
+
+Every card, card set, grading service, vault and company in the collectible fixtures is invented.
+
 ## Replay
 
 Anyone holding the documents and the sponsor's `pack_secret` can re-run the pipeline and compare it with the
@@ -92,7 +104,13 @@ pnpm inquest replay --pack fixtures/packs/clean \
   credential and schema, and exits `2` if the attestation is missing or revoked. Mainnet RPCs are refused.
 - `--json` gives machine-readable output.
 
-`fixtures/report_pass.json` was generated at commit `d82c493`. Run the command above at that commit and
+A collectible pack replays the same way:
+
+```sh
+pnpm inquest replay --pack fixtures/collectibles/cindermaw/clean \n  --secret 0707070707070707070707070707070707070707070707070707070707070707 \n  --asset INQ-CL-2026-0001 --source local --report fixtures/report_collectible_pass.json
+```
+
+`fixtures/report_pass.json` was generated at commit `d82c493`; the collectible report fixtures at `3028981`. Run the command above at that commit and
 every field matches; at a later commit only `code_hash` differs.
 
 ## Tests
@@ -101,7 +119,7 @@ every field matches; at a later commit only `code_hash` differs.
 pnpm typecheck
 pnpm test              # unit, property, API, determinism, code_hash guard, replay
 pnpm fixtures:check    # report fixtures still match the pipeline; schema and Merkle vectors valid
-pnpm fixtures          # regenerate all fixtures (refuses with uncommitted report code)
+pnpm fixtures          # regenerate fixtures; rewrites only stale report fixtures (refuses with uncommitted report code)
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of the above on Node 26 and Node 22 on every push, and fails if regenerated
