@@ -41,3 +41,7 @@ condition = "AND"
 paths = ['''^docs/evidence-api\.md$''']
 regexTarget = "line"
 regexes = ['''"pack_secret":"[0-9a-f]{64}"''']
+
+[[allowlists]]
+description = "Public TEST ONLY keys for the synthetic C08 PKI (signs fixtures only; see README)"
+paths = ['''^fixtures/trust/test-keys/[a-z_]+\.key\.pem$''']
