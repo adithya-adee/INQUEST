@@ -15,9 +15,15 @@ concurrency:
 jobs:
   # Engineer A: evidence + NAV service, packages/core, fixtures.
   evidence:
-    name: TypeScript (lint, typecheck, tests, fixtures)
+    name: TypeScript, Node ${{ matrix.node }} (lint, typecheck, tests, fixtures)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 26: what both developers run (the tested version).
+        # 22: the minimum promised by "engines": {"node": ">=22"}.
+        node: [22, 26]
     steps:
       - uses: actions/checkout@v4
 
@@ -26,7 +32,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: pnpm
 
       - name: Install

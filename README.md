@@ -26,7 +26,9 @@ programs/ tests/gate/ publisher/ cli/   Solana layer                            
 
 ## Setup
 
-Requires **Node 22+** and **pnpm 9** (the version is pinned in `package.json`; `corepack enable` picks it up).
+Requires **Node 22 or later** and **pnpm 9** (the version is pinned in `package.json`; `corepack enable` picks it up).
+**Node 26 is the tested version**: both developers use it, and CI runs every check on Node 26 and on Node 22
+(the minimum in `engines`).
 
 ```sh
 corepack enable
@@ -89,7 +91,7 @@ pnpm fixtures:check    # report fixtures still match the pipeline; schema and Me
 pnpm fixtures          # regenerate all fixtures (refuses with uncommitted report code)
 ```
 
-CI (`.github/workflows/ci.yml`) runs all of the above on Node 22 on every push, and fails if regenerated
+CI (`.github/workflows/ci.yml`) runs all of the above on Node 26 and Node 22 on every push, and fails if regenerated
 fixtures differ from the committed ones.
 
 ## Solana layer
