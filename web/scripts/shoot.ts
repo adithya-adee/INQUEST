@@ -1,16 +1,29 @@
 // Drive the card flow and take screenshots for the build-verify loop.
-//   pnpm --filter @inquest/web shoot <outDir> [baseUrl]
+//   pnpm --filter @inquest/web shoot <outDir> [screens] [baseUrl]   screens: card,collection (default: all)
 // Needs the web server and the evidence API running. Screenshots never go in the repo.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Page } from "@playwright/test";
 
 const out = process.argv[2];
-const base = process.argv[3] ?? "http://localhost:3100";
-if (!out) throw new Error("usage: shoot <outDir> [baseUrl]");
+const screens = new Set((process.argv[3] ?? "card,collection").split(","));
+const base = process.argv[4] ?? "http://localhost:3100";
+if (!out) throw new Error("usage: shoot <outDir> [screens] [baseUrl]");
 mkdirSync(out, { recursive: true });
 
 const ASSET = "INQ-CL-2026-0001";
+
+async function collection(page: Page, tag: string, full: boolean) {
+  const shot = (name: string) => page.screenshot({ path: join(out, `${tag}-collection-${name}.png`), fullPage: full });
+  await page.request.post(`${base}/api/reset`);
+  await page.goto(base, { waitUntil: "networkidle" });
+  await shot("1-listed");
+  const slab = page.locator("figure").first();
+  const box = await slab.boundingBox();
+  if (box) await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.25);
+  await page.waitForTimeout(300);
+  await shot("2-foil");
+}
 
 async function flow(page: Page, tag: string, full: boolean) {
   const shot = (name: string) => page.screenshot({ path: join(out, `${tag}-${name}.png`), fullPage: full });
@@ -53,7 +66,8 @@ try {
     const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: motion, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     page.on("pageerror", (e) => console.error(`[${tag}] page error:`, e.message));
-    await flow(page, tag, full);
+    if (screens.has("collection")) await collection(page, tag, full);
+    if (screens.has("card")) await flow(page, tag, full);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (overflow > 0) console.error(`[${tag}] horizontal overflow: ${overflow}px`);
     await ctx.close();

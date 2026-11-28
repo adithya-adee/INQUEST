@@ -1,0 +1,15 @@
+.tilt {
+  width: 100%;
+}
+
+.inner {
+  transition: transform 120ms ease-out;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inner {
+    transition: none;
+    transform: none !important;
+  }
+}

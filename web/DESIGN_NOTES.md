@@ -48,3 +48,17 @@ Iteration 3:
 Kept: one choreography per run (scan line by band, rows, verdict, seal press or lift); the
 forgery shown on the slab (struck certificate plus the note quoting both documents); the blocked
 panel naming the decider, the error and the program.
+
+## 2026-11-28: collection screen, loop iterations 1–3
+
+- Kept the plan: one felt band holding both slabs, plain listing lines under each, aligned
+  by one shared two-column grid; Cindermaw's foil and a slight tilt follow the pointer (static
+  with reduced motion).
+- Iteration 1: at 1440×900 only the card names were above the fold.
+- Iteration 2: slabs 320 → 260px, case padding 56 → 40px, lede cut to one line. Listings now
+  wrapped at the slab's 260px and pushed the button off screen.
+- Iteration 3: listing text may run 360px wide into the gap, still on the slab's left edge;
+  grader dropped from the grade line (it is on the slab label). Everything fits at 1440×900;
+  390 keeps two thumbnails side by side with listings under them. Stopped.
+- Status line reads the chain adapter: "Verified on Solana, tier 3" (with the Simulated tag in
+  simulated mode) or "Not inspected yet".
