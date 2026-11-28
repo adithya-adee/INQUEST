@@ -193,3 +193,13 @@
     animation: none;
   }
 }
+
+.bad {
+  color: var(--bad);
+  flex: none;
+}
+
+.badText {
+  color: var(--bad);
+  font-weight: 700;
+}

@@ -5,6 +5,14 @@ import type { NextConfig } from "next";
 // Turbopack has no extensionAlias, so dev and build run with --webpack.
 const config: NextConfig = {
   devIndicators: false,
+  // v3 moved the screens into labelled spaces; old links keep working.
+  async redirects() {
+    return [
+      { source: "/card/:assetId/audit", destination: "/audit/:assetId", permanent: false },
+      { source: "/card/:assetId", destination: "/market/:assetId", permanent: false },
+      { source: "/property/:assetId", destination: "/market/:assetId", permanent: false },
+    ];
+  },
   transpilePackages: ["@inquest/core", "@inquest/publisher", "@inquest/cli", "@inquest/evidence-api"],
   webpack(cfg) {
     cfg.resolve.extensionAlias = {

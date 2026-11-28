@@ -13,9 +13,9 @@ export type ChainStatusState =
   | { kind: "error"; message: string };
 
 const ATTESTED: Record<string, string> = {
-  create: "Attestation created",
-  refresh: "Attestation refreshed",
-  unchanged: "Attestation already current",
+  create: "Stamp created on Solana",
+  refresh: "Stamp refreshed on Solana",
+  unchanged: "Stamp already current",
 };
 
 function Proof({ address, signatures, simulated, explorer }: { address: string; signatures: string[]; simulated: boolean; explorer: string }) {
@@ -45,18 +45,31 @@ function Proof({ address, signatures, simulated, explorer }: { address: string; 
   );
 }
 
-export function ChainStatus({ state, simulated, explorer }: { state: ChainStatusState; simulated: boolean; explorer: string }) {
+export function ChainStatus({
+  state,
+  simulated,
+  explorer,
+  enclave = false,
+}: {
+  state: ChainStatusState;
+  simulated: boolean;
+  explorer: string;
+  /** PUBLISH_MODE=enclave: the enclave signed, not this server. */
+  enclave?: boolean;
+}) {
+  const signer = enclave ? <p className={`${s.proof} ${s.muted}`}>Signed by the enclave.</p> : null;
   switch (state.kind) {
     case "publishing":
-      return <p className={s.line}>{simulated ? "Publishing the attestation (simulated)…" : "Publishing the attestation…"}</p>;
+      return <p className={s.line}>{simulated ? "Publishing to Solana (simulated)…" : "Publishing to Solana…"}</p>;
     case "attested":
       return (
         <div className={`${s.box} ${s.ok}`}>
           <p className={s.line}>
             <CheckIcon className={s.icon} />
-            <strong>{state.action ? ATTESTED[state.action] : "Attested on Solana"}</strong>
+            <strong>{state.action ? ATTESTED[state.action] : "Stamped on Solana"}</strong>
           </p>
           <Proof address={state.address} signatures={state.signatures} simulated={simulated} explorer={explorer} />
+          {state.action && signer}
         </div>
       );
     case "revoked":
@@ -64,13 +77,14 @@ export function ChainStatus({ state, simulated, explorer }: { state: ChainStatus
         <div className={`${s.box} ${s.bad}`}>
           <p className={s.line}>
             <BlockedIcon className={s.icon} />
-            <strong>Attestation revoked. The failed report closed it.</strong>
+            <strong>Stamp revoked. The failed report closed it.</strong>
           </p>
           <Proof address={state.address} signatures={state.signatures} simulated={simulated} explorer={explorer} />
+          {signer}
         </div>
       );
     case "not_published":
-      return <p className={s.line}>No attestation. This pack didn&apos;t pass, so nothing was published.</p>;
+      return <p className={s.line}>Nothing to revoke: this pack didn&apos;t pass and there was no stamp, so Solana is unchanged.</p>;
     case "error":
       return (
         <p className={s.error} role="alert">
@@ -78,6 +92,6 @@ export function ChainStatus({ state, simulated, explorer }: { state: ChainStatus
         </p>
       );
     default:
-      return <p className={`${s.line} ${s.muted}`}>No attestation for this card yet. Inspect the card to publish one.</p>;
+      return <p className={`${s.line} ${s.muted}`}>Not published yet.</p>;
   }
 }
