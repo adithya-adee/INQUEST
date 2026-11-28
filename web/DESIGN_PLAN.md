@@ -127,8 +127,9 @@ surfaces; deep mint `#1FA77A` became `#0B6B4C` on light chips (`#1FA77A` on a pa
 ## 3. Grid and alignment
 
 - 12 columns, max width 1200px, 24px gutters. 16px side gutters below 640px.
-- Console: intake 4 columns, inspection 8 columns at 1200px; one column below 960px (which is also
-  how it renders in a 712px Demo-view pane).
+- Console: the inspection uses the full 12 columns: case 4, checks and verdict 5, On Solana 3. In a
+  narrower container (a 712px Demo-view pane) case and checks share a row and On Solana runs full
+  width under them; one column under 560px. Intake lives in the "Inspect a pack" dialog.
 - Listing (marketplace): slab 7 columns, buy column 5. At 390px they stack: slab first.
 - Everything is left-aligned on one baseline per column. Nothing is centred except the slab inside its
   case and the Home sentence.
@@ -141,14 +142,14 @@ surfaces; deep mint `#1FA77A` became `#0B6B4C` on light chips (`#1FA77A` on a pa
    No marketing headline anywhere except Home's one sentence.
 3. **Evidence shows up on the object.** A check's result and a forgery's mismatch appear on the slab
    label, not in a detached table.
-4. **One button name per action, start to finish.** "Inspect pack", "Publish to Solana", "Buy share",
+4. **One button name per action, start to finish.** "Inspect a pack", "Publish to Solana", "Buy share",
    "Check a record", "Replay pack", "Reset demo".
 5. **Say who decided.** "Blocked by Solana", with the program and error name, never just "Error".
 6. **Simulated is labelled where it happens.** Every mocked on-chain step carries a "Simulated" tag
    next to it, not a footnote.
 7. **Delight carries meaning.** Every flourish marks a state change: mint lights for passing checks,
    sparkles for the stamp, a token for an owned share, a peel for revocation, a slam for the block.
-8. **The next action is mint.** One mint button per space at a time: Console: Inspect pack, then
+8. **The next action is mint.** One mint button per space at a time: Console: Inspect a pack, then
    Publish to Solana; marketplace: Buy share.
 
 ## 5. Screens (v3)
@@ -187,57 +188,77 @@ surfaces; deep mint `#1FA77A` became `#0B6B4C` on light chips (`#1FA77A` on a pa
 
 ### 5.2 INQUEST Console (`/console`)
 
+Choosing a pack happens in a dialog; the page itself is only the inspection, so the checks, the
+verdict and **Publish to Solana** are in view without scrolling at 1440×900 and in a 712px Demo-view
+pane.
+
 ```
 +--------------------------------------------------------------------------------------+
 | INQUEST          Console   Marketplace   Auditor                  [Simulated] Reset demo |
-+-----------------------------+--------------------------------------------------------+
-| Console                     |  Cindermaw  INQ-CL-2026-0001          (from manifest)   |
-|                             |  +======== case =======+   Checks                       |
-| Evidence pack               |  |  +-------------+    |   (ok) Files arrived intact    |
-| +-------------------------+ |  |  | label  [S]  |    |   (ok) Owner matches           |
-| |   Drop a pack (.zip)    | |  |  |   art       |    |   (x)  Certificate matches     |
-| |   here, or choose file  | |  |  +-------------+    |        Certificate doesn't ... |
-| |   manifest.json + PDFs, | |  +=====================+   ...                          |
-| |   up to 20 MB           | |                            Issuer signatures (if C08)   |
-| +-------------------------+ |  Verified          NAV $48,000.00   $120.00 per share   |
-| cindermaw-clean.zip         |  Tier 3            evidence root b451...84bf            |
-| ######.......  uploading    |                                                        |
-| [Inspect pack]              |  On Solana                                             |
-|                             |  Not published yet. Publishing a PASS creates the      |
-| Use a sample                |  stamp; a FAIL revokes it.                             |
-|  Cindermaw, as listed  Use  Download |  [Publish to Solana]                          |
-|  Cindermaw, forged slab Use Download |  -> Stamp created  Att 7Qk...  Explorer [Sim]  |
-|  ... (grouped by asset)     |                                                        |
-+-----------------------------+--------------------------------------------------------+
-| Assets on Solana                                                                     |
-| Asset              ID                 Stamp              Expires      Latest pack    |
-| Cindermaw          INQ-CL-2026-0001   Verified, tier 3   2026-12-28   clean  View    |
-| Pebblewhisk        INQ-CL-2026-0002   None               -            -              |
-| Plot MND/112/4B    INQ-IN-2026-0001   Revoked            -            tampered View  |
-| (uploaded) Foo     INQ-XX-...         None               -            pk_...  View    |
 +--------------------------------------------------------------------------------------+
+| Console                                                                              |
+| +------------------------------------------------------------+                       |
+| | No pack inspected yet.                                     |   (empty state)       |
+| | Choose an evidence pack: drop a zip or use a sample. The   |                       |
+| | report appears here, then you decide whether to publish.   |                       |
+| | [Inspect a pack]   (mint)                                  |                       |
+| +------------------------------------------------------------+                       |
++--------------------------------------------------------------------------------------+
+| Cindermaw  INQ-CL-2026-0001 from cindermaw-clean.zip        [Inspect another pack]   |
+| +====== case ======+  Checks                     | On Solana                          |
+| |  +------------+  |  (ok) Files arrived intact  | Publishing this PASS creates the   |
+| |  | label  [S] |  |  (ok) Owner matches         | stamp on Solana.                   |
+| |  |   art      |  |  (x)  Certificate matches   | Not published yet.                 |
+| |  +------------+  |  ...                        | [Publish to Solana]  (mint)        |
+| +==================+  Verified  NAV  per share  tier                                  |
++--------------------------------------------------------------------------------------+
+| Assets on Solana  (below the fold is fine)                                           |
++--------------------------------------------------------------------------------------+
+
+Dialog "Inspect a pack" (over the page, page scroll locked):
++---------------------------------------------------------+
+| Inspect a pack                                   Close  |
+| Drop a zip or use a sample. The inspection starts as    |
+| soon as you choose.                                     |
+| +-----------------------------------------------------+ |
+| |  Drop a pack (.zip) here, or choose a file          | |
+| +-----------------------------------------------------+ |
+| (chili error line, if any; the dialog stays open)       |
+| Use a sample                                            |
+|  Cindermaw                                              |
+|   As listed / 7 documents from the seller  Use Download |
+|   ... (grouped by asset; the list scrolls in the dialog)|
++---------------------------------------------------------+
 ```
 
-- **Intake (left).** The drop zone is a dashed bloom rectangle with one line of instruction and a
-  "choose a file" text button (keyboard reachable; the whole zone is a `<label>` for the file input).
-  States: idle, drag-over (mint rim, "Drop to upload"), selected (file name and size), uploading (a
-  real byte-progress bar from the XHR upload, then "Reading documents…"), error (chili line with the fix,
-  zone stays usable). **Inspect pack** is mint until a report is in view.
-- **Use a sample** lists every zip in `samples/`, grouped by asset (Cindermaw, Pebblewhisk, Plot), each
-  row: plain-language label, one-line "what's wrong", **Use** (runs it exactly like an upload, through
-  the same unzip path) and **Download** (a real `.zip` from `/api/samples/<name>.zip`, so judges can
-  re-upload or tamper with it).
-- **Inspection (right).** The subject comes from the report's `asset_id`: the slab for a known card,
-  the plot for the property, a document stack (file names with short fingerprints, C01's evidence)
-  for an unknown asset. Then the existing CheckList (Waiting, the paced reveal, neutral states, C08
-  row), the verdict and NAV, and the scanner on the slab.
-- **Publish (right, below the report).** A panel "On Solana" says what publishing will do for *this*
-  report ("Publishing this PASS creates the stamp" / "...refreshes the stamp" / "Publishing this FAIL
-  revokes the current stamp" / "...nothing to revoke"). **Publish to Solana** becomes the mint button
-  once the report is in. The result line uses the reconcile action: Stamp created / refreshed /
-  revoked / unchanged / nothing to revoke, with the attestation address and transaction links
-  (Explorer, custom cluster on localnet), or the Simulated tag. With `PUBLISH_MODE=enclave` the line
-  adds "signed by the enclave".
+- **Empty state.** Before any pack, the main area is one calm panel: a sentence, what happens next,
+  and the mint **Inspect a pack** button. The dialog does not open by itself: in the Demo view the
+  first frame should be the two apps, and opening the dialog is the narrated first action.
+- **Inspect a pack (dialog).** A native modal `<dialog>` (`aria-modal`, labelled by its title):
+  focus moves to the drop zone, Tab wraps inside, Esc, the Close button and a click on the backdrop
+  close it, focus returns to the button that opened it, and the page behind does not scroll. No
+  open/close animation: chrome stays still ("nothing else moves"), which also covers reduced motion.
+- **Choosing is the intent.** Dropping or picking a valid zip, or pressing a sample's **Use**, closes
+  the dialog and starts the inspection at once; there is no second button. The drop zone keeps its
+  states (idle, drag-over with a mint rim, error) and the client pre-check copy (§5.7). A pre-check
+  error keeps the dialog open with the chili line under the drop zone. A server error (bad zip,
+  invalid manifest, API down) reopens the dialog with the same line, so the fix happens where the
+  file is chosen. **Download** on a sample row fetches the real `.zip` and leaves the dialog open.
+- **Inspection (main).** A head row: the asset name (Shrikhand), its ID and the pack's file name, and
+  on the right **Inspect another pack** (plain; it reopens the dialog). While uploading, the head says
+  "Uploading cindermaw-clean.zip… 42%" over a real byte-progress bar, then "Reading documents…".
+  Below, one row of three columns at full width: the case (slab, plot or document stack), the checks
+  with the verdict and NAV under them, and **On Solana**. The On Solana panel is there from the start
+  ("Waiting for the checks." with Publish disabled), so nothing jumps when the verdict lands. In
+  narrower containers (the Demo-view pane, tablets) the case and checks stay side by side and On
+  Solana runs full width under them, text beside the button; under 560px everything stacks. The
+  columns follow the container (`@container`), not the viewport, because the Demo view is an iframe.
+- **Publish.** A panel "On Solana" says what publishing will do for *this* report ("Publishing this
+  PASS creates the stamp" / "...refreshes the stamp" / "Publishing this FAIL revokes the current
+  stamp" / "...nothing to revoke"). **Publish to Solana** becomes the mint button once the report is
+  in. The result line uses the reconcile action: Stamp created / refreshed / revoked / unchanged /
+  nothing to revoke, with the attestation address and transaction links (Explorer, custom cluster on
+  localnet), or the Simulated tag. With `PUBLISH_MODE=enclave` the line adds "signed by the enclave".
 - **Assets on Solana (bottom).** One quiet table: every catalogue asset plus any uploaded asset this
   session; stamp status read from the chain (Verified with tier, Revoked, None), expiry, latest pack
   and a View link (`/console?asset=<id>`). This is the "asset view".
@@ -416,12 +437,13 @@ interface ChainAdapter {
 | First draft | Why it was wrong or templated | Revised to |
 |---|---|---|
 | Home as a hero with a tagline and three identical feature cards with icons | Marketing hero; identical-card trait | One plain sentence (the only headline in the app) and three doors that differ in glyph and content, with one mint button. |
-| "Step 1 Upload, Step 2 Inspect, Step 3 Publish" across the Console | Numbered-marker trait; the steps are already the buttons | No markers. The mint button moves from Inspect pack to Publish to Solana. |
+| "Step 1 Upload, Step 2 Inspect, Step 3 Publish" across the Console | Numbered-marker trait; the steps are already the buttons | No markers. The mint button moves from Inspect a pack to Publish to Solana. |
 | Marketplace with an "INQUEST" header and a "Powered by INQUEST" footer | Reads as INQUEST's own shop, the exact confusion v3 fixes | Tidemark's own header, no INQUEST nav, a cream partner bar on top saying it's a third-party demo, and the one-call note. |
 | Auto-publish after inspect, as in v2 | Hides the issuer's decision; the stamp looks like a side effect | An explicit Publish to Solana button that says what it will do for this report. |
 | Demo view as a re-implemented split screen | Two codebases for one screen, drift | Two iframes of the real pages with `?embed=1`; the video shows exactly what users see. |
 | A dashboard of stat tiles in the Console ("3 assets, 2 verified, 1 revoked") | Stat-tile template; numbers nobody needs | One quiet table, "Assets on Solana", with the stamp status per asset. |
 | Drop zone with a big cloud-upload icon and "Drag & drop files here" | Template copy and icon | A dashed bloom rectangle, "Drop a pack (.zip) here, or choose a file", and what a pack contains. |
+| Intake dialog as an "Upload / Review / Confirm" wizard with a fade-and-scale entrance, opening by itself on load | Stepper template and decorative motion; an auto-opening dialog hides the two apps in the Demo view's first frame | One still dialog with the drop zone and the samples; choosing starts the inspection; it opens only from **Inspect a pack**. |
 
 ## 9. Open decisions for you
 
