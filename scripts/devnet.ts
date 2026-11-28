@@ -85,6 +85,10 @@ import { EnclaveSigner, enclaveHealthy, enclaveUrl, fetchEnclaveAttestation } fr
 import { codePathsFor } from "./local/stack-env.js";
 import { checkUpgradeAuthority, programDataPda } from "./local/upgradeable.js";
 import { health, runPack, uploadPack, type RunReport } from "./local/evidence.js";
+import { forceHttp1 } from "@inquest/publisher/http1";
+
+// Before any RPC client: Node 26's fetch would otherwise use HTTP/2 (see http1.ts).
+forceHttp1();
 
 const LOCAL_HOST = "127.0.0.1";
 
