@@ -26,7 +26,7 @@ fixtures/        packs.yaml, generated packs (packs/ real estate, collectibles/)
                  JSON Schema, vectors, trust/ (C08 test PKI, certs only)
 docs/            evidence-api.md: API reference for the Solana layer; demo.md: local stack; web-demo.md: web demo runbook
 programs/ tests/gate/ publisher/ cli/   Solana layer                            (Engineer B)
-scripts/         setup-sas, local demo stack (local:up, local:demo, local:down)
+scripts/         setup-sas, local demo stack (local:up, local:demo, local:down), devnet:setup / devnet:demo
 web/             Next.js demo frontend: collection, card, auditor, property     (shared)
 ```
 
@@ -83,6 +83,18 @@ pnpm local:up && pnpm local:demo all && pnpm local:down
 Solana test validator (SAS + gate), evidence API, publisher and gate on `127.0.0.1`: no devnet faucet or
 cloud account. Prerequisites, expected output, the 3-minute demo script and the enclave signer path:
 **[docs/demo.md](docs/demo.md)**.
+
+## Devnet demo (your keys, public Explorer links)
+
+```sh
+ADMIN_KEYPAIR=… PUBLISHER_KEYPAIR=… CALLER_KEYPAIR=… pnpm devnet:setup && pnpm devnet:demo
+```
+
+After you deploy the gate to devnet, `devnet:setup` creates the SAS credential + schema and the gate Config
+(idempotent, devnet genesis enforced), and `devnet:demo` runs pass / tamper / proof on devnet with an Explorer
+link per transaction and writes `.devnet/links.md` for the two sections below. The web UI's chain mode
+reads the same `.devnet/env` (`INQUEST_ENV_FILE=../.devnet/env`). Keys, funding, deploy, web UI:
+**[docs/devnet.md](docs/devnet.md)**.
 
 ## Evidence API
 
@@ -178,7 +190,8 @@ Explorer. `RPC_URL` picks the cluster: a localhost RPC is localnet, anything els
 - **Local stack:** `pnpm local:up`, then `INQUEST_ENV_FILE=../.localnet/env` in `web/.env.local`; the web
   server reads the stack's settings from that file.
 - **Devnet:** set the Solana variables (see `web/.env.example`): the gate deployed and configured, the SAS
-  credential and schema, and funded publisher and caller keypairs.
+  credential and schema, and funded publisher and caller keypairs. After `pnpm devnet:setup`,
+  `INQUEST_ENV_FILE=../.devnet/env` supplies all of them ([docs/devnet.md](docs/devnet.md#point-the-web-ui-at-devnet)).
 - **Enclave publish:** `PUBLISH_MODE=enclave` publishes through `POST {ENCLAVE_URL}/publish` with the
   bearer token, server-side; `direct` (this server signs with `PUBLISHER_KEYPAIR`) is the default.
 
@@ -250,6 +263,7 @@ Engineer B. Spec: **[docs/contract/onchain-v1.md](docs/contract/onchain-v1.md)**
 | Test-only CPI caller | `programs/cpi-caller/` | proves `require_verified` works and propagates errors through CPI (never deployed) |
 | Publisher | `publisher/` | pulls `GET /packs/{id}/report`, encodes the attestation, reconciles (create / close+create in one tx / close) |
 | SAS setup | `scripts/setup-sas.ts` | creates credential `inquest` and schema `inquest-asset` v1 (dry run by default) |
+| Devnet setup + demo | `scripts/devnet.ts` | `pnpm devnet:setup` / `pnpm devnet:demo` with your keys ([docs/devnet.md](docs/devnet.md)) |
 | Demo CLI | `cli/` | `inquest-cli check --asset <id>`, `inquest-cli derive --asset <id>` |
 | Shared vector | `fixtures/vectors/attestation.json` | exact attestation bytes produced by the real SAS program |
 | Client IDL | `idl/inquest_gate.json`, `idl/inquest_gate.ts` | Anchor IDL + TS types for clients (CI fails if stale; regenerate with `anchor idl build -p inquest_gate -o idl/inquest_gate.json -t idl/inquest_gate.ts`) |
@@ -266,7 +280,7 @@ pnpm setup-sas                       # dry run: prints derived credential/schema
 
 ## Program IDs and addresses (devnet)
 
-<!-- PLACEHOLDER (Engineer B): fill in after the devnet deploy. -->
+<!-- PLACEHOLDER (Engineer B): replace this section and the next with .devnet/links.md from `pnpm devnet:demo` (docs/devnet.md). -->
 
 | Item | Address |
 |---|---|

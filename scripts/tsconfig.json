@@ -1,4 +1,4 @@
 {
   "extends": "../tsconfig.strict.json",
-  "include": ["*.ts", "local", "test"]
+  "include": ["*.ts", "local", "devnet", "test"]
 }
