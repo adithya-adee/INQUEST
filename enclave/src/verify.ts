@@ -7,14 +7,21 @@ import { address, getAddressEncoder } from "@solana/kit";
 import { fromHex, toHex } from "@inquest/publisher";
 import { loadTrustRoots, verifyQuoteChain, type Check, type QeIdentity, type TrustRoot } from "./dcap.js";
 import { bindingReportData, CODE_HASH_RE, PLATFORM_INTEL_TDX, type Attestation } from "./identity.js";
+import { parseEventLog, replayRtmr3 } from "./eventlog.js";
 import { docHash, gateMeasurement, parseTdxQuote, type TdxQuote } from "./quote.js";
 
-/** Optional expected values for the image registers (lowercase hex, 48 bytes). */
+/**
+ * Optional expected values (lowercase hex). mrtd/rtmr0-2 pin the dstack OS
+ * image; rtmr3 (48 B) or composeHash (32 B, checked via event-log replay) pin
+ * the CODE. Registering an enclave requires a code pin.
+ */
 export interface ExpectedMeasurements {
   mrtd?: string | undefined;
   rtmr0?: string | undefined;
   rtmr1?: string | undefined;
   rtmr2?: string | undefined;
+  rtmr3?: string | undefined;
+  composeHash?: string | undefined;
 }
 
 export interface Register {
@@ -35,6 +42,10 @@ export interface VerifyReport {
   measurement?: Uint8Array;
   docHash?: Uint8Array;
   registers?: Register[];
+  /** True when RTMR3 or the compose hash was pinned (and, with ok, matched). */
+  codePinned: boolean;
+  /** compose-hash from the replayed event log, when it has exactly one. */
+  composeHash?: string;
 }
 
 function hex(v: unknown): Uint8Array | null {
@@ -61,8 +72,10 @@ export function verifyAttestation(
     checks.push(detail === undefined ? { name, ok } : { name, ok, detail });
     return ok;
   };
+  const codePinned = opts.expect?.rtmr3 !== undefined || opts.expect?.composeHash !== undefined;
   const done = (extra: Partial<VerifyReport> = {}): VerifyReport => ({
     ok: checks.every((c) => c.ok),
+    codePinned,
     checks,
     pubkey: a.pubkey,
     codeHash: a.code_hash,
@@ -101,7 +114,7 @@ export function verifyAttestation(
       ["RTMR0", quote.rtmr[0], ex.rtmr0],
       ["RTMR1", quote.rtmr[1], ex.rtmr1],
       ["RTMR2", quote.rtmr[2], ex.rtmr2],
-      ["RTMR3", quote.rtmr[3], undefined],
+      ["RTMR3", quote.rtmr[3], ex.rtmr3],
     ] as const
   ).map(([name, value, want]) => {
     const r: Register = { name, hex: toHex(value) };
@@ -121,6 +134,32 @@ export function verifyAttestation(
   add("report_data_hex matches the quote", eq(hex(a.report_data_hex), quote.reportData));
   const measurement = gateMeasurement(quote);
   add("measurement_hex = RTMR3", eq(hex(a.measurement_hex), measurement));
+
+  // Event log: every RTMR3 event digest must match its contents and the log
+  // must replay to the quote's RTMR3; then the compose-hash event is the code.
+  let composeHash: string | undefined;
+  try {
+    const replay = replayRtmr3(parseEventLog(a.event_log));
+    const replayOk =
+      replay.badEvent === undefined && replay.rtmr3 === toHex(quote.rtmr[3]);
+    add(
+      "event log replays to RTMR3",
+      replayOk,
+      replay.badEvent !== undefined ? `event ${replay.badEvent} digest does not match its contents` : replayOk ? undefined : `replay ${replay.rtmr3}`,
+    );
+    if (replayOk && replay.composeHash !== undefined) composeHash = replay.composeHash;
+    if (ex.composeHash !== undefined) {
+      const want = ex.composeHash.toLowerCase();
+      add(
+        "compose-hash event = expected",
+        replayOk && replay.composeHash === want,
+        replay.composeHashEvents !== 1 ? `${replay.composeHashEvents} compose-hash events` : `got ${replay.composeHash}`,
+      );
+    }
+  } catch (e) {
+    add("event log replays to RTMR3", false, (e as Error).message);
+    if (ex.composeHash !== undefined) add("compose-hash event = expected", false, "event log unusable");
+  }
   const dh = docHash(raw!);
   add("doc_hash_hex = SHA-256(quote)", eq(hex(a.doc_hash_hex), dh));
   if (chain.trustRoot) {
@@ -131,7 +170,7 @@ export function verifyAttestation(
     );
   }
 
-  return done({ quote, measurement, docHash: dh, registers, ...(chain.trustRoot ? { trustRoot: chain.trustRoot } : {}) });
+  return done({ quote, measurement, docHash: dh, registers, ...(composeHash ? { composeHash } : {}), ...(chain.trustRoot ? { trustRoot: chain.trustRoot } : {}) });
 }
 
 /** Trust roots from PEM file paths (separated by the OS path delimiter or commas). */

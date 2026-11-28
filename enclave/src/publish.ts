@@ -25,6 +25,13 @@ export type PublishFn = (packId: string) => Promise<PublishLine>;
 
 export const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
 export const DEFAULT_CHAIN_TIMEOUT_MS = 60_000;
+/**
+ * Upper bound on how long a timed-out send keeps its asset locked while the
+ * raw send is still pending. A transaction cannot land after its blockhash
+ * expires (150 slots, about 60-90 s), so after this the lock is safe to drop
+ * even if the RPC client never settles.
+ */
+export const DEFAULT_LOCK_HOLD_MAX_MS = 180_000;
 
 export class TimeoutError extends Error {
   override name = "TimeoutError";
@@ -63,27 +70,56 @@ export interface PublisherDeps {
   fetchTimeoutMs?: number;
   /** Bound on each RPC call (default 60 s). */
   chainTimeoutMs?: number;
+  /** Max time a pending raw send keeps the asset locked after a timeout (default 180 s). */
+  lockHoldMaxMs?: number;
 }
 
 export function makePublisher(d: PublisherDeps): PublishFn {
-  const chain = timeoutChain(d.chain, d.chainTimeoutMs ?? DEFAULT_CHAIN_TIMEOUT_MS);
+  const chainMs = d.chainTimeoutMs ?? DEFAULT_CHAIN_TIMEOUT_MS;
+  const holdMax = d.lockHoldMaxMs ?? DEFAULT_LOCK_HOLD_MAX_MS;
   // Serialize per asset: two publishes for the same asset would race on the
   // same attestation PDA; different assets proceed independently.
-  const tails = new Map<string, Promise<unknown>>();
-  const locked = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
+  //
+  // The caller gets a timeout error as soon as a call exceeds chainTimeoutMs,
+  // but the asset stays locked until every RAW send of that attempt has
+  // settled (or holdMax passed): a timed-out transaction may still land, and
+  // the next reconcile must see its effect rather than race it.
+  const tails = new Map<string, Promise<void>>();
+  const locked = <T>(key: string, fn: (chain: ChainClient) => Promise<T>): Promise<T> => {
     const prev = tails.get(key) ?? Promise.resolve();
-    const p = prev.then(fn, fn);
-    tails.set(key, p);
-    void p.finally(() => {
-      if (tails.get(key) === p) tails.delete(key);
-    }).catch(() => {});
-    return p;
+    const rawSends: Promise<unknown>[] = [];
+    const attemptChain: ChainClient = {
+      getAccount: (a) => withTimeout(d.chain.getAccount(a), chainMs, "RPC getAccount"),
+      send: (ixs) => {
+        const raw = d.chain.send(ixs);
+        rawSends.push(raw);
+        return withTimeout(raw, chainMs, "RPC send/confirm");
+      },
+    };
+    const result = prev.then(() => fn(attemptChain));
+    const release: Promise<void> = result
+      .then(
+        () => undefined,
+        () => undefined,
+      )
+      .then(async () => {
+        if (rawSends.length === 0) return;
+        let timer: NodeJS.Timeout | undefined;
+        const cap = new Promise<void>((r) => (timer = setTimeout(r, holdMax)));
+        await Promise.race([Promise.allSettled(rawSends).then(() => undefined), cap]);
+        clearTimeout(timer);
+      });
+    tails.set(key, release);
+    void release.then(() => {
+      if (tails.get(key) === release) tails.delete(key);
+    });
+    return result;
   };
 
   return async (packId) => {
     try {
       const report = await withTimeout(d.fetchReport(packId), d.fetchTimeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS, "evidence API fetch");
-      const res = await locked(report.asset_id, () =>
+      const res = await locked(report.asset_id, (chain) =>
         reconcile(
           report,
           {

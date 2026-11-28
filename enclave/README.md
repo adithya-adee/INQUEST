@@ -117,7 +117,10 @@ Enclave:
   race on its attestation PDA); different assets run concurrently. The
   evidence API fetch is bounded at 15 s (AbortSignal) and each RPC call
   (account read, send + confirm) at 60 s, so a stuck publish returns a `502`
-  error line and releases its asset instead of blocking others.
+  error line promptly. A timed-out **send** may still land, so its asset stays
+  locked until the raw send settles, capped at 180 s (a transaction cannot
+  land after its blockhash expires, about 60–90 s). The next publish for that
+  asset then sees the result. Other assets are never blocked.
 - Wrong method `405`, unknown path `404`.
 
 Local Quoting Service: `GET /health`; `GET /root` → `{name, pem, fingerprint}`;
@@ -238,11 +241,28 @@ RESULT: PASS
 - **Image registers:** MRTD and RTMR0–2 are always printed. Pass
   `--expect-mrtd`, `--expect-rtmr0`, `--expect-rtmr1`, `--expect-rtmr2`
   (48-byte hex, for example from a reproducible dstack OS build) to check them;
-  otherwise they print as `not pinned`. RTMR3 is the gate measurement.
+  otherwise they print as `not pinned`.
+- **Event log:** every RTMR3 event's digest is recomputed from its contents
+  (`SHA-384(u32le(event_type) ‖ ":" ‖ event ‖ ":" ‖ payload)`, or
+  `SHA-384(preimage)` for v2 events) and the log must replay to the quote's
+  RTMR3. The `compose-hash` event is then printed.
+- **Code pin (required for `--send`):** `--expect-rtmr3 <48-byte hex>` and/or
+  `--expect-compose-hash <sha256 of the deployed compose>` (the value
+  `render-compose` prints) tie the key to the code you reviewed. Without
+  either, RTMR3 prints as `not pinned`, the result is
+  `RESULT: PASS (cryptographic checks only; code measurement NOT pinned)`,
+  and `--send` is refused with exit 3. A valid quote from *any* app on a
+  trusted platform would otherwise pass.
 
 An untrusted root, a broken chain, a wrong certificate role, an unknown or
-debug QE, a debug TD, a pin mismatch, a bad signature or a binding mismatch is
-`✗` and exits 1; no configured roots exits 2. `--send` only runs after PASS.
+debug QE, a debug TD, a replay or pin mismatch, a bad signature or a binding
+mismatch is `✗` and exits 1; no configured roots exits 2; `--send` without a
+code pin exits 3. `--send` only runs after a code-pinned PASS.
+
+**Local stack:** `scripts/local-up.ts` registers the enclave from
+`/attestation` directly rather than through `verify-enclave --send`. That path
+trusts the local operator (who runs the simulator, the dev QE and the enclave
+on the same machine); it is a demo convenience, not a verification.
 
 ### Trust statement
 
@@ -285,19 +305,33 @@ deployed as-is.
    `docker build -f enclave/Dockerfile --build-arg INQUEST_CODE_HASH=$(git rev-parse HEAD) -t <registry>/inquest-enclave .`
    and note the pushed digest.
 2. Render the measured compose (refuses tags, placeholders, `${…}`
-   interpolation and `build:`; prints the compose SHA-256):
+   interpolation, `build:`, `env_file:`, and any environment name outside
+   the allow-list `EVIDENCE_API_URL API_KEY RPC_URL RPC_WS_URL SAS_CREDENTIAL
+   SAS_SCHEMA GATE_PROGRAM_ID ENCLAVE_PUBLISH_TOKEN`, so for example
+   `NODE_OPTIONS` cannot be injected from the unmeasured env; prints the
+   compose SHA-256):
    `pnpm --filter @inquest/enclave render-compose -- --image <registry>/inquest-enclave@sha256:<digest> --out .dstack/deploy/docker-compose.yml`
 3. Put the publisher env and `ENCLAVE_PUBLISH_TOKEN` in a local env file that
    Phala encrypts client-side, then
    `phala deploy -n inquest-enclave -c .dstack/deploy/docker-compose.yml -e .env --wait`
 4. Verify the quote on the trust center, then run
-   `verify-enclave --url https://<app>/ --trust-roots <Intel SGX Root CA PEM> --qe-identity intel --send --rpc <devnet rpc>`
-   with the admin key, and check the event log's `compose-hash` equals the
-   rendered compose's SHA-256.
+   `verify-enclave --url https://<app>/ --trust-roots <Intel SGX Root CA PEM> --qe-identity intel --expect-compose-hash <compose_sha256 from step 2> --send --rpc <devnet rpc>`
+   with the admin key. The compose-hash pin is checked by replaying the event
+   log to RTMR3; `--send` is refused without it (or `--expect-rtmr3`).
 
 The compose mounts `/var/run/dstack.sock`; on Phala `GetKey` is derived by the
 dstack KMS from the app identity, so the same app keeps the same key across
 restarts. No secrets are baked into the image.
+
+**dstack socket permissions.** The image runs as the non-root `node` user
+(uid 1000), which needs read+write on the socket. At startup the enclave
+checks this and exits 78 with a clear message if the socket is missing or
+not usable (for example `dstack socket /var/run/dstack.sock is not
+readable/writable by uid 1000 gid 1000 (socket owner 0:0, mode 600): EACCES`)
+instead of failing later with a bare EACCES. I could not test this on Phala.
+If the platform socket is root-only, uncomment one override in the compose
+template and re-render: `group_add: ["<socket gid>"]` (preferred) or
+`user: "0:0"`. Both change the measured compose hash, so pin the new one.
 
 ### Tests
 

@@ -167,11 +167,12 @@ export function verifyQuoteChain(
     return { checks };
   }
 
-  let chain: X509Certificate[] = [];
+  let chain: X509Certificate[];
   try {
     chain = splitPem(cd.pckChainPem);
   } catch (e) {
     add("PCK chain parses", false, (e as Error).message);
+    return { checks };
   }
   if (chain.length < 2) {
     add("PCK chain parses", false, `need leaf + root, got ${chain.length} certificate(s)`);
