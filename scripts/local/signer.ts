@@ -102,13 +102,17 @@ export class EnclaveSigner implements Signer {
   constructor(
     private readonly baseUrl: string,
     private readonly doFetch: typeof globalThis.fetch = globalThis.fetch,
+    /** ENCLAVE_PUBLISH_TOKEN: the enclave's /publish requires `Authorization: Bearer <token>`. */
+    private readonly token?: string,
   ) {}
 
   async publish(packId: string): Promise<PublishLog> {
     if (!PACK_ID_RE.test(packId)) throw new Error(`invalid pack id ${packId}`);
+    const headers: Record<string, string> = { "content-type": "application/json", accept: "application/json" };
+    if (this.token) headers.authorization = `Bearer ${this.token}`;
     const res = await reach(this.baseUrl, () => this.doFetch(enclaveUrl(this.baseUrl, "/publish"), {
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
+      headers,
       body: JSON.stringify({ pack_id: packId }),
       redirect: "error",
     }));
@@ -129,7 +133,8 @@ export class EnclaveSigner implements Signer {
 
 export function selectSigner(env: Record<string, string | undefined>, localEnv: Record<string, string>): Signer {
   const url = env.ENCLAVE_URL?.trim();
-  return url ? new EnclaveSigner(url) : new LocalPublisherSigner(localEnv);
+  const token = env.ENCLAVE_PUBLISH_TOKEN ?? localEnv.ENCLAVE_PUBLISH_TOKEN;
+  return url ? new EnclaveSigner(url, globalThis.fetch, token) : new LocalPublisherSigner(localEnv);
 }
 
 // --- enclave attestation (for local-up) --------------------------------------

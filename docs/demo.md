@@ -198,7 +198,8 @@ INQUEST_CODE_HASH=$(git rev-parse HEAD) DSTACK_SIMULATOR_ENDPOINT=http://127.0.0
 # 2. local stack with the enclave as the trusted signer
 ENCLAVE_URL=http://127.0.0.1:8787 pnpm local:up     # or: pnpm local:up -- --enclave-url http://127.0.0.1:8787
 # 3. restart the enclave with the stack env (RPC_URL, SAS_CREDENTIAL, SAS_SCHEMA, GATE_PROGRAM_ID,
-#    EVIDENCE_API_URL, API_KEY, INQUEST_CODE_HASH)
+#    EVIDENCE_API_URL, API_KEY, INQUEST_CODE_HASH, and ENCLAVE_PUBLISH_TOKEN, which local:up generates;
+#    the demo sends it as `Authorization: Bearer <token>` and /publish refuses anything else)
 set -a; . .localnet/env; set +a; DSTACK_SIMULATOR_ENDPOINT=http://127.0.0.1:8090 pnpm --filter @inquest/enclave start
 # 4. demo; publishing goes through the enclave
 pnpm local:demo all

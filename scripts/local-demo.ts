@@ -70,7 +70,9 @@ class Demo {
     if (shellEnclave && shellEnclave !== env.ENCLAVE_URL) {
       throw new DemoFailure(`ENCLAVE_URL=${shellEnclave} but the stack was brought up for ${env.ENCLAVE_URL ?? "the local publisher key"}; re-run pnpm local:up`);
     }
-    this.signer = env.ENCLAVE_URL ? new EnclaveSigner(env.ENCLAVE_URL) : new LocalPublisherSigner(env);
+    this.signer = env.ENCLAVE_URL
+      ? new EnclaveSigner(env.ENCLAVE_URL, globalThis.fetch, env.ENCLAVE_PUBLISH_TOKEN)
+      : new LocalPublisherSigner(env);
   }
 
   get rpc() {
