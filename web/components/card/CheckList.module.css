@@ -1,0 +1,225 @@
+.wrap {
+  display: grid;
+  gap: 8px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.h2 {
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+  font-size: var(--t-20);
+}
+
+.status {
+  font-size: var(--t-13);
+  color: var(--muted);
+}
+
+.list {
+  display: grid;
+  gap: 4px;
+}
+
+.row {
+  border-radius: 10px;
+}
+
+.row.pending {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 12px;
+  color: var(--muted);
+  background: rgba(251, 244, 255, 0.03);
+}
+
+.details {
+  width: 100%;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 12px;
+  align-items: start;
+  padding: 6px 12px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 10px;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:hover .label {
+  text-decoration: underline;
+  text-decoration-color: var(--bloom);
+  text-underline-offset: 3px;
+}
+
+.icon {
+  margin-top: 2px;
+}
+
+.label {
+  font-weight: 700;
+  line-height: 1.4;
+  min-width: 0;
+}
+
+.word {
+  font-size: var(--t-13);
+  font-weight: 800;
+  line-height: 1.4;
+  padding-top: 2px;
+  letter-spacing: 0.02em;
+}
+
+.pending .label,
+.pending .word {
+  font-weight: 500;
+}
+
+/* passed: the row lights up mint as the scanner reaches it, then settles to a soft glow */
+.ok {
+  background: var(--ok-wash);
+  box-shadow: inset 3px 0 0 var(--mint);
+}
+
+.ok .icon,
+.ok .word {
+  color: var(--ok);
+}
+
+.ok .icon {
+  filter: drop-shadow(0 0 6px rgba(159, 242, 207, 0.6));
+}
+
+.ok.arrive {
+  animation: lightUp 700ms ease-out both;
+}
+
+.ok.arrive .icon {
+  animation: pop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.5) both;
+}
+
+@keyframes lightUp {
+  0% {
+    background: rgba(159, 242, 207, 0.42);
+    box-shadow:
+      inset 3px 0 0 var(--mint),
+      0 0 22px rgba(159, 242, 207, 0.45);
+  }
+  100% {
+    background: var(--ok-wash);
+    box-shadow:
+      inset 3px 0 0 var(--mint),
+      0 0 0 rgba(159, 242, 207, 0);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.4);
+  }
+  70% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* failed: the row flashes chili, then stays chili with its word and icon */
+.bad {
+  background: var(--bad-wash);
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+
+.bad .icon,
+.bad .word,
+.bad .label {
+  color: var(--bad);
+}
+
+.bad.arrive {
+  animation: flash 900ms steps(1, end) both;
+}
+
+@keyframes flash {
+  0%,
+  33%,
+  66% {
+    background: rgba(255, 107, 112, 0.5);
+  }
+  16%,
+  50%,
+  83% {
+    background: var(--bad-wash);
+  }
+  100% {
+    background: var(--bad-wash);
+  }
+}
+
+/* needs review: neutral. No flash, no colour that reads as pass or fail; the word says it. */
+.review {
+  background: rgba(251, 244, 255, 0.06);
+  box-shadow: inset 3px 0 0 var(--bloom);
+}
+
+.review .icon,
+.review .word {
+  color: var(--muted);
+}
+
+.review.arrive {
+  animation: settle 500ms ease-out both;
+}
+
+@keyframes settle {
+  0% {
+    background: rgba(176, 122, 203, 0.28);
+  }
+  100% {
+    background: rgba(251, 244, 255, 0.06);
+  }
+}
+
+.failedLine {
+  display: block;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.detail {
+  font-size: var(--t-13);
+  color: var(--muted);
+  padding: 0 12px 10px 46px;
+  overflow-wrap: anywhere;
+  max-width: 68ch;
+}
+
+.detailId {
+  font-weight: 800;
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ok.arrive,
+  .ok.arrive .icon,
+  .bad.arrive,
+  .review.arrive {
+    animation: none;
+  }
+}

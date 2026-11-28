@@ -1,0 +1,183 @@
+.root {
+  container-type: inline-size;
+  position: relative;
+  margin: 0;
+  width: 100%;
+}
+
+.sheet {
+  background: var(--paper);
+  color: var(--paper-ink);
+  border-radius: 1.4cqi;
+  padding: 5cqi 5cqi 4cqi;
+  display: grid;
+  gap: 2cqi;
+}
+
+.kicker {
+  font-size: 3.4cqi;
+  color: var(--paper-muted);
+  font-weight: 600;
+}
+
+.survey {
+  font-family: var(--mono);
+  font-size: 7cqi;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.map {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.neighbour,
+.road,
+.north,
+.corner,
+.label {
+  font-family: var(--sans);
+}
+
+.neighbour {
+  font-size: 11px;
+  fill: #6e3488;
+}
+
+.road {
+  font-size: 11px;
+  fill: #6e3488;
+  font-weight: 600;
+}
+
+.corner {
+  font-size: 12px;
+  font-weight: 700;
+  fill: #1f0d26;
+}
+
+.label {
+  font-size: 16px;
+  font-weight: 800;
+  fill: #1f0d26;
+}
+
+.north {
+  font-size: 10px;
+  font-weight: 700;
+  fill: #1f0d26;
+}
+
+.owner {
+  font-size: 3.4cqi;
+  color: var(--paper-muted);
+  border-top: 1px solid #e3d3ee;
+  padding-top: 2cqi;
+}
+
+.scan {
+  position: absolute;
+  left: -1cqi;
+  right: -1cqi;
+  height: 2px;
+  background: var(--mint);
+  box-shadow: 0 0 0 1px rgba(18, 113, 91, 0.6), 0 0 14px 3px rgba(143, 240, 208, 0.55);
+  transition: top 300ms cubic-bezier(0.3, 0, 0.3, 1);
+  pointer-events: none;
+}
+
+.scanFailed {
+  background: var(--bad);
+  box-shadow: 0 0 0 1px rgba(180, 35, 24, 0.7), 0 0 14px 3px rgba(255, 138, 128, 0.6);
+}
+
+.sealSpot {
+  position: absolute;
+  top: -6cqi;
+  right: -7cqi;
+  width: 30cqi;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.sealSpot > div {
+  width: 100%;
+  height: 100%;
+}
+
+.sealIn {
+  filter: drop-shadow(0 0 10px rgba(159, 242, 207, 0.45));
+  transform: rotate(-9deg);
+  animation: press 520ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+
+.sealOut {
+  transform-origin: 85% 15%;
+  animation: peel 680ms cubic-bezier(0.5, 0, 0.75, 0.3) both;
+}
+
+.sealSpot > div {
+  position: relative;
+}
+
+.revokedIn {
+  transform: rotate(-6deg);
+  animation: revoke 300ms ease-out both;
+}
+
+@keyframes press {
+  0% {
+    transform: rotate(-9deg) scale(1.35);
+    opacity: 0;
+  }
+  55% {
+    transform: rotate(-9deg) scale(0.96);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-9deg) scale(1);
+  }
+}
+
+@keyframes peel {
+  0% {
+    transform: rotate(-9deg);
+    opacity: 1;
+  }
+  30% {
+    transform: rotate(-24deg) translate(-4%, -6%) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-70deg) translate(-30%, 160%) scale(0.9);
+    opacity: 0;
+  }
+}
+
+@keyframes revoke {
+  from {
+    opacity: 0;
+    transform: rotate(-6deg) scale(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sealIn,
+  .sealOut,
+  .revokedIn {
+    animation: none;
+  }
+  .sealOut {
+    opacity: 0;
+  }
+  .scan {
+    display: none;
+  }
+}
+
+.sealStill {
+  transform: rotate(-9deg);
+  filter: drop-shadow(0 0 10px rgba(159, 242, 207, 0.45));
+}

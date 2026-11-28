@@ -63,3 +63,185 @@ variants:
   expired_insurance: { 'docs.insurance\.pdf.fields.Valid To': "2026-11-27" }
   undisclosed_lien:  { 'docs.liabilities\.pdf.fields.Total Outstanding': "INR 4,000,000.00" }
   unit_mismatch:     { 'docs.unit_register\.pdf.fields.Total Units': "1200" }
+
+# Graded trading-card collectibles. Same seven check slots as real estate.
+# Every name here is invented: the creatures, the card set, the grading
+# service, the vault, the insurer and every company. SYNTHETIC SAMPLE DATA.
+# Packs go to fixtures/collectibles/<card>/<variant>/.
+collectibles:
+  cindermaw:
+    base:
+      manifest:
+        asset_id: INQ-CL-2026-0001
+        asset_type: collectible
+        currency: USD
+        as_of: "2026-11-28"
+        fx_rate_e8: 100000000
+        declared:
+          owner: Marlowe Collectibles LLC
+          liabilities_minor: 0            # no lien declared
+          units: 400                      # fractional shares
+      docs:
+        purchase_invoice.pdf:
+          doc_type: purchase_invoice
+          heading: "Purchase Invoice (SYNTHETIC SAMPLE)"
+          fields:
+            Seller: Orrin Card House
+            Buyer: Marlowe Collectibles LLC
+            Card: Cindermaw, holographic
+            Set: Stormglass Genesis 1st Edition
+            Card No: 014/150
+            Certificate No: VLG-48213907
+            Invoice Date: "2026-03-14"
+            Price Paid: USD 41,500.00
+        grading_certificate.pdf:
+          doc_type: grading_certificate
+          heading: "Grading Certificate (SYNTHETIC SAMPLE)"
+          fields:
+            Grader: Vaultline Grading
+            Certificate No: VLG-48213907
+            Card: Cindermaw, holographic
+            Set: Stormglass Genesis 1st Edition
+            Card No: 014/150
+            Grade: 9.5 Gem Mint
+            Graded On: "2026-02-02"
+        vault_receipt.pdf:
+          doc_type: vault_receipt
+          heading: "Vault Custody Receipt (SYNTHETIC SAMPLE)"
+          fields:
+            Custodian: Halden Vault Co.
+            Depositor: MARLOWE COLLECTIBLES LLC
+            Asset ID: INQ-CL-2026-0001
+            Certificate No: VLG-48213907
+            Set: Stormglass Genesis 1st Edition
+            Card No: 014/150
+            Location: Bay 7, Drawer 112
+            Deposited On: "2026-03-20"
+        price_appraisal.pdf:
+          doc_type: price_appraisal
+          heading: "Price Appraisal (SYNTHETIC SAMPLE)"
+          fields:
+            Appraiser: Kestrel Price Desk
+            Certificate No: VLG-48213907
+            Method: Comparable graded sales, trailing 6 months
+            Appraisal Date: "2026-11-02"
+            Appraised Value: USD 48,000.00
+        vault_insurance.pdf:
+          doc_type: vault_insurance
+          heading: "Vault Insurance Schedule (SYNTHETIC SAMPLE)"
+          fields:
+            Insurer: Northbeam Mutual
+            Policyholder: Marlowe Collectibles LLC
+            Policy No: NBM-VLT-2026-5521
+            Insured Item: Certificate VLG-48213907
+            Valid From: "2026-01-01"
+            Valid To: "2026-12-31"
+        lien_statement.pdf:
+          doc_type: lien_statement
+          heading: "Lien and Encumbrance Statement (SYNTHETIC SAMPLE)"
+          fields:
+            Owner: Marlowe Collectibles LLC
+            Asset ID: INQ-CL-2026-0001
+            Statement Date: "2026-11-20"
+            Total Encumbrances: USD 0.00
+        share_register.pdf:
+          doc_type: share_register
+          heading: "Fractional Share Register (SYNTHETIC SAMPLE)"
+          fields:
+            Registrar: Tidemark Share Registry
+            Asset ID: INQ-CL-2026-0001
+            Total Shares: "400"
+    variants:
+      clean: {}
+      corrupt_file:      { "$corrupt": "grading_certificate.pdf" }
+      owner_mismatch:    { 'docs.vault_insurance\.pdf.fields.Policyholder': "Marlowe Holdings LLC" }
+      forged_slab:       { 'docs.grading_certificate\.pdf.fields.Certificate No': "VLG-48213970" }
+      stale_price:       { 'docs.price_appraisal\.pdf.fields.Appraisal Date': "2026-08-29" }
+      expired_insurance: { 'docs.vault_insurance\.pdf.fields.Valid To': "2026-11-27" }
+      undisclosed_lien:  { 'docs.lien_statement\.pdf.fields.Total Encumbrances': "USD 12,000.00" }
+      share_mismatch:    { 'docs.share_register\.pdf.fields.Total Shares': "500" }
+
+  pebblewhisk:
+    base:
+      manifest:
+        asset_id: INQ-CL-2026-0002
+        asset_type: collectible
+        currency: USD
+        as_of: "2026-11-28"
+        fx_rate_e8: 100000000
+        declared:
+          owner: Fen Row Trading LLC
+          liabilities_minor: 0
+          units: 100
+      docs:
+        purchase_invoice.pdf:
+          doc_type: purchase_invoice
+          heading: "Purchase Invoice (SYNTHETIC SAMPLE)"
+          fields:
+            Seller: Orrin Card House
+            Buyer: Fen Row Trading LLC
+            Card: Pebblewhisk
+            Set: Stormglass Genesis
+            Card No: 088/150
+            Certificate No: VLG-50177342
+            Invoice Date: "2026-06-03"
+            Price Paid: USD 1,050.00
+        grading_certificate.pdf:
+          doc_type: grading_certificate
+          heading: "Grading Certificate (SYNTHETIC SAMPLE)"
+          fields:
+            Grader: Vaultline Grading
+            Certificate No: VLG-50177342
+            Card: Pebblewhisk
+            Set: Stormglass Genesis
+            Card No: 088/150
+            Grade: 8.5 Near Mint
+            Graded On: "2026-05-21"
+        vault_receipt.pdf:
+          doc_type: vault_receipt
+          heading: "Vault Custody Receipt (SYNTHETIC SAMPLE)"
+          fields:
+            Custodian: Halden Vault Co.
+            Depositor: Fen Row Trading LLC
+            Asset ID: INQ-CL-2026-0002
+            Certificate No: VLG-50177342
+            Set: Stormglass Genesis
+            Card No: 088/150
+            Location: Bay 2, Drawer 041
+            Deposited On: "2026-06-10"
+        price_appraisal.pdf:
+          doc_type: price_appraisal
+          heading: "Price Appraisal (SYNTHETIC SAMPLE)"
+          fields:
+            Appraiser: Kestrel Price Desk
+            Certificate No: VLG-50177342
+            Method: Comparable graded sales, trailing 6 months
+            Appraisal Date: "2026-10-18"
+            Appraised Value: USD 1,200.00
+        vault_insurance.pdf:
+          doc_type: vault_insurance
+          heading: "Vault Insurance Schedule (SYNTHETIC SAMPLE)"
+          fields:
+            Insurer: Northbeam Mutual
+            Policyholder: Fen Row Trading LLC
+            Policy No: NBM-VLT-2026-6140
+            Insured Item: Certificate VLG-50177342
+            Valid From: "2026-06-01"
+            Valid To: "2027-05-31"
+        lien_statement.pdf:
+          doc_type: lien_statement
+          heading: "Lien and Encumbrance Statement (SYNTHETIC SAMPLE)"
+          fields:
+            Owner: Fen Row Trading LLC
+            Asset ID: INQ-CL-2026-0002
+            Statement Date: "2026-11-20"
+            Total Encumbrances: USD 0.00
+        share_register.pdf:
+          doc_type: share_register
+          heading: "Fractional Share Register (SYNTHETIC SAMPLE)"
+          fields:
+            Registrar: Tidemark Share Registry
+            Asset ID: INQ-CL-2026-0002
+            Total Shares: "100"
+    variants:
+      clean: {}

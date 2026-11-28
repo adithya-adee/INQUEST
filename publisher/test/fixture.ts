@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { address, createKeyPairSignerFromPrivateKeyBytes, type Address, type KeyPairSigner } from "@solana/kit";
@@ -79,7 +78,7 @@ export function fixtureReport(): Record<string, unknown> {
   return {
     schema_version: "inquest-report-v1",
     asset_id: f.asset_id,
-    asset_hash: createHash("sha256").update(f.asset_id, "utf8").digest("hex"),
+    asset_hash: V.derivation.asset_hash_hex, // tagged hash = the on-chain seed
     pack_id: "pk_fixture",
     overall: "PASS",
     tier: f.tier,
