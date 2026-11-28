@@ -145,6 +145,37 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@types/node@22.19.21)(vite@8.4.0(@types/node@22.19.21)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  scripts:
+    dependencies:
+      '@inquest/cli':
+        specifier: workspace:*
+        version: link:../cli
+      '@inquest/publisher':
+        specifier: workspace:*
+        version: link:../publisher
+      '@solana/kit':
+        specifier: 8.6.0
+        version: 8.6.0(typescript@6.0.3)
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+    devDependencies:
+      '@types/node':
+        specifier: 22.19.21
+        version: 22.19.21
+      litesvm:
+        specifier: 1.6.2
+        version: 1.6.2(typescript@6.0.3)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@22.19.21)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@types/node@22.19.21)(vite@8.4.0(@types/node@22.19.21)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
 packages:
 
   '@cacheable/memory@2.2.0':

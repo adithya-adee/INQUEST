@@ -22,6 +22,7 @@ evidence-api/    Fastify API, checks C01-C07, NAV, replay CLI, tests            
 fixtures/        packs.yaml, generated packs, report fixtures, JSON Schema, vectors
 docs/            evidence-api.md: API reference for the Solana layer
 programs/ tests/gate/ publisher/ cli/   Solana layer                            (Engineer B)
+scripts/         setup-sas, local demo stack (local:up, local:demo, local:down)
 ```
 
 ## Setup
@@ -36,6 +37,16 @@ pnpm install
 pnpm hooks                 # git hooks: gitleaks + fmt/lint pre-commit, strips AI trailers
 cp .env.example .env       # then set API_KEY and PACK_SECRET_KEY
 ```
+
+## Local demo (everything on this machine)
+
+```sh
+pnpm local:up && pnpm local:demo all && pnpm local:down
+```
+
+Solana test validator (SAS + gate), evidence API, publisher and gate on `127.0.0.1`: no devnet faucet or
+cloud account. Prerequisites, expected output, the 3-minute demo script and the enclave signer path:
+**[docs/demo.md](docs/demo.md)**.
 
 ## Evidence API
 
