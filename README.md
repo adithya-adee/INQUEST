@@ -196,7 +196,7 @@ pnpm inquest replay --pack fixtures/collectibles/cindermaw/clean \
   --asset INQ-CL-2026-0001 --source local --report fixtures/report_collectible_pass.json
 ```
 
-`fixtures/report_pass.json` was generated at commit `d82c493`; the collectible report fixtures at `87d51ed`. Run the command above at that commit and
+`fixtures/report_pass.json` was generated at commit `d82c493`; the collectible report fixtures at `c56ff75`. Run the command above at that commit and
 every field matches; at a later commit only `code_hash` differs.
 
 ## Tests

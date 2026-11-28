@@ -246,7 +246,7 @@ unchanged. There is no FX conversion.
 
 All report fixtures use `pack_secret` = 32 bytes of `0x07` and `pack_id` = `pk_fixture`. The real-estate ones have
 `code_hash` = `d82c49355acf2c8b64952f81c84b3e73b29ccec4` (regenerated for the domain-tagged asset_hash); the collectible ones have
-`87d51ed7f3907b94cc8a16308ec6f27936b58868`. `pnpm fixtures` only rewrites a report fixture that is missing or no
+`c56ff751d6d785755c6356beaaadd64b3c3a4d19` (regenerated for the domain-tagged asset_hash). `pnpm fixtures` only rewrites a report fixture that is missing or no
 longer matches the pipeline at its own `code_hash`. At that commit,
 
 ```sh

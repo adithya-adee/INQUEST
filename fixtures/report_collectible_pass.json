@@ -1,7 +1,7 @@
 {
   "schema_version": "inquest-report-v1",
   "asset_id": "INQ-CL-2026-0001",
-  "asset_hash": "722f78b8ff8f4dc27fa30d78673e08d4bf0ff42df26ae32bdd1db6d708046959",
+  "asset_hash": "b11dbe8bb980ab7b64cdd6d35056c1bd19cdc66b9570c402aea26b5db99de1a6",
   "pack_id": "pk_fixture",
   "overall": "PASS",
   "tier": 3,
@@ -77,6 +77,6 @@
   "method_version": "nav-v0.1",
   "evidence_root": "b451a71a06a258cdd937250500a3de740c41927462a96a528c74247e5eaa84bf",
   "inputs_hash": "c1464bef179d8795aa0c14c8890538833e94afa30dae7faec5412b6725efdc36",
-  "code_hash": "87d51ed7f3907b94cc8a16308ec6f27936b58868",
+  "code_hash": "c56ff751d6d785755c6356beaaadd64b3c3a4d19",
   "unresolved": []
 }
