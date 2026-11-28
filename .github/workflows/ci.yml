@@ -78,12 +78,20 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cache/solana
+            ~/.avm
+            ~/.cargo/bin/avm
             target
           key: solana-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - name: Install Solana CLI 4.1.2
         run: |
           sh -c "$(curl -sSfL https://release.anza.xyz/v4.1.2/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Install Anchor 1.2.2 (avm)
+        run: |
+          command -v avm || cargo install --git https://github.com/solana-foundation/anchor --tag v1.2.2 avm --locked
+          avm install 1.2.2 || true
+          avm use 1.2.2
+          anchor --version
       - name: Format
         run: cargo fmt --all -- --check
       # Tests embed target/deploy/*.so, so build before clippy --all-targets.
@@ -91,6 +99,12 @@ jobs:
         run: |
           cargo build-sbf --manifest-path programs/gate/Cargo.toml
           cargo build-sbf --manifest-path programs/cpi-caller/Cargo.toml
+      # Committed client IDL (idl/) must match the program source.
+      - name: IDL is current
+        run: |
+          anchor idl build -p inquest_gate -o "$RUNNER_TEMP/idl.json" -t "$RUNNER_TEMP/idl.ts"
+          diff idl/inquest_gate.json "$RUNNER_TEMP/idl.json"
+          diff idl/inquest_gate.ts "$RUNNER_TEMP/idl.ts"
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings
       - name: Tests

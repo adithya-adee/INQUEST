@@ -1,0 +1,1090 @@
+{
+  "address": "J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG",
+  "metadata": {
+    "name": "inquest_gate",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "INQUEST gate: require_verified(asset_id) over SAS attestations"
+  },
+  "instructions": [
+    {
+      "name": "init_config",
+      "discriminator": [
+        23,
+        235,
+        115,
+        232,
+        168,
+        96,
+        1,
+        231
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "credential",
+          "type": "pubkey"
+        },
+        {
+          "name": "schema",
+          "type": "pubkey"
+        },
+        {
+          "name": "expected_signer",
+          "type": "pubkey"
+        },
+        {
+          "name": "max_tier",
+          "type": "u8"
+        },
+        {
+          "name": "required_bitmap",
+          "type": "u32"
+        },
+        {
+          "name": "max_age_secs",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "register_enclave",
+      "docs": [
+        "Admin: record a TEE signing key whose hardware attestation document",
+        "(SHA-256 = `doc_hash`) was verified off-chain. Doc §15."
+      ],
+      "discriminator": [
+        212,
+        174,
+        251,
+        235,
+        52,
+        145,
+        141,
+        168
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "enclave",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  110,
+                  99,
+                  108,
+                  97,
+                  118,
+                  101
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "pubkey"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "pubkey",
+          "type": "pubkey"
+        },
+        {
+          "name": "platform",
+          "type": "u8"
+        },
+        {
+          "name": "measurement",
+          "type": {
+            "array": [
+              "u8",
+              48
+            ]
+          }
+        },
+        {
+          "name": "doc_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "expires_at",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "require_verified",
+      "docs": [
+        "Read-only check that `attestation` is a trusted, fresh PASS for",
+        "`asset_id`. Fails with a named GateError otherwise."
+      ],
+      "discriminator": [
+        125,
+        36,
+        43,
+        119,
+        230,
+        69,
+        115,
+        200
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "attestation",
+          "docs": [
+            "layout), in the order fixed by docs/contract/onchain-v1.md §7."
+          ]
+        }
+      ],
+      "args": [
+        {
+          "name": "asset_id",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "revoke_enclave",
+      "docs": [
+        "Admin: close the EnclaveRecord for `pubkey` (rent to admin)."
+      ],
+      "discriminator": [
+        159,
+        107,
+        51,
+        105,
+        40,
+        186,
+        104,
+        20
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "enclave",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  110,
+                  99,
+                  108,
+                  97,
+                  118,
+                  101
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "pubkey"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "pubkey",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "set_enclave_policy",
+      "docs": [
+        "Admin: set enclave mode (0 off, 1 EnclaveRecord required) and the",
+        "measurement records must carry."
+      ],
+      "discriminator": [
+        186,
+        70,
+        112,
+        221,
+        29,
+        126,
+        83,
+        9
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "mode",
+          "type": "u8"
+        },
+        {
+          "name": "measurement",
+          "type": {
+            "array": [
+              "u8",
+              48
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "update_config",
+      "discriminator": [
+        29,
+        158,
+        252,
+        191,
+        10,
+        83,
+        219,
+        99
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "credential",
+          "type": "pubkey"
+        },
+        {
+          "name": "schema",
+          "type": "pubkey"
+        },
+        {
+          "name": "expected_signer",
+          "type": "pubkey"
+        },
+        {
+          "name": "max_tier",
+          "type": "u8"
+        },
+        {
+          "name": "required_bitmap",
+          "type": "u32"
+        },
+        {
+          "name": "max_age_secs",
+          "type": "i64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "EnclaveRecord",
+      "discriminator": [
+        170,
+        16,
+        6,
+        207,
+        140,
+        110,
+        211,
+        198
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "EnclaveRegistered",
+      "discriminator": [
+        139,
+        187,
+        11,
+        241,
+        61,
+        63,
+        139,
+        142
+      ]
+    },
+    {
+      "name": "Verified",
+      "discriminator": [
+        102,
+        108,
+        247,
+        112,
+        212,
+        132,
+        41,
+        71
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "AttestationMissing",
+      "msg": "Attestation account is missing, closed, or not owned by SAS"
+    },
+    {
+      "code": 6001,
+      "name": "WrongAddress",
+      "msg": "Attestation address does not match the requested asset"
+    },
+    {
+      "code": 6002,
+      "name": "UntrustedIssuer",
+      "msg": "Attestation credential, schema, or signer is not trusted by config"
+    },
+    {
+      "code": 6003,
+      "name": "Expired",
+      "msg": "Attestation has expired"
+    },
+    {
+      "code": 6004,
+      "name": "Stale",
+      "msg": "Attestation as_of is older than max_age_secs"
+    },
+    {
+      "code": 6005,
+      "name": "AssetMismatch",
+      "msg": "Attestation asset_id does not match the requested asset"
+    },
+    {
+      "code": 6006,
+      "name": "ChecksNotPassed",
+      "msg": "Verdict is not PASS, tier is too weak, or required checks are missing"
+    },
+    {
+      "code": 6007,
+      "name": "Unauthorized",
+      "msg": "Signer is not the config admin"
+    },
+    {
+      "code": 6008,
+      "name": "MalformedAttestation",
+      "msg": "Attestation bytes do not match the inquest-asset v1 layout"
+    },
+    {
+      "code": 6009,
+      "name": "InvalidAssetId",
+      "msg": "asset_id must be 1-64 bytes of [A-Z0-9-], starting and ending with [A-Z0-9]"
+    },
+    {
+      "code": 6010,
+      "name": "InvalidConfig",
+      "msg": "Config values are out of range"
+    },
+    {
+      "code": 6011,
+      "name": "QuorumMismatch",
+      "msg": "Quorum attestations disagree"
+    },
+    {
+      "code": 6012,
+      "name": "EnclaveNotRegistered",
+      "msg": "Enclave mode: signer has no valid gate EnclaveRecord"
+    },
+    {
+      "code": 6013,
+      "name": "EnclaveMeasurementMismatch",
+      "msg": "Enclave mode: EnclaveRecord measurement does not match config"
+    },
+    {
+      "code": 6014,
+      "name": "EnclaveExpired",
+      "msg": "Enclave mode: EnclaveRecord has expired"
+    },
+    {
+      "code": 6015,
+      "name": "InvalidEnclave",
+      "msg": "Enclave platform, measurement, expiry, or mode is invalid"
+    }
+  ],
+  "types": [
+    {
+      "name": "Config",
+      "docs": [
+        "Gate policy. PDA [\"config\"]. Written by init_config, changed only by",
+        "`admin` via update_config / set_enclave_policy. Field order is frozen (v1);",
+        "add new fields by consuming `reserved`, and bump `version`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "version",
+            "docs": [
+              "Layout version (CONFIG_VERSION)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "Canonical bump of the config PDA."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "admin",
+            "docs": [
+              "Only key allowed to call update_config."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "credential",
+            "docs": [
+              "Trusted SAS credential."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "schema",
+            "docs": [
+              "Trusted SAS schema (\"inquest-asset\" v1 under `credential`)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "expected_signer",
+            "docs": [
+              "Attestation `signer` must equal this key (publisher; later: enclave key)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "max_tier",
+            "docs": [
+              "Weakest tier accepted (1 strongest .. 4 weakest)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "required_bitmap",
+            "docs": [
+              "Bits that must be set in checks_bitmap (bit n-1 = check Cn)."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "max_age_secs",
+            "docs": [
+              "Maximum age of `as_of` in seconds."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "enclave_mode",
+            "docs": [
+              "0 = off, 1 = signer needs a gate EnclaveRecord, 2 = reserved (SCC)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "enclave_measurement",
+            "docs": [
+              "Measurement the signer's EnclaveRecord must carry when mode = 1."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                48
+              ]
+            }
+          },
+          {
+            "name": "reserved",
+            "docs": [
+              "Room for Level 2 (second credential + signer) without a realloc."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                15
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "EnclaveRecord",
+      "docs": [
+        "A TEE-generated signing key whose hardware attestation was verified",
+        "off-chain. PDA [\"enclave\", pubkey]. Created by register_enclave, closed",
+        "by revoke_enclave. Field meanings mirror SCC AttestedSignerAccountV2."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "version",
+            "docs": [
+              "Layout version (ENCLAVE_RECORD_VERSION)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "Canonical bump of the record PDA."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "pubkey",
+            "docs": [
+              "Enclave signing key (= attestation signer)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "platform",
+            "docs": [
+              "TEE platform: 1 AMD SEV-SNP, 2 AWS Nitro, 3 GCP, 5 Intel TDX."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "measurement",
+            "docs": [
+              "SHA-384 launch measurement / PCR0."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                48
+              ]
+            }
+          },
+          {
+            "name": "doc_hash",
+            "docs": [
+              "SHA-256 of the raw hardware attestation document (verify off-chain)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "registered_at",
+            "docs": [
+              "Unix seconds at registration."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "expires_at",
+            "docs": [
+              "Unix seconds; the record is rejected from this instant on."
+            ],
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EnclaveRegistered",
+      "docs": [
+        "Emitted by register_enclave. APPEND-ONLY field order."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "pubkey",
+            "type": "pubkey"
+          },
+          {
+            "name": "platform",
+            "type": "u8"
+          },
+          {
+            "name": "measurement",
+            "type": {
+              "array": [
+                "u8",
+                48
+              ]
+            }
+          },
+          {
+            "name": "doc_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "expires_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Verified",
+      "docs": [
+        "Emitted by require_verified on success. APPEND-ONLY field order."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "asset_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "attestation",
+            "type": "pubkey"
+          },
+          {
+            "name": "tier",
+            "type": "u8"
+          },
+          {
+            "name": "checks_bitmap",
+            "type": "u32"
+          },
+          {
+            "name": "nav_total_minor",
+            "type": "u64"
+          },
+          {
+            "name": "nav_currency",
+            "type": "string"
+          },
+          {
+            "name": "as_of",
+            "type": "i64"
+          },
+          {
+            "name": "expiry",
+            "type": "i64"
+          },
+          {
+            "name": "evidence_root",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "inputs_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "constants": [
+    {
+      "name": "ASSET_HASH_DOMAIN",
+      "docs": [
+        "Domain tag prepended to asset_id before hashing:",
+        "asset_hash = SHA-256(ASSET_HASH_DOMAIN || utf8(asset_id))"
+      ],
+      "type": "bytes",
+      "value": "[105, 110, 113, 117, 101, 115, 116, 58, 97, 115, 115, 101, 116, 58, 118, 49]"
+    },
+    {
+      "name": "ASSET_SEED",
+      "docs": [
+        "Asset key PDA (used as the SAS attestation nonce): [\"asset\", asset_hash]"
+      ],
+      "type": "bytes",
+      "value": "[97, 115, 115, 101, 116]"
+    },
+    {
+      "name": "CONFIG_SEED",
+      "docs": [
+        "Config PDA: [\"config\"]"
+      ],
+      "type": "bytes",
+      "value": "[99, 111, 110, 102, 105, 103]"
+    },
+    {
+      "name": "CONFIG_VERSION",
+      "docs": [
+        "Layout version stored in Config.version."
+      ],
+      "type": "u8",
+      "value": "1"
+    },
+    {
+      "name": "CREDENTIAL_NAME",
+      "docs": [
+        "INQUEST credential and schema names."
+      ],
+      "type": "bytes",
+      "value": "[105, 110, 113, 117, 101, 115, 116]"
+    },
+    {
+      "name": "ENCLAVE_MEASUREMENT_LEN",
+      "docs": [
+        "Measurement size: SHA-384 launch digest (SEV-SNP) / PCR0 (Nitro)."
+      ],
+      "type": "u8",
+      "value": "48"
+    },
+    {
+      "name": "ENCLAVE_MODE_OFF",
+      "docs": [
+        "Config.enclave_mode: attestation signer is not checked against a record."
+      ],
+      "type": "u8",
+      "value": "0"
+    },
+    {
+      "name": "ENCLAVE_MODE_RECORD",
+      "docs": [
+        "Config.enclave_mode: signer must have a live gate EnclaveRecord."
+      ],
+      "type": "u8",
+      "value": "1"
+    },
+    {
+      "name": "ENCLAVE_MODE_SCC",
+      "docs": [
+        "Config.enclave_mode: reserved for SCC AttestedSignerAccountV2 (not accepted yet)."
+      ],
+      "type": "u8",
+      "value": "2"
+    },
+    {
+      "name": "ENCLAVE_RECORD_VERSION",
+      "docs": [
+        "Layout version stored in EnclaveRecord.version."
+      ],
+      "type": "u8",
+      "value": "1"
+    },
+    {
+      "name": "ENCLAVE_SEED",
+      "docs": [
+        "EnclaveRecord PDA: [\"enclave\", enclave_pubkey]"
+      ],
+      "type": "bytes",
+      "value": "[101, 110, 99, 108, 97, 118, 101]"
+    },
+    {
+      "name": "MAX_ASSET_ID_LEN",
+      "docs": [
+        "asset_id rules: 1..=64 bytes of [A-Z0-9-]."
+      ],
+      "type": "u8",
+      "value": "64"
+    },
+    {
+      "name": "MAX_FUTURE_SKEW_SECS",
+      "docs": [
+        "Maximum seconds `as_of` may lie in the future (clock skew allowance)."
+      ],
+      "type": "i64",
+      "value": "300"
+    },
+    {
+      "name": "OVERALL_FAIL",
+      "type": "u8",
+      "value": "2"
+    },
+    {
+      "name": "OVERALL_PASS",
+      "type": "u8",
+      "value": "1"
+    },
+    {
+      "name": "OVERALL_REVIEW",
+      "type": "u8",
+      "value": "3"
+    },
+    {
+      "name": "PLATFORM_AMD_SEV_SNP",
+      "docs": [
+        "EnclaveRecord.platform tags (SCC enclave_type values)."
+      ],
+      "type": "u8",
+      "value": "1"
+    },
+    {
+      "name": "PLATFORM_AWS_NITRO",
+      "type": "u8",
+      "value": "2"
+    },
+    {
+      "name": "PLATFORM_GCP",
+      "type": "u8",
+      "value": "3"
+    },
+    {
+      "name": "PLATFORM_INTEL_TDX",
+      "type": "u8",
+      "value": "5"
+    },
+    {
+      "name": "SAS_ATTESTATION_DISCRIMINATOR",
+      "docs": [
+        "SAS account discriminator for Attestation accounts (first byte)."
+      ],
+      "type": "u8",
+      "value": "2"
+    },
+    {
+      "name": "SAS_ATTESTATION_SEED",
+      "docs": [
+        "SAS attestation PDA: [\"attestation\", credential, schema, nonce]"
+      ],
+      "type": "bytes",
+      "value": "[97, 116, 116, 101, 115, 116, 97, 116, 105, 111, 110]"
+    },
+    {
+      "name": "SAS_CREDENTIAL_SEED",
+      "docs": [
+        "SAS credential PDA: [\"credential\", authority, name]"
+      ],
+      "type": "bytes",
+      "value": "[99, 114, 101, 100, 101, 110, 116, 105, 97, 108]"
+    },
+    {
+      "name": "SAS_SCHEMA_SEED",
+      "docs": [
+        "SAS schema PDA: [\"schema\", credential, name, version_u8]"
+      ],
+      "type": "bytes",
+      "value": "[115, 99, 104, 101, 109, 97]"
+    },
+    {
+      "name": "SCHEMA_DESCRIPTION",
+      "docs": [
+        "SAS schema description; part of the immutable CreateSchema bytes."
+      ],
+      "type": "bytes",
+      "value": "[73, 78, 81, 85, 69, 83, 84, 32, 118, 101, 114, 105, 102, 105, 101, 100, 32, 97, 115, 115, 101, 116, 58, 32, 118, 101, 114, 100, 105, 99, 116, 44, 32, 78, 65, 86, 44, 32, 101, 118, 105, 100, 101, 110, 99, 101, 32, 114, 111, 111, 116, 44, 32, 105, 110, 112, 117, 116, 32, 97, 110, 100, 32, 99, 111, 100, 101, 32, 104, 97, 115, 104, 101, 115]"
+    },
+    {
+      "name": "SCHEMA_LAYOUT",
+      "docs": [
+        "SAS layout type codes for schema \"inquest-asset\" v1, in field order:",
+        "U8, U8, U32, U64, I64, VecU8, VecU8, String, String, String, String"
+      ],
+      "type": {
+        "array": [
+          "u8",
+          11
+        ]
+      },
+      "value": "[0, 0, 2, 3, 8, 13, 13, 12, 12, 12, 12]"
+    },
+    {
+      "name": "SCHEMA_NAME",
+      "type": "bytes",
+      "value": "[105, 110, 113, 117, 101, 115, 116, 45, 97, 115, 115, 101, 116]"
+    },
+    {
+      "name": "SCHEMA_VERSION",
+      "type": "u8",
+      "value": "1"
+    },
+    {
+      "name": "TIER_STRONGEST",
+      "docs": [
+        "Tier 1 is strongest, 4 is weakest."
+      ],
+      "type": "u8",
+      "value": "1"
+    },
+    {
+      "name": "TIER_WEAKEST",
+      "type": "u8",
+      "value": "4"
+    }
+  ]
+}
