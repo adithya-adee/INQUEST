@@ -62,9 +62,46 @@ jobs:
       - name: Fixtures are valid and current
         run: pnpm fixtures:check
 
-  # ---------------------------------------------------------------------------
-  # PLACEHOLDER: Engineer B (Adii) - Solana layer job.
-  # anchor build, plus anchor test if it runs in under ten minutes (plan §6.4),
-  # and the publisher/cli tests if they need a separate toolchain.
-  # Not written by Engineer A; add it here as a second job.
-  # ---------------------------------------------------------------------------
+  # Engineer B: Solana layer. Gate program (Anchor 1.2.2) tested in LiteSVM
+  # against the real devnet SAS binary (programs/gate/tests/fixtures/sas.so).
+  solana:
+    name: Solana gate (fmt, clippy, build-sbf, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/solana
+            target
+          key: solana-${{ hashFiles(Cargo.lock, rust-toolchain.toml) }}
+      - name: Install Solana CLI 4.1.2
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v4.1.2/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Build programs (SBF)
+        run: |
+          cargo build-sbf --manifest-path programs/gate/Cargo.toml
+          cargo build-sbf --manifest-path programs/cpi-caller/Cargo.toml
+      - name: Tests
+        run: cargo test
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

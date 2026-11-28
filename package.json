@@ -9,12 +9,15 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "fixtures": "pnpm --filter @inquest/core gen && pnpm --filter @inquest/evidence-api make-packs",
-    "hooks": "git config core.hooksPath scripts/git-hooks",
+    "hooks": "git config core.hooksPath .githooks",
     "inquest": "tsx evidence-api/src/cli.ts",
-    "fixtures:check": "pnpm --filter @inquest/evidence-api validate-fixtures"
+    "fixtures:check": "pnpm --filter @inquest/evidence-api validate-fixtures",
+    "prepare": "git config core.hooksPath .githooks",
+    "secrets": "gitleaks git --redact -v"
   },
   "packageManager": "pnpm@9.15.0",
   "devDependencies": {
     "tsx": "4.23.15"
-  }
+  },
+  "license": "MIT"
 }
