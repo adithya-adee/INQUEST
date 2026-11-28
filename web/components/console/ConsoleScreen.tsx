@@ -290,7 +290,8 @@ export function ConsoleScreen({
                   </p>
                 )}
               </div>
-              <button ref={trigger} type="button" className={`btn ${s.again}`} disabled={busy} onClick={openDialog} aria-haspopup="dialog">
+              {/* aria-disabled, not disabled, while busy: focus returns here when the dialog closes. */}
+              <button ref={trigger} type="button" className={`btn ${s.again}`} aria-disabled={busy} onClick={() => !busy && openDialog()} aria-haspopup="dialog">
                 Inspect another pack
               </button>
             </header>

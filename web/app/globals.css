@@ -205,17 +205,19 @@ code,
     color 160ms ease-out;
 }
 
-.btn:hover:not(:disabled) {
+.btn:hover:not(:disabled, [aria-disabled="true"]) {
   transform: translateY(-2px);
   box-shadow: 0 calc(var(--btn-depth) + 2px) 0 var(--edge);
 }
 
-.btn:active:not(:disabled) {
+.btn:active:not(:disabled, [aria-disabled="true"]) {
   transform: translateY(calc(var(--btn-depth) - 1px));
   box-shadow: 0 1px 0 var(--edge);
 }
 
-.btn:disabled {
+/* aria-disabled: unavailable but still focusable (focus can land on it, e.g. after a dialog closes). */
+.btn:disabled,
+.btn[aria-disabled="true"] {
   cursor: default;
   opacity: 0.55;
 }
@@ -231,8 +233,8 @@ code,
   .btn {
     transition: none;
   }
-  .btn:hover:not(:disabled),
-  .btn:active:not(:disabled) {
+  .btn:hover:not(:disabled, [aria-disabled="true"]),
+  .btn:active:not(:disabled, [aria-disabled="true"]) {
     transform: none;
   }
 }
