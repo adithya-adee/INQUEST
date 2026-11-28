@@ -3,12 +3,15 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "start": "tsx src/server.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "make-packs": "tsx scripts/make-packs.ts && tsx scripts/make-reports.ts"
   },
   "dependencies": {
+    "@fastify/multipart": "10.1.8",
     "@inquest/core": "workspace:*",
+    "fastify": "5.12.8",
     "pdf-lib": "^1.17.1",
     "unpdf": "^0.12.1",
     "yaml": "^2.6.0"
