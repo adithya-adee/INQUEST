@@ -4,7 +4,7 @@
   "asset_hash": "2e7780d23840f3e1ffe062fd19857532e6c8dc415834c936d95823b4a0986874",
   "pack_id": "pk_fixture",
   "overall": "FAIL",
-  "tier": 4,
+  "tier": 3,
   "checks_bitmap": 125,
   "checks": [
     {
@@ -77,7 +77,7 @@
   "method_version": "nav-v0.1",
   "evidence_root": "d52b3173bb0dad5f45e953886e200da587a12a5ac550ead09a72a5c0f81c5e3a",
   "inputs_hash": "be5c11ff2667510ace967817bc0a589213f0e6c1434d166f91671f3edece9e28",
-  "code_hash": "0000000",
+  "code_hash": "bd8e8f51fe1ec51689120973243395cb18ca53bf",
   "unresolved": [
     "N:appraised_value_minor",
     "N:liabilities_minor",

@@ -4,7 +4,7 @@
   "asset_hash": "2e7780d23840f3e1ffe062fd19857532e6c8dc415834c936d95823b4a0986874",
   "pack_id": "pk_fixture",
   "overall": "PASS",
-  "tier": 4,
+  "tier": 3,
   "checks_bitmap": 127,
   "checks": [
     {
@@ -77,6 +77,6 @@
   "method_version": "nav-v0.1",
   "evidence_root": "67e1b41971210f7bc2ca017051ec8322347570224981c98ad0860d6814600472",
   "inputs_hash": "2478490b12997e310c221f740b25fc3ad6f1aff600941eb82e0ac169131fcadc",
-  "code_hash": "0000000",
+  "code_hash": "bd8e8f51fe1ec51689120973243395cb18ca53bf",
   "unresolved": []
 }
