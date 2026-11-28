@@ -6,7 +6,18 @@ const sha256Hex = hex32;
 const unixSecs = z.number().int().nonnegative();
 const minor = z.number().int(); // integer minor units (paise); no floats
 
-export const DocType = z.enum(["title", "appraisal", "insurance", "liabilities", "unit_register"]);
+export const AssetType = z.enum(["real_estate", "collectible"]);
+
+/** Document types per asset type. A manifest may only list its own asset type's documents. */
+export const DOC_TYPES = {
+  real_estate: ["title", "appraisal", "insurance", "liabilities", "unit_register"],
+  collectible: [
+    "purchase_invoice", "grading_certificate", "vault_receipt", "price_appraisal",
+    "vault_insurance", "lien_statement", "share_register",
+  ],
+} as const satisfies Record<z.infer<typeof AssetType>, readonly string[]>;
+
+export const DocType = z.enum([...DOC_TYPES.real_estate, ...DOC_TYPES.collectible]);
 
 export const ManifestFile = z.object({
   name: z.string().min(1).regex(/^[A-Za-z0-9._-]+$/, "safe file name"),
@@ -16,7 +27,7 @@ export const ManifestFile = z.object({
 
 export const Manifest = z.object({
   asset_id: z.string().min(1).max(64),
-  asset_type: z.literal("real_estate"),
+  asset_type: AssetType,
   currency: z.string().length(3),
   as_of: unixSecs,
   fx_rate_e8: z.number().int().positive(),
@@ -26,6 +37,13 @@ export const Manifest = z.object({
     units: z.number().int().positive(),
   }),
   files: z.array(ManifestFile).min(1),
+}).superRefine((m, ctx) => {
+  const allowed: readonly string[] = DOC_TYPES[m.asset_type];
+  m.files.forEach((f, i) => {
+    if (!allowed.includes(f.doc_type)) {
+      ctx.addIssue({ code: "custom", path: ["files", i, "doc_type"], message: `${f.doc_type} is not a ${m.asset_type} document` });
+    }
+  });
 });
 
 export const CheckId = z.enum(["C01", "C02", "C03", "C04", "C05", "C06", "C07", "C08"]);
@@ -77,6 +95,8 @@ export const Report = z.object({
   unresolved: z.array(z.string()),
 });
 
+export type AssetType = z.infer<typeof AssetType>;
+export type DocType = z.infer<typeof DocType>;
 export type Manifest = z.infer<typeof Manifest>;
 export type ManifestFile = z.infer<typeof ManifestFile>;
 export type CheckResult = z.infer<typeof CheckResult>;

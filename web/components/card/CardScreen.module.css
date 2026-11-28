@@ -1,0 +1,323 @@
+.stage {
+  max-width: calc(var(--max) + 2 * var(--side));
+  margin: 0 auto;
+  padding: 24px var(--side) 72px;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+  align-items: start;
+}
+
+.caseCol {
+  grid-column: span 7;
+  position: sticky;
+  top: 24px;
+}
+
+/* The display case: jamun with a scatter of tiny stars, a bloom rim, and a soft mint glow
+   behind the featured slab (the one place a gradient is allowed). */
+.case {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 55% 50% at 50% 46%, var(--glow), transparent 70%),
+    radial-gradient(circle at 12% 18%, rgba(251, 244, 255, 0.5) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 84% 12%, rgba(251, 244, 255, 0.45) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 76% 82%, rgba(159, 242, 207, 0.6) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 20% 76%, rgba(255, 209, 102, 0.5) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 92% 50%, rgba(251, 244, 255, 0.4) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 6% 48%, rgba(176, 122, 203, 0.7) 0 1.5px, transparent 2px),
+    var(--case);
+  border-radius: calc(var(--radius) + 6px);
+  box-shadow:
+    inset 0 0 0 3px var(--bloom),
+    inset 0 -40px 80px rgba(20, 5, 26, 0.35);
+  min-height: min(calc(100vh - 112px), 820px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 56px;
+}
+
+.slabWrap {
+  position: relative;
+  width: min(100%, 400px);
+}
+
+.plotWrap {
+  width: min(100%, 440px);
+}
+
+.panel {
+  grid-column: span 5;
+  display: grid;
+  gap: 22px;
+  padding-top: 4px;
+  min-width: 0;
+}
+
+.listing {
+  display: grid;
+  gap: 6px;
+}
+
+.title {
+  font-size: var(--t-39);
+  line-height: 1.12;
+}
+
+.sub {
+  color: var(--muted);
+  max-width: 60ch;
+}
+
+.price {
+  font-size: var(--t-20);
+  font-weight: 700;
+}
+
+.inspect {
+  display: grid;
+  gap: 14px;
+}
+
+.action {
+  justify-self: start;
+}
+
+.error {
+  color: var(--bad);
+  font-weight: 700;
+  max-width: 60ch;
+}
+
+.chain {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 20px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.chainHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.h2 {
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+  font-size: var(--t-20);
+}
+
+/* ---------- Buy, and the blocked stamp that slams onto it ---------- */
+
+.buyWrap {
+  position: relative;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+}
+
+/* room for the stamp, so it lands on the button and not on the text around it */
+.buyWrap.shake {
+  margin: 64px 0 66px;
+}
+
+/* the mint Buy button invites a press: one soft glow when it becomes the next action */
+.invite {
+  animation: invite 1.4s ease-out 1;
+}
+
+@keyframes invite {
+  0% {
+    box-shadow:
+      0 var(--btn-depth) 0 var(--mint-edge),
+      0 0 0 0 rgba(159, 242, 207, 0.7);
+  }
+  100% {
+    box-shadow:
+      0 var(--btn-depth) 0 var(--mint-edge),
+      0 0 0 18px rgba(159, 242, 207, 0);
+  }
+}
+
+.blockStamp {
+  position: absolute;
+  left: -18px;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  padding: 12px 34px 16px;
+  white-space: nowrap;
+  color: var(--on-mint);
+  background: var(--bad);
+  border: 5px solid var(--bg);
+  outline: 4px solid var(--bad);
+  border-radius: 999px;
+  box-shadow: 0 12px 0 rgba(20, 5, 26, 0.6);
+  transform: translateY(-50%) rotate(-7deg);
+  pointer-events: none;
+  animation: slam 440ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+
+.blockWord {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  font-size: 3.75rem; /* the largest type on the page, on purpose */
+  line-height: 1;
+}
+
+.blockWord svg {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+
+.blockBy {
+  font-family: var(--display);
+  font-size: var(--t-25);
+  line-height: 1.1;
+  margin-top: -2px;
+}
+
+.blockCode {
+  margin-top: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(31, 13, 38, 0.14);
+  font-size: var(--t-16);
+  font-weight: 500;
+}
+
+@keyframes slam {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) rotate(-14deg) scale(2.4);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-50%) rotate(-7deg) scale(0.94);
+  }
+  75% {
+    transform: translateY(-50%) rotate(-7deg) scale(1.03);
+  }
+  100% {
+    transform: translateY(-50%) rotate(-7deg) scale(1);
+  }
+}
+
+/* the button and its surroundings take the hit */
+.shake {
+  animation: shake 380ms ease-out 260ms both;
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-8px);
+  }
+  40% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-5px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.auditLink {
+  font-size: var(--t-13);
+  color: var(--muted);
+}
+
+.auditLink a {
+  color: var(--mint);
+  font-weight: 800;
+  text-underline-offset: 4px;
+}
+
+@media (max-width: 960px) {
+  .stage {
+    grid-template-columns: 1fr;
+    row-gap: 24px;
+    padding-top: 16px;
+  }
+  .caseCol,
+  .panel {
+    grid-column: 1;
+  }
+  .caseCol {
+    position: static;
+  }
+  .case {
+    min-height: 0;
+    padding: 36px 24px 40px;
+  }
+  .slabWrap {
+    width: min(100%, 330px);
+  }
+  .plotWrap {
+    width: min(100%, 340px);
+  }
+}
+
+@media (max-width: 640px) {
+  .title {
+    font-size: var(--t-31);
+  }
+  .action,
+  .buyWrap {
+    justify-self: stretch;
+  }
+  .buyWrap .action {
+    flex: 1;
+  }
+  .blockStamp {
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-5deg);
+    animation-name: slamCentered;
+  }
+  .blockWord {
+    font-size: var(--t-49);
+  }
+  .blockWord svg {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@keyframes slamCentered {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-12deg) scale(2.2);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-5deg) scale(0.95);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(-5deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .invite,
+  .blockStamp,
+  .shake {
+    animation: none;
+  }
+}

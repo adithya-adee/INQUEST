@@ -1,0 +1,54 @@
+.verdict {
+  display: grid;
+  gap: 12px;
+}
+
+.word {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+  font-size: var(--t-49);
+  line-height: 1;
+}
+
+.icon {
+  flex: none;
+}
+
+.pass .word {
+  color: var(--ok);
+  text-shadow: 0 0 24px rgba(159, 242, 207, 0.45);
+}
+
+.pass .icon {
+  filter: drop-shadow(0 0 10px rgba(159, 242, 207, 0.7));
+}
+
+.fail .word {
+  color: var(--bad);
+  font-size: var(--t-31); /* the blocked stamp, not this, is the loudest thing on screen */
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 32px;
+}
+
+.figures dt {
+  font-size: var(--t-13);
+  color: var(--muted);
+}
+
+.figures dd {
+  font-size: var(--t-25);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.reason {
+  max-width: 52ch;
+}

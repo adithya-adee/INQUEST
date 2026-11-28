@@ -12,7 +12,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "make-packs": "tsx scripts/make-packs.ts && tsx scripts/make-reports.ts",
-    "validate-fixtures": "tsx scripts/validate-fixtures.ts"
+    "validate-fixtures": "tsx scripts/validate-fixtures.ts",
+    "make-vectors": "tsx scripts/make-attestation-vector.ts"
   },
   "dependencies": {
     "@fastify/multipart": "10.1.8",

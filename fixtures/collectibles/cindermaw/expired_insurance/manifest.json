@@ -1,0 +1,49 @@
+{
+  "asset_id": "INQ-CL-2026-0001",
+  "asset_type": "collectible",
+  "currency": "USD",
+  "as_of": 1795824000,
+  "fx_rate_e8": 100000000,
+  "declared": {
+    "owner": "Marlowe Collectibles LLC",
+    "liabilities_minor": 0,
+    "units": 400
+  },
+  "files": [
+    {
+      "name": "purchase_invoice.pdf",
+      "doc_type": "purchase_invoice",
+      "sha256": "d8f73618d7f847c14339b23670ebb67a6cdb094e0caa09a4f4c6ffe8658648f7"
+    },
+    {
+      "name": "grading_certificate.pdf",
+      "doc_type": "grading_certificate",
+      "sha256": "41ac1dd41768edbbc4575b16a685a5f91bdecf315d2e379fa75746c9d6a89e61"
+    },
+    {
+      "name": "vault_receipt.pdf",
+      "doc_type": "vault_receipt",
+      "sha256": "a15235e3df406989cf153adac7464e5077f88bd0444e43a673bfc07c6aaeb067"
+    },
+    {
+      "name": "price_appraisal.pdf",
+      "doc_type": "price_appraisal",
+      "sha256": "b3979118a4cab5bcffaffbd2e82044da23a134f1daf5ebe1c1fbcd0eaef090a8"
+    },
+    {
+      "name": "vault_insurance.pdf",
+      "doc_type": "vault_insurance",
+      "sha256": "8f037f1145dafcf188fb30c2a315d093c3775dff581ea1550ed28133d3a07036"
+    },
+    {
+      "name": "lien_statement.pdf",
+      "doc_type": "lien_statement",
+      "sha256": "057229baf4d2ce55e6e100daadfb89e6b7fb93276b1bb26b8cb1743b825572ae"
+    },
+    {
+      "name": "share_register.pdf",
+      "doc_type": "share_register",
+      "sha256": "199ed8f78e202647aec611f2e6007654f9ee82ced56dcdfd18762284a4bc166a"
+    }
+  ]
+}
