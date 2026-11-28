@@ -283,7 +283,7 @@ function verifyChain(signer: Cert, certs: Cert[], trust: TrustList, t: Date, dat
     }
     if (path.length > MAX_CHAIN) fail("certificate chain too long");
     const next = certs.find((c) => !path.includes(c) && issuedBy(cur, c));
-    if (!next) fail(`untrusted: chain from "${signer.cn}" does not reach a trusted root (${trust.source})`);
+    if (!next) fail(`untrusted: chain from "${signer.cn}" does not reach a trusted root`);
     if (!isCa(next!.cert)) fail(`issuer "${next!.cn}" is not a CA`);
     const ku = keyUsage(next!.cert);
     if (ku !== null && !(ku & KU_KEY_CERT_SIGN)) fail(`issuer "${next!.cn}" lacks keyCertSign`);
