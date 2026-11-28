@@ -99,6 +99,33 @@ describe("binding + aggregation", () => {
   it("non-required checks never affect tier", () => {
     expect(tierOf([c("C02", "verified", 2), c("C08", "not_checked", 4, false)])).toBe(2);
   });
+  describe("overallOf: any failed check -> FAIL; optional checks can't block PASS by absence", () => {
+    const all = ["C01", "C02", "C03"].map((i) => c(i, "verified"));
+    it("a failed OPTIONAL check forces FAIL (any id, not only C08)", () => {
+      expect(overallOf([...all, c("C08", "failed", 1, false)])).toBe("FAIL");
+      expect(overallOf([...all, c("C07", "failed", 3, false)])).toBe("FAIL");
+    });
+    it("FAIL wins over unresolved inputs and over a pending required check", () => {
+      expect(overallOf([...all, c("C08", "failed", 1, false)], ["N:x"])).toBe("FAIL");
+      expect(overallOf([...all, c("C04", "manual_review"), c("C08", "failed", 1, false)])).toBe("FAIL");
+    });
+    it("an absent optional check never blocks PASS", () => {
+      expect(overallOf(all)).toBe("PASS");
+    });
+    it.each(["verified", "not_checked", "manual_review", "source_unavailable"] as const)(
+      "an optional check in status %s never blocks PASS",
+      (s) => expect(overallOf([...all, c("C08", s, 1, false)])).toBe("PASS"),
+    );
+    it("required checks still decide PASS vs REVIEW", () => {
+      expect(overallOf([...all, c("C04", "manual_review"), c("C08", "verified", 1, false)])).toBe("REVIEW");
+      expect(overallOf([...all, c("C04", "source_unavailable")])).toBe("REVIEW");
+      expect(overallOf([...all, c("C04", "failed")])).toBe("FAIL");
+    });
+    it("optional checks never change tier; bitmap still records them", () => {
+      expect(tierOf([...all, c("C08", "verified", 1, false)])).toBe(3);
+      expect(checksBitmap([...all, c("C08", "verified", 1, false)])).toBe(0b1000_0111);
+    });
+  });
   it("asset_hash is 32 bytes", () => {
     expect(assetHash("INQ-IN-2026-0001").length).toBe(32);
   });
