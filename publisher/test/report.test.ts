@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ReportError, encodeAttestationData, parseReport, reportToFields, toHex, type PassReport } from "../src/index.js";
+import { ReportError, assetHash, encodeAttestationData, parseReport, reportToFields, toHex, type PassReport } from "../src/index.js";
+import { assetHash as coreAssetHash } from "../../packages/core/src/hash.js";
 import { V, fixtureNav, fixtureReport, fixtureVerdict } from "./fixture.js";
 
 describe("report -> fields", () => {
@@ -78,7 +78,7 @@ describe("report validation: publisher rules stricter than core", () => {
     expect(() => parseReport(r)).toThrow(/asset_id fails charset rule/);
   });
 
-  it("refuses an asset_hash that is not SHA-256(asset_id)", () => {
+  it("refuses an asset_hash that is not the tagged hash (on-chain seed)", () => {
     expect(() => parseReport({ ...fixtureReport(), asset_hash: "00".repeat(32) })).toThrow(/asset_hash does not match/);
   });
 
@@ -123,8 +123,10 @@ describe("FAIL / REVIEW (revoke only)", () => {
   });
 });
 
+// The tagged asset hash straight from core (no asset_id validation, so tests can
+// build reports for invalid ids and check that the publisher refuses them).
 function sha256Hex(s: string): string {
-  return createHash("sha256").update(s, "utf8").digest("hex");
+  return coreAssetHash(s).toString("hex");
 }
 
 describe("revocation is never blocked by report drift (review fix)", () => {
@@ -155,5 +157,17 @@ describe("revocation is never blocked by report drift (review fix)", () => {
 
   it("still applies the full core schema to PASS", () => {
     expect(() => parseReport({ ...fixtureReport(), method_version: "nav-v0.2" })).toThrow(/invalid report/);
+  });
+});
+
+describe("asset_hash is the on-chain seed (single implementation)", () => {
+  it("fixture report asset_hash equals the attestation vector's seed", () => {
+    expect(fixtureReport().asset_hash).toBe(V.derivation.asset_hash_hex);
+    expect(toHex(assetHash(V.derivation.asset_id))).toBe(V.derivation.asset_hash_hex);
+  });
+  it("refuses a PASS report still using the old plain SHA-256(asset_id)", async () => {
+    const { createHash } = await import("node:crypto");
+    const plain = createHash("sha256").update(V.derivation.asset_id, "utf8").digest("hex");
+    expect(() => parseReport({ ...fixtureReport(), asset_hash: plain })).toThrow(/inquest:asset:v1/);
   });
 });
