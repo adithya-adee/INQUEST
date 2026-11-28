@@ -1,12 +1,12 @@
 // Drive the card flow and take screenshots for the build-verify loop.
-//   pnpm --filter @inquest/web shoot <outDir> [screens] [baseUrl]   screens: card,collection,audit (default: all)
+//   pnpm --filter @inquest/web shoot <outDir> [screens] [baseUrl]   screens: card,collection,audit,property (default: all)
 // Needs the web server and the evidence API running. Screenshots never go in the repo.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Page } from "@playwright/test";
 
 const out = process.argv[2];
-const screens = new Set((process.argv[3] ?? "card,collection,audit").split(","));
+const screens = new Set((process.argv[3] ?? "card,collection,audit,property").split(","));
 const base = process.argv[4] ?? "http://localhost:3100";
 if (!out) throw new Error("usage: shoot <outDir> [screens] [baseUrl]");
 mkdirSync(out, { recursive: true });
@@ -41,6 +41,25 @@ async function audit(page: Page, tag: string, full: boolean, scenario = "clean")
   await page.getByText(/fields? (match|don't match)|Nothing to replay/).first().waitFor({ timeout: 60000 });
   await page.waitForTimeout(300);
   await shot("3-replayed");
+}
+
+async function property(page: Page, tag: string, full: boolean) {
+  const shot = (name: string) => page.screenshot({ path: join(out, `${tag}-property-${name}.png`), fullPage: full });
+  await page.request.post(`${base}/api/reset`);
+  await page.goto(`${base}/property/INQ-IN-2026-0001`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Inspect property" }).click();
+  await page.getByText(/Attestation (created|refreshed|already current)/).waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: "Buy unit" }).click();
+  await page.getByText("Purchase allowed by Solana").waitFor();
+  await page.waitForTimeout(400);
+  await shot("1-allowed");
+  await page.getByLabel(/Tampered owner/).check();
+  await page.getByRole("button", { name: "Inspect property" }).click();
+  await page.getByText(/Attestation revoked/).waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: "Buy unit" }).click();
+  await page.getByText("Purchase blocked by Solana").waitFor();
+  await page.waitForTimeout(400);
+  await shot("2-blocked");
 }
 
 async function flow(page: Page, tag: string, full: boolean) {
@@ -86,6 +105,7 @@ try {
     page.on("pageerror", (e) => console.error(`[${tag}] page error:`, e.message));
     if (screens.has("collection")) await collection(page, tag, full);
     if (screens.has("card")) await flow(page, tag, full);
+    if (screens.has("property")) await property(page, tag, full);
     if (screens.has("audit")) {
       await audit(page, tag, full);
       await audit(page, tag, full, "forged_slab");

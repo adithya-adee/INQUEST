@@ -8,9 +8,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Report } from "@inquest/core";
 import type { Asset } from "@/lib/shared/catalog";
 import type { CardFace } from "@/lib/shared/cards";
+import type { PlotFace } from "@/lib/shared/property";
 import type { AttestationView, ChainMode, GateView, PublishAction, PublishView } from "@/lib/shared/chain-types";
 import { certMismatch } from "@/lib/shared/checks";
 import { money } from "@/lib/shared/format";
+import { Plot } from "../plot/Plot";
 import { Slab, type ScanState, type SealState } from "../slab/Slab";
 import { BuyPanel, type BuyState } from "./BuyPanel";
 import { CheckList } from "./CheckList";
@@ -52,15 +54,45 @@ const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("
 
 const VERIFIED_ACTIONS: readonly PublishAction[] = ["create", "refresh", "unchanged"];
 
+/** What is being verified: a graded card (the demo's focus) or a property. */
+export type Subject = { kind: "card"; card: CardFace } | { kind: "plot"; plot: PlotFace };
+
+const REAL_ESTATE_CHECKS = [
+  "transit_integrity",
+  "owner_match",
+  "asset_id_match",
+  "appraisal_fresh",
+  "insurance_valid",
+  "liabilities_match",
+  "nav_inputs",
+];
+
+function listingFor(subject: Subject): { title: string; sub: string; price: string } {
+  if (subject.kind === "card") {
+    const c = subject.card;
+    return {
+      title: `${c.name}${c.variant ? `, ${c.variant.toLowerCase()}` : ""}`,
+      sub: `${c.set}, card ${c.number}. Graded ${c.grade} by ${c.grader}, held at ${c.custodian.replace(/\.$/, "")}.`,
+      price: `${c.shares} shares at ${money(c.pricePerShareMinor, c.currency)} each`,
+    };
+  }
+  const p = subject.plot;
+  return {
+    title: p.name,
+    sub: `Survey ${p.survey}. Owned by ${p.owner}.`,
+    price: `${p.units.toLocaleString("en-IN")} units at ${money(p.pricePerUnitMinor, p.currency)} each`,
+  };
+}
+
 export function CardScreen({
   asset,
-  card,
+  subject,
   mode,
   initialAttestation,
   explorer,
 }: {
   asset: Asset;
-  card: CardFace;
+  subject: Subject;
   mode: ChainMode;
   initialAttestation: AttestationView | null;
   /** Solana Explorer query for links (devnet or a local validator). */
@@ -175,35 +207,39 @@ export function CardScreen({
   const c03Shown = report && c03 ? report.checks.indexOf(c03) < revealed : false;
   const mismatch = c03Shown && c03?.status === "failed" ? certMismatch(c03.detail) : null;
   const chainBusy = chainState.kind === "publishing";
+  const listing = listingFor(subject);
+  const inspectLabel = subject.kind === "card" ? "Inspect card" : "Inspect property";
+  const buyLabel = subject.kind === "card" ? "Buy share" : "Buy unit";
 
   return (
     <div className={s.stage}>
       <div className={s.caseCol}>
         <div className={s.case}>
-          <div className={s.slabWrap}>
-            <Slab card={card} seal={seal} scan={scan} mismatch={mismatch} />
-          </div>
+          {subject.kind === "card" ? (
+            <div className={s.slabWrap}>
+              <Slab card={subject.card} seal={seal} scan={scan} mismatch={mismatch} />
+            </div>
+          ) : (
+            <div className={s.plotWrap}>
+              <Plot plot={subject.plot} seal={seal} scan={scan} />
+            </div>
+          )}
         </div>
       </div>
 
       <div className={s.panel}>
         <section className={s.listing} aria-labelledby="card-title">
           <h1 id="card-title" className={s.title}>
-            {card.name}
-            {card.variant ? `, ${card.variant.toLowerCase()}` : ""}
+            {listing.title}
           </h1>
-          <p className={s.sub}>
-            {card.set}, card {card.number}. Graded {card.grade} by {card.grader}, held at {card.custodian.replace(/.$/, "")}.
-          </p>
-          <p className={`${s.price} num`}>
-            {card.shares} shares at {money(card.pricePerShareMinor, card.currency)} each
-          </p>
+          <p className={s.sub}>{listing.sub}</p>
+          <p className={`${s.price} num`}>{listing.price}</p>
         </section>
 
-        <section className={s.inspect} aria-label="Inspect card">
+        <section className={s.inspect} aria-label={inspectLabel}>
           <PackPicker asset={asset} value={scenario} onChange={setScenario} disabled={busy} onUpload={(f) => void inspect(f)} />
           <button type="button" className={s.primary} onClick={() => void inspect()} disabled={busy}>
-            {busy ? "Inspecting…" : "Inspect card"}
+            {busy ? "Inspecting…" : inspectLabel}
           </button>
           {error && (
             <p className={s.error} role="alert">
@@ -212,9 +248,9 @@ export function CardScreen({
           )}
         </section>
 
-        <CheckList report={report} revealed={revealed} running={phase === "running"} runMs={phase === "done" ? runMs : null} />
+        <CheckList names={subject.kind === "plot" ? REAL_ESTATE_CHECKS : undefined} report={report} revealed={revealed} running={phase === "running"} runMs={phase === "done" ? runMs : null} />
 
-        <div aria-live="polite">{phase === "done" && report && <Verdict report={report} />}</div>
+        <div aria-live="polite">{phase === "done" && report && <Verdict report={report} unit={subject.kind === "plot" ? "unit" : "share"} />}</div>
 
         <section className={s.chain} aria-labelledby="chain-title">
           <div className={s.chainHead}>
@@ -224,12 +260,12 @@ export function CardScreen({
           </div>
           <ChainStatus state={chainState} simulated={simulated} explorer={explorer} />
           <button type="button" className={s.primary} onClick={() => void buyShare()} disabled={buy.kind === "pending" || busy || chainBusy}>
-            {buy.kind === "pending" ? "Buying…" : "Buy share"}
+            {buy.kind === "pending" ? "Buying…" : buyLabel}
           </button>
           <BuyPanel state={buy} simulated={simulated} explorer={explorer} />
         </section>
 
-        {phase === "done" && (
+        {phase === "done" && subject.kind === "card" && (
           <p className={s.auditLink}>
             <Link href={`/card/${asset.id}/audit`}>Check the evidence</Link> record by record, or replay the pack.
           </p>

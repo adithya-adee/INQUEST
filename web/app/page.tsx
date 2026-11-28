@@ -6,6 +6,7 @@ import { Simulated } from "@/components/Simulated";
 import type { SealState } from "@/components/slab/Slab";
 import { CARDS } from "@/lib/shared/cards";
 import { money } from "@/lib/shared/format";
+import { PLOT } from "@/lib/shared/property";
 import { chain } from "@/lib/server/chain";
 import s from "./collection.module.css";
 
@@ -86,6 +87,11 @@ export default async function CollectionPage() {
             </section>
           ))}
         </div>
+
+        <p className={s.also}>
+          The same checks work for property.{" "}
+          <Link href={`/property/${PLOT.assetId}`}>View the plot in {PLOT.place}</Link>
+        </p>
       </main>
     </>
   );

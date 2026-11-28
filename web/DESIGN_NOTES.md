@@ -79,3 +79,13 @@ panel naming the decider, the error and the program.
   status carries the red. The replay "nothing to compare" state was a block of bold red for an
   expected outcome; now a calm note.
 - Iteration 3: nothing material at 1440 or 390. Stopped.
+
+## 2026-11-28: property view and Reset demo
+
+- Property view kept simple, as asked: the card screen with a survey sheet (plot outline,
+  neighbours dashed, road, north arrow) in place of the slab. Same column, same choreography,
+  same seal and revoked mark. Verbs follow the object: "Inspect property", "Buy unit", "Per unit".
+- Collection gets one quiet line under the cards: "The same checks work for property."
+- One loop pass at 1440 and 390; the only fix was "Per share" on the property verdict.
+- Reset demo: simulated clears the simulated chain; devnet republishes each inspected asset's
+  clean pack (reconcile refreshes the attestation) and deletes nothing.

@@ -154,3 +154,13 @@
   font-weight: 700;
   text-underline-offset: 3px;
 }
+
+.plotWrap {
+  width: min(100%, 440px);
+}
+
+@media (max-width: 960px) {
+  .plotWrap {
+    width: min(100%, 340px);
+  }
+}

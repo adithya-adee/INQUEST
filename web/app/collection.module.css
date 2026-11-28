@@ -139,3 +139,16 @@
     column-gap: 16px;
   }
 }
+
+.also {
+  margin-top: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+  color: var(--steel);
+}
+
+.also a {
+  color: var(--ink);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
