@@ -510,7 +510,7 @@ describe("links.md in enclave mode", () => {
     expect(md).toMatch(/Enclave signer \(authorized signer, `expected_signer`\)/);
     expect(md).toMatch(/EnclaveRecord/);
     expect(md).toMatch(/not accepted by the gate in enclave mode 1/);
-    expect(md).toMatch(/not hardware-backed/);
+    expect(md).toMatch(/proves the flow, not hardware/);
     const pub = renderLinksMd({ ...d, signer: { kind: "publisher" } });
     expect(pub).toMatch(/signed with the publisher key \(enclave mode 0\)/);
     expect(pub).not.toMatch(/EnclaveRecord/);

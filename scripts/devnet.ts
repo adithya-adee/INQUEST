@@ -49,6 +49,7 @@ import {
   credentialSigners,
   describeTrustRoot,
   diagnoseEnclave,
+  identityBlockers,
   enclaveFundingProblem,
   enclaveSetupTxs,
   ensureEnclaveSecrets,
@@ -288,6 +289,10 @@ async function setup(ctx: Ctx): Promise<void> {
 
   // The enclave first (read-only): a quote that does not verify stops everything.
   const enclave = args.enclaveUrl ? await inspectEnclave(args, args.enclaveUrl) : undefined;
+  if (enclave) {
+    const id = identityBlockers({ current: enclave.current, publisher: keys.publisher.address, recorded, rotate: args.rotate, allowPublicKey: args.allowPublicKey });
+    if (id.blockers.length) throw new DemoFailure(`enclave setup stopped before sending anything:\n  - ${id.blockers.join("\n  - ")}`);
+  }
 
   step("preflight: programs and balances");
   const problems: string[] = [];
@@ -380,7 +385,7 @@ async function setup(ctx: Ctx): Promise<void> {
       if (!cfg.fixable) throw new DemoFailure(`gate config ${config} differs and its admin is not ADMIN_KEYPAIR, so it cannot be updated from here:\n  - ${list}`);
       // --publisher-mode is consent to leave enclave mode (update_config expected_signer + policy 0); anything else needs --update.
       if (!args.update && !(args.publisherMode && cfg.enclaveOn)) {
-        throw new DemoFailure(`gate config ${config} differs:\n  - ${list}\n  re-run \`pnpm devnet:setup --update\` to send update_config${cfg.enclaveOn ? " + set_enclave_policy(0)" : ""}`);
+        throw new DemoFailure(`gate config ${config} differs:\n  - ${list}\n  re-run \`pnpm devnet:setup ${cfg.enclaveOn ? "--publisher-mode" : "--update"}\` to send update_config${cfg.enclaveOn ? " + set_enclave_policy(0)" : ""}`);
       }
       const ixs: Instruction[] = [];
       if (cfg.fieldsDiffer) ixs.push(gateIx("update_config", { admin: keys.admin.address, config }, policyArgs));
@@ -855,7 +860,7 @@ async function enclavePreflight(ctx: Ctx, d: Demo, fileEnv: EnvMap): Promise<voi
     },
   );
   if (changes.length) {
-    throw new DemoFailure(`the running enclave is not the one registered by devnet:setup:\n  * ${changes.join("\n  * ")}\nthen re-run pnpm devnet:setup --enclave-url ${url}`);
+    throw new DemoFailure(`the running enclave is not the one registered by devnet:setup:\n  * ${changes.join("\n  * ")}\nfix the enclave as above, or re-register what is running now: pnpm devnet:setup --enclave-url ${url} --rotate`);
   }
   say(`    enclave key ${att.pubkey} = registered ENCLAVE_PUBKEY; code_hash ${codeHash}; measurement and dev root unchanged`);
   const head = gitHead();

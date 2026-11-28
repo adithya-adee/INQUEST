@@ -169,12 +169,16 @@ export interface EnclavePlan {
   blockers: string[];
 }
 
-export function planEnclaveSetup(i: EnclavePlanInput): EnclavePlan {
-  const steps: EnclaveStep[] = [];
-  const notes: string[] = [];
+/**
+ * Checks that need only the running enclave and what was recorded: run before the balance
+ * preflight, so nobody funds a public or unexpected key.
+ */
+export function identityBlockers(
+  i: Pick<EnclavePlanInput, "current" | "publisher" | "recorded" | "rotate" | "allowPublicKey">,
+): { blockers: string[]; notes: string[]; changes: string[] } {
   const blockers: string[] = [];
+  const notes: string[] = [];
   const cur = i.current;
-
   if (cur.pubkey === PUBLIC_SIMULATOR_PUBKEY && !i.allowPublicKey) {
     blockers.push(
       `the enclave runs with the PUBLIC upstream simulator app keys (signer ${PUBLIC_SIMULATOR_PUBKEY}): anyone can derive its private key. ` +
@@ -182,11 +186,23 @@ export function planEnclaveSetup(i: EnclavePlanInput): EnclavePlan {
     );
   }
   if (cur.pubkey === i.publisher) blockers.push("the enclave key equals PUBLISHER_KEYPAIR; they must differ");
-
   const changes = diagnoseEnclave(i.recorded, cur);
   if (changes.length && !i.rotate) {
     blockers.push(`the running enclave differs from the one registered last time:\n    * ${changes.join("\n    * ")}`);
   } else if (changes.length) notes.push(...changes.map((c) => `--rotate: ${c.split(":")[0]}`));
+  return { blockers, notes, changes };
+}
+
+export function planEnclaveSetup(i: EnclavePlanInput): EnclavePlan {
+  const steps: EnclaveStep[] = [];
+  const notes: string[] = [];
+  const blockers: string[] = [];
+  const cur = i.current;
+
+  const id = identityBlockers(i);
+  blockers.push(...id.blockers);
+  notes.push(...id.notes);
+  const changes = id.changes;
 
   // SAS credential: exactly [publisher, enclave]. Order-insensitive; stale enclave keys are dropped.
   const want: Address[] = [i.publisher, cur.pubkey];

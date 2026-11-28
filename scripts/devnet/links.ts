@@ -80,8 +80,7 @@ export function renderLinksMd(d: LinksData): string {
     sg.kind === "enclave"
       ? `Asset \`${d.assetId}\`, evidence pipeline and signer at commit \`${d.codeHash}\`, signed inside the enclave ` +
         `(${sg.devRoot ? "local dstack simulator, dev root" : "TEE"}). The gate runs enclave mode 1: it accepts only attestations signed by the registered ` +
-        `enclave key with measurement (RTMR3) \`${sg.measurement.slice(0, 16)}…\`. Quote verified against ${sg.trustRoot}` +
-        (sg.devRoot ? " This shows the flow end to end; it is not hardware-backed." : "")
+        `enclave key with measurement (RTMR3) \`${sg.measurement.slice(0, 16)}…\`. Quote verified against ${sg.trustRoot}`
       : `Asset \`${d.assetId}\`, evidence API at commit \`${d.codeHash}\`, signed with the publisher key (enclave mode 0).`,
     "",
     "| Step | Transaction |",
