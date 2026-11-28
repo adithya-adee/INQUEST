@@ -110,6 +110,12 @@ link per transaction and writes `.devnet/links.md` for the two sections below. T
 reads the same `.devnet/env` (`INQUEST_ENV_FILE=../.devnet/env`). Keys, funding, deploy, web UI:
 **[docs/devnet.md](docs/devnet.md)**.
 
+**Enclave on devnet:** the enclave can run locally (dstack simulator + local Quoting Service, private app
+keys) while the gate on devnet runs enclave mode 1 and accepts only attestations the enclave signed:
+`pnpm devnet:enclave`, then `pnpm devnet:setup --enclave-url http://127.0.0.1:8787` and `pnpm devnet:demo`
+([docs/devnet.md#enclave-on-devnet](docs/devnet.md#enclave-on-devnet)). The quote verifies against the
+local dev root, not Intel, so this shows the flow, not hardware protection. `--publisher-mode` switches back.
+
 ## Evidence API
 
 ```sh
@@ -321,7 +327,8 @@ Engineer B. Spec: **[docs/contract/onchain-v1.md](docs/contract/onchain-v1.md)**
 | Test-only CPI caller | `programs/cpi-caller/` | proves `require_verified` works and propagates errors through CPI (never deployed) |
 | Publisher | `publisher/` | pulls `GET /packs/{id}/report`, encodes the attestation, reconciles (create / close+create in one tx / close) |
 | SAS setup | `scripts/setup-sas.ts` | creates credential `inquest` and schema `inquest-asset` v1 (dry run by default) |
-| Devnet setup + demo | `scripts/devnet.ts` | `pnpm devnet:setup` / `pnpm devnet:demo` with your keys ([docs/devnet.md](docs/devnet.md)) |
+| Devnet setup + demo | `scripts/devnet.ts`, `scripts/devnet-enclave.ts` | `pnpm devnet:setup` / `pnpm devnet:demo` with your keys; `--enclave-url` + `pnpm devnet:enclave` for enclave mode 1 ([docs/devnet.md](docs/devnet.md)) |
+| Enclave app keys | `enclave/scripts/appkeys.ts` | `pnpm enclave:appkeys --out <path>`: private dstack simulator keys (the enclave's signing and storage keys derive from them) |
 | Demo CLI | `cli/` | `inquest-cli check --asset <id>`, `inquest-cli derive --asset <id>` |
 | Shared vector | `fixtures/vectors/attestation.json` | exact attestation bytes produced by the real SAS program |
 | Client IDL | `idl/inquest_gate.json`, `idl/inquest_gate.ts` | Anchor IDL + TS types for clients (CI fails if stale; regenerate with `anchor idl build -p inquest_gate -o idl/inquest_gate.json -t idl/inquest_gate.ts`) |

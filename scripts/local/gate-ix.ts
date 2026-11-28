@@ -262,3 +262,8 @@ export function findVerifiedEvent(logs: readonly string[], idl: GateIdl = loadGa
 export function gateErrorFromIdl(code: number, idl: GateIdl = loadGateIdl()): string | undefined {
   return idl.errors.find((e) => e.code === code)?.name;
 }
+
+/** revoke_enclave: closes the signer's EnclaveRecord, rent back to the admin (contract §15). */
+export function revokeEnclaveIx(p: { admin: Address; config: Address; enclave: Address; pubkey: Address; gate?: Address }): Instruction {
+  return gateIx("revoke_enclave", { admin: p.admin, config: p.config, enclave: p.enclave }, { pubkey: p.pubkey }, p.gate ? { gate: p.gate } : {});
+}
