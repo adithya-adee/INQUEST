@@ -279,6 +279,7 @@ describe("trust list", () => {
     expect(defaultTrustList({ INQUEST_TRUST_ROOTS: f }).roots.map((r) => r.cn)).toEqual(["Other Root CA"]);
     expect(defaultTrustList({}).roots.map((r) => r.cn)).toEqual(["Synthetic Test Root CA"]);
     expect(() => loadTrustList(join(dir, "missing.pem"))).toThrow();
+    expect(() => defaultTrustList({ INQUEST_TRUST_ROOTS: join(dir, "missing.pem") })).toThrow();
   });
   it("the committed test issuers chain to the committed root", () => {
     const certs = loadTrustList("fixtures/trust/certs/valuer.pem").roots;

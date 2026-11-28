@@ -241,7 +241,8 @@ equals the SHA-256/384/512 of the ranges; the signature verifies (RSA PKCS#1 v1.
 ECDSA P-256/P-384); the chain from the embedded certificates reaches a trusted root; every certificate on it
 is valid **at the report's `as_of`** (never the wall clock); issuers are CAs; the signer has
 digitalSignature or nonRepudiation keyUsage when keyUsage is present. Parsing is bounded (10 MiB file,
-64 KiB CMS, 8 signatures) and never throws.
+64 KiB CMS, 8 signatures) and never throws. Each signature must cover the whole file, so a document signed more than once
+(each signature over an earlier revision) fails on its earlier signatures; countersigning is not supported yet.
 
 | Status | When |
 |---|---|
@@ -263,8 +264,9 @@ An asset type without an entry gets `not_checked`.
 **Trust list.** `INQUEST_TRUST_ROOTS` = path to a PEM bundle of trusted root certificates (relative paths
 resolve against the repo root). Default: `fixtures/trust/roots.pem`, the synthetic **TEST ONLY** root
 that signs the fixture packs. In production this must be the real issuers' CAs (land registry, licensed
-valuers, insurers); the test root must never be trusted there. An unreadable or invalid bundle stops the
-pipeline with an error. The trust list is configuration, like `code_hash`: the same pack verified against a
+valuers, insurers); the test root must never be trusted there. An unreadable or invalid `INQUEST_TRUST_ROOTS` bundle stops the
+pipeline with an error; if the default file is absent (e.g. an image without `fixtures/`) the list is empty,
+so every signature is untrusted (fail closed). The trust list is configuration, like `code_hash`: the same pack verified against a
 different list can give a different C08.
 
 **Fixtures.** `fixtures/trust/` holds the synthetic PKI (made once by `pnpm --filter @inquest/evidence-api

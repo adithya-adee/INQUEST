@@ -118,10 +118,23 @@ export function loadTrustList(path: string): TrustList {
 }
 
 let cached: { key: string; list: TrustList } | undefined;
-/** Trust list from INQUEST_TRUST_ROOTS, else fixtures/trust/roots.pem. Loaded once per path. */
+/**
+ * Trust list from INQUEST_TRUST_ROOTS (must load, or this throws), else fixtures/trust/roots.pem.
+ * A missing default file gives an empty list (fail closed: every signature is untrusted).
+ * Loaded once per path.
+ */
 export function defaultTrustList(env: Record<string, string | undefined> = process.env): TrustList {
-  const path = env.INQUEST_TRUST_ROOTS?.trim() || DEFAULT_TRUST_ROOTS;
-  if (cached?.key !== path) cached = { key: path, list: loadTrustList(path) };
+  const explicit = env.INQUEST_TRUST_ROOTS?.trim();
+  const path = explicit || DEFAULT_TRUST_ROOTS;
+  if (cached?.key !== path) {
+    let list: TrustList;
+    try { list = loadTrustList(path); }
+    catch (e) {
+      if (explicit || (e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+      list = { source: `${path} (not found)`, roots: [] };
+    }
+    cached = { key: path, list };
+  }
   return cached.list;
 }
 
@@ -162,7 +175,7 @@ function sigDictText(buf: Buffer, at: number, b: number, c: number): string {
   if (objAt === -1 || endAt === -1) fail("signature dictionary not found around /ByteRange");
   const head = buf.toString("latin1", winLo + objAt + 3, b);
   const tail = buf.toString("latin1", c, hi + endAt);
-  if (head.length + tail.length > MAX_SIG_DICT_BYTES || head.includes("endobj") || tail.includes("obj")) {
+  if (head.length + tail.length > MAX_SIG_DICT_BYTES || head.includes("endobj") || /\d+\s+\d+\s+obj\b/.test(tail)) {
     fail("/Contents is not inside the signature dictionary");
   }
   return head + tail;
