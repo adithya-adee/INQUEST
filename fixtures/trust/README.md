@@ -5,7 +5,7 @@ Everything committed here is **public, synthetic test material** for check C08
 
 | Path | What |
 |---|---|
-| `roots.pem` | Default trust list (`INQUEST_TRUST_ROOTS` unset): the synthetic test root |
+| `roots.pem` | The trust list (the only one the pipeline loads; no env override): the synthetic test root |
 | `certs/*.pem` | Issuer certificates: Synthetic Land Registry, Synthetic Valuer, Synthetic Insurer, plus an untrusted root and valuer for the `signed_untrusted` pack |
 | `test-keys/*.key.pem` | Issuer signing keys: **gitignored, never committed**. Present only on the machine that built the signed packs |
 
@@ -14,4 +14,4 @@ Everything committed here is **public, synthetic test material** for check C08
   to rebuild them, regenerate the PKI (`make-test-pki`) and re-run `make-packs` (certs and packs both change).
 - `.gitignore` excludes `*.pem` and `*.key` repo-wide; only `roots.pem` and `certs/*.pem` are excepted.
 - **Never** use these keys or roots outside tests. A production trust list holds the real issuers' CAs
-  (land registries, licensed valuers, insurers), configured with `INQUEST_TRUST_ROOTS`.
+  (land registries, licensed valuers, insurers, graders, vault custodians), committed as `roots.pem`.

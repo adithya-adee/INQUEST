@@ -1,0 +1,82 @@
+{
+  "schema_version": "inquest-report-v1",
+  "asset_id": "INQ-CL-2026-0001",
+  "asset_hash": "b11dbe8bb980ab7b64cdd6d35056c1bd19cdc66b9570c402aea26b5db99de1a6",
+  "pack_id": "pk_fixture",
+  "overall": "PASS",
+  "tier": 3,
+  "checks_bitmap": 127,
+  "checks": [
+    {
+      "id": "C01",
+      "name": "transit_integrity",
+      "status": "verified",
+      "tier": 4,
+      "required": true,
+      "detail": "All 7 files match manifest hashes; no duplicates"
+    },
+    {
+      "id": "C02",
+      "name": "owner_match",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "Owner matches on declared, purchase invoice, vault receipt, vault insurance"
+    },
+    {
+      "id": "C03",
+      "name": "certificate_match",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "Certificate VLG-48213907 and card STORMGLASS GENESIS 1ST EDITION 014/150 consistent across documents"
+    },
+    {
+      "id": "C04",
+      "name": "price_fresh",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "Appraisal dated 2026-11-02, within 90 days of as_of"
+    },
+    {
+      "id": "C05",
+      "name": "vault_insurance_valid",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "Vault policy 2026-01-01 to 2026-12-31 covers as_of"
+    },
+    {
+      "id": "C06",
+      "name": "lien_match",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "Lien statement 0 within 0.5% of declared 0 minor units"
+    },
+    {
+      "id": "C07",
+      "name": "share_register_match",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "NAV inputs complete; 400 shares match register"
+    }
+  ],
+  "nav": {
+    "currency": "USD",
+    "total_minor": 4800000,
+    "units": 400,
+    "per_unit_minor": 12000,
+    "remainder_minor": 0,
+    "fx_rate_e8": 100000000
+  },
+  "as_of": 1795824000,
+  "expires_at": 1803600000,
+  "method_version": "nav-v0.1",
+  "evidence_root": "b451a71a06a258cdd937250500a3de740c41927462a96a528c74247e5eaa84bf",
+  "inputs_hash": "c1464bef179d8795aa0c14c8890538833e94afa30dae7faec5412b6725efdc36",
+  "code_hash": "c56ff751d6d785755c6356beaaadd64b3c3a4d19",
+  "unresolved": []
+}

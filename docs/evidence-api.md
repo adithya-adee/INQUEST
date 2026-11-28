@@ -96,7 +96,7 @@ Manifest shape:
 
 ### `POST /packs/{pack_id}/run`
 
-Runs extraction, checks C01–C08 (see [Checks](#checks)), NAV and the Merkle tree, stores the report and returns it.
+Runs extraction, checks C01–C08 for the manifest's `asset_type` (see [Checks](#checks)), NAV and the Merkle tree, stores the report and returns it.
 **Idempotent:** the same pack (same secret, same `code_hash`) gives byte-identical output every time.
 
 ```sh
@@ -121,7 +121,7 @@ Example 409 before a run:
 Record, salt and sibling path to `evidence_root`. URL-encode the record ID (`C:C02` becomes `C%3AC02`).
 
 Record IDs: `F:<file name>` (one per file), `C:C01` … `C:C07` (and `C:C08` when it is in the report), and `N:appraised_value_minor`,
-`N:liabilities_minor`, `N:units`.
+`N:liabilities_minor`, `N:units`. The same IDs for every asset type.
 
 ```sh
 curl -s -H "x-api-key: $API_KEY" localhost:8000/packs/pk_5b8655b9198690bc640c123bd8d66f40/proof/C%3AC02
@@ -225,7 +225,7 @@ Fields not attested on-chain: `checks` (detail lives behind the Merkle root), `n
 | C05 | `insurance_valid` | 3 | yes | policy period covers `as_of` |
 | C06 | `liabilities_match` | 3 | yes | statement within 0.5% of declared liabilities |
 | C07 | `nav_inputs` | 3 | yes | NAV inputs present; units match the register |
-| C08 | `pdf_signatures` | 1 | **no** | title, appraisal and insurance each carry a valid issuer signature (PAdES / CMS) from the trust list |
+| C08 | `pdf_signatures` | 1 | **no** | the issuer documents (`SIGNED_DOCS`, below) each carry a valid issuer signature (PAdES / CMS) from the trust list |
 
 ### C08: PDF digital signatures
 
@@ -246,10 +246,10 @@ digitalSignature or nonRepudiation keyUsage when keyUsage is present. Parsing is
 
 | Status | When |
 |---|---|
-| `verified` | title, appraisal and insurance are each signed by a trusted signer, and every signature present is valid. Sets bit 7. |
+| `verified` | every `SIGNED_DOCS` document for the asset type is signed by a trusted signer, and every signature present is valid. Sets bit 7. |
 | `failed` | any signature present (on any document) is invalid, untrusted, expired at `as_of`, or the file was modified after signing. **Forces `overall = FAIL`.** |
-| `manual_review` | some of the three are signed (all validly), some are not. Does not affect `overall`. |
-| `not_checked` | none of the three carries a signature. **C08 is then left out of `checks`**, so reports for unsigned packs are byte-identical to reports from before C08. |
+| `manual_review` | some of them are signed (all validly), some are not. Does not affect `overall`. |
+| `not_checked` | none of them carries a signature. **C08 is then left out of `checks`**, so reports for unsigned packs are byte-identical to reports from before C08. |
 
 The `detail` names each document's outcome and the signer's subject CN, e.g.
 `title.pdf: valid, signer CN="Synthetic Land Registry"; ...`.
@@ -259,7 +259,8 @@ signed). `overallOf` in `packages/core`: **any failed check, required or optiona
 issuer signature is evidence of tampering); optional checks can never block PASS by being absent,
 `not_checked`, `source_unavailable` or `manual_review`.
 
-**Documents per asset type** (`SIGNED_DOCS` in `c08.ts`): `real_estate` = title, appraisal, insurance.
+**Documents per asset type** (`SIGNED_DOCS` in `c08.ts`): `real_estate` = title, appraisal, insurance;
+`collectible` = grading_certificate, vault_receipt, vault_insurance (grader, custodian, insurer).
 An asset type without an entry gets `not_checked`.
 
 **Trust list.** The committed `fixtures/trust/roots.pem` is the only trust list the pipeline uses, so
@@ -307,11 +308,17 @@ unchanged. There is no FX conversion.
 | `fixtures/report_fail_c02.json` | tampered owner, FAIL on C02 |
 | `fixtures/vectors/merkle.json` | Merkle vectors for 1, 2, 3, 5, 8 leaves (shared with your TS verifier) |
 | `fixtures/report.schema.json` | JSON Schema exported from zod |
-| `fixtures/packs/<variant>/` | the clean pack, 7 failing variants and 4 signed C08 variants (synthetic data) |
+| `fixtures/report_collectible_pass.json` | collectible (card `INQ-CL-2026-0001`), clean pack, PASS, tier 3 |
+| `fixtures/report_collectible_fail_c03.json` | collectible, forged slab, FAIL on C03 (bitmap 123) |
+| `fixtures/packs/<variant>/` | real estate: the clean pack, 7 failing variants and 4 signed C08 variants (synthetic data) |
+| `fixtures/collectibles/<card>/<variant>/` | collectibles: `cindermaw` (clean + 7 failing variants), `pebblewhisk` (clean) |
+| `fixtures/report-fixtures.json` | which pack each report fixture comes from |
 | `fixtures/trust/` | synthetic TEST ONLY PKI for C08: `roots.pem` (default trust list), issuer certs (signing keys are gitignored) |
 
-Both report fixtures were generated with `pack_secret` = 32 bytes of `0x07`, `pack_id` = `pk_fixture`, and
-`code_hash` = `d82c49355acf2c8b64952f81c84b3e73b29ccec4` (regenerated for the domain-tagged asset_hash). At that commit,
+All report fixtures use `pack_secret` = 32 bytes of `0x07` and `pack_id` = `pk_fixture`. The real-estate ones have
+`code_hash` = `d82c49355acf2c8b64952f81c84b3e73b29ccec4` (regenerated for the domain-tagged asset_hash); the collectible ones have
+`c56ff751d6d785755c6356beaaadd64b3c3a4d19` (regenerated for the domain-tagged asset_hash). `pnpm fixtures` only rewrites a report fixture that is missing or no
+longer matches the pipeline at its own `code_hash`. At that commit,
 
 ```sh
 pnpm inquest replay --pack fixtures/packs/clean \
@@ -320,3 +327,44 @@ pnpm inquest replay --pack fixtures/packs/clean \
 ```
 
 matches on every field. Regenerate with `pnpm fixtures` (it refuses to run with uncommitted code).
+
+## Asset types
+
+`asset_type` in the manifest is `real_estate` or `collectible` (graded trading cards). Both use **the same seven
+check slots**: same IDs `C01`–`C07`, same tiers (C01 T4, C02–C07 T3), all `required: true`, the same bitmap
+(127 = all verified), the same NAV inputs and record IDs. **The report shape is unchanged.** Only the check
+`name`, the `detail` text and the source documents differ. Optional C08 (PDF signatures, see [C08](#c08-pdf-digital-signatures)) applies to both; unsigned packs of either type omit it.
+
+A manifest may only list its own asset type's documents; anything else is a 422 `invalid_manifest`
+(for example `"files.0.doc_type: title is not a collectible document"`).
+
+| Slot | Real estate | Collectible |
+|---|---|---|
+| C01 | `transit_integrity`: all 5 doc types present, hashes match | `transit_integrity`: all 7 doc types present, hashes match |
+| C02 | `owner_match`: declared, title, appraisal, insurance | `owner_match`: declared, purchase invoice (Buyer), vault receipt (Depositor), vault insurance (Policyholder) |
+| C03 | `asset_id_match`: survey number, asset ID | `certificate_match`: grading certificate number on grading certificate, vault receipt and invoice; card identity (Set, Card No) on the same three; asset ID on vault receipt and share register |
+| C04 | `appraisal_fresh`: valuation within 12 months of `as_of` | `price_fresh`: price appraisal within 90 days of `as_of` |
+| C05 | `insurance_valid`: policy covers `as_of` | `vault_insurance_valid`: vault policy covers `as_of` |
+| C06 | `liabilities_match`: statement within 0.5% of declared | `lien_match`: lien/encumbrance statement within 0.5% of declared (declared 0 needs exactly 0) |
+| C07 | `nav_inputs`: units match unit register | `share_register_match`: fractional shares match share register |
+
+Collectible document types: `purchase_invoice`, `grading_certificate`, `vault_receipt`, `price_appraisal`,
+`vault_insurance`, `lien_statement`, `share_register`. NAV = appraised value − encumbrances, in the pack's own
+currency (the collectible fixtures use USD, so minor units are cents); `declared.units` is the number of
+fractional shares. Asset IDs follow the gate's charset, e.g. `INQ-CL-2026-0001`.
+
+All names in the collectible fixtures (cards, set, grading service, vault, insurer, companies) are invented.
+
+### What changed for Engineer B
+
+- `Manifest.asset_type`: `z.literal("real_estate")` became `z.enum(["real_estate", "collectible"])`.
+- `DocType`: seven collectible document types added; `DOC_TYPES` lists them per asset type.
+- **Report shape unchanged**: same fields, check IDs, tiers, required flags, bitmap, NAV fields and record IDs.
+  `fixtures/report.schema.json` is byte-identical. Check `name` values differ per asset type, so match on `id`
+  and the bitmap, never on `name`.
+- Collectibles are priced in **USD** (`nav.currency` = `"USD"`, minor units = cents); real estate stays INR.
+  Your side only stores the currency string.
+- Collectible C04 (`price_fresh`) uses a **90-day** freshness window before `as_of` (real estate: 12 months).
+  It only changes which reports PASS; nothing on-chain depends on it.
+- New fixtures: `report_collectible_pass.json`, `report_collectible_fail_c03.json`, and packs under
+  `fixtures/collectibles/`. Existing real-estate fixtures are byte-identical.

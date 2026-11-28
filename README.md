@@ -3,9 +3,12 @@
 Document verification and evidence-backed NAV for real-world assets, enforced on Solana.
 
 An evidence API turns an evidence pack (PDFs plus a manifest) into a check log, a NAV and a Merkle
-evidence root. A Solana layer publishes that result as a Solana Attestation Service (SAS) attestation,
+evidence root. It handles two asset types: real estate and graded trading-card collectibles. A Solana layer publishes that result as a Solana Attestation Service (SAS) attestation,
 and a gate program exposes `require_verified(asset_id)`, which any Solana app can call to refuse an asset
-without a valid, fresh, passing attestation.
+without a valid, fresh, passing attestation. A web demo shows the whole loop on a graded card: a verified
+card can be bought; a forged slab is blocked by the gate.
+
+![A verified card: seven checks passed, NAV computed, attestation published, purchase allowed](docs/images/verified.png)
 
 > **Synthetic sample data.** Every evidence pack in this repository (`fixtures/`) is synthetic sample
 > data. It does not describe a real asset, company or person.
@@ -19,20 +22,53 @@ without a valid, fresh, passing attestation.
 ```
 packages/core/   shared: zod report contract, canonical JSON, Merkle, hashes   (Engineer A)
 evidence-api/    Fastify API, checks C01-C08, NAV, replay CLI, tests            (Engineer A)
-fixtures/        packs.yaml, generated packs, report fixtures, JSON Schema, vectors
-docs/            evidence-api.md: API reference for the Solana layer
+fixtures/        packs.yaml, generated packs (packs/ real estate, collectibles/), report fixtures,
+                 JSON Schema, vectors, trust/ (C08 test PKI, certs only)
+docs/            evidence-api.md: API reference for the Solana layer; demo.md: local stack; web-demo.md: web demo runbook
 programs/ tests/gate/ publisher/ cli/   Solana layer                            (Engineer B)
 scripts/         setup-sas, local demo stack (local:up, local:demo, local:down)
+web/             Next.js demo frontend: collection, card, auditor, property     (shared)
 ```
+
+## Architecture
+
+```
+                  evidence pack (manifest + PDFs)
+                               │
+                               ▼
+  ┌──────────────── Evidence API ─────────────────┐
+  │ checks C01-C08 · NAV · Merkle evidence root   │   real estate or collectible,
+  │ report = inquest-report-v1 (canonical JSON)   │   same seven check slots
+  └───────────────────────┬───────────────────────┘
+                          │ GET /packs/{id}/report (API key)
+                          ▼
+                     Publisher ──SAS create / close──▶ SAS attestation (inquest-asset v1)
+                                                              ▲ reads
+          buyer's app ──require_verified(asset_id)──▶ Gate program ── PASS or named error
+
+  web/ (Next.js) drives the same loop from a browser: it uploads a pack to the API, has the
+  publisher reconcile the attestation, calls require_verified for a purchase, re-verifies Merkle
+  proofs in the browser and replays the pack. Chain mode: simulated (in-memory SAS and gate, no
+  keys) or devnet (real transactions).
+```
+
+- **Asset types.** `real_estate` (title, appraisal, insurance, liabilities, unit register) and
+  `collectible` (grading certificate, vault receipt, invoice, price appraisal, vault insurance, lien
+  statement, share register). Both produce the same report shape; see [Asset types](#asset-types).
+- **Trust.** The API never sees chain keys; the publisher attests only reports it pulls from the API; the
+  gate checks owner, address, issuer, expiry, freshness, asset and PASS in that order, each with its own
+  error. Anyone with the documents and `pack_secret` can [replay](#replay) a report.
 
 ## Setup
 
-Requires **Node 22 or later** and **pnpm 9** (the version is pinned in `package.json`; `corepack enable` picks it up).
+Requires **Node 22 or later** and **pnpm 9** (the version is pinned in `package.json`).
 **Node 26 is the tested version**: both developers use it, and CI runs every check on Node 26 and on Node 22
 (the minimum in `engines`).
 
+If `pnpm` isn't installed: on Node 22–24 run `corepack enable`; Node 25 and later no longer ship corepack,
+so run `npm install -g pnpm@9` instead.
+
 ```sh
-corepack enable
 pnpm install
 pnpm hooks                 # git hooks: gitleaks + fmt/lint pre-commit, strips AI trailers
 cp .env.example .env       # then set API_KEY and PACK_SECRET_KEY
@@ -76,7 +112,7 @@ prints a warning and must never be used for the demo, publishing or replay.
 | C05 insurance valid | 3 | yes | policy covers `as_of` |
 | C06 liabilities match | 3 | yes | statement within 0.5% of declared |
 | C07 NAV inputs | 3 | yes | NAV inputs present, units match register |
-| C08 PDF signatures | 1 | no | title, appraisal, insurance signed (PAdES/CMS) by issuers in the trust list |
+| C08 PDF signatures | 1 | no | issuer documents (real estate: title, appraisal, insurance; collectible: grading certificate, vault receipt, vault insurance) signed (PAdES/CMS) by issuers in the trust list |
 
 C08 is not required, but a **failed** C08 (a present signature that is invalid, untrusted, expired at
 `as_of`, or broken by edits after signing) forces `overall = FAIL`. Unsigned packs omit C08. The trust list
@@ -86,6 +122,72 @@ Production must trust the real issuers' CAs instead.
 
 Full reference with examples, status codes and the report fields the publisher reads:
 **[docs/evidence-api.md](docs/evidence-api.md)**.
+
+### Asset types
+
+The manifest's `asset_type` is `real_estate` or `collectible`. Both run the same seven check slots (C01–C07: same
+IDs, tiers, required flags and bitmap), so the report shape is identical; only the check names, details and
+source documents differ. A collectible pack holds a purchase invoice, grading certificate, vault custody receipt,
+price appraisal, vault insurance, lien statement and fractional share register. C03 is where a forged grading
+slab is caught: its certificate number doesn't match the vault receipt. See
+[docs/evidence-api.md#asset-types](docs/evidence-api.md#asset-types) for the check-by-check table. C08 applies to both asset types (see above); unsigned packs of either type omit it.
+
+Every card, card set, grading service, vault and company in the collectible fixtures is invented.
+
+## Web demo
+
+`web/` is a Next.js app that walks through the loop on invented graded cards (and one property):
+inspect a card, watch the checks arrive, see the attestation published, buy a share; then inspect the
+forged slab, see C03 fail and the attestation revoked, and watch the same purchase get blocked by the
+gate. An auditor screen re-verifies any record's Merkle proof in the browser and replays the pack.
+
+### Quickstart (simulated mode, no keys)
+
+Simulated mode runs the real evidence API and the real publisher logic against an in-memory SAS and
+gate. No Solana keys, RPC or deploy needed; every on-chain step is labelled **Simulated**.
+
+Needs Node 22+ and pnpm 9 (see [Setup](#setup) if `pnpm` is missing).
+
+```sh
+pnpm install
+cp .env.example .env                  # evidence API; the defaults work locally
+cp web/.env.example web/.env.local    # web server; same API_KEY as .env
+
+# terminal 1: evidence API (refuses to start with uncommitted report code)
+export INQUEST_CODE_HASH=$(git rev-parse HEAD)     # PowerShell: $env:INQUEST_CODE_HASH = git rev-parse HEAD
+pnpm --filter @inquest/evidence-api start          # http://localhost:8000
+
+# terminal 2: web
+pnpm --filter @inquest/web dev                     # http://localhost:3100
+```
+
+Open http://localhost:3100, choose **Inspect card** under Cindermaw, then **Inspect card**, **Buy share**,
+pick **Forged slab**, **Inspect card** and **Buy share** again.
+
+| | |
+|---|---|
+| ![Collection: two graded cards in their slabs](docs/images/collection.png) | ![Forged slab: C03 fails, attestation revoked, purchase blocked](docs/images/blocked.png) |
+| ![Verified: checks passed, seal on the slab, purchase allowed](docs/images/verified.png) | ![Auditor: Merkle proof built up to the on-chain root; replay matches all seven fields](docs/images/auditor.png) |
+
+### Chain mode (local stack or devnet)
+
+Set `CHAIN_MODE=chain` in `web/.env.local` and restart the web server. Publishing then sends real SAS
+transactions, and a refused purchase lands as a failed `require_verified` transaction linked on Solana
+Explorer. `RPC_URL` picks the cluster: a localhost RPC is localnet, anything else devnet.
+
+- **Local stack:** `pnpm local:up`, then `INQUEST_ENV_FILE=../.localnet/env` in `web/.env.local`; the web
+  server reads the stack's settings from that file.
+- **Devnet:** set the Solana variables (see `web/.env.example`): the gate deployed and configured, the SAS
+  credential and schema, and funded publisher and caller keypairs.
+- **Enclave publish:** `PUBLISH_MODE=enclave` publishes through `POST {ENCLAVE_URL}/publish` with the
+  bearer token, server-side; `direct` (this server signs with `PUBLISHER_KEYPAIR`) is the default.
+
+Recording the video: **[docs/web-demo.md](docs/web-demo.md)** (start order, reset, click path, gotchas).
+
+```sh
+pnpm --filter @inquest/web test       # chain adapters (simulated + fake cluster), enclave publish, check rows, proof walk, reset
+pnpm --filter @inquest/web lint
+```
 
 ## Replay
 
@@ -109,7 +211,15 @@ pnpm inquest replay --pack fixtures/packs/clean \
   credential and schema, and exits `2` if the attestation is missing or revoked. Mainnet RPCs are refused.
 - `--json` gives machine-readable output.
 
-`fixtures/report_pass.json` was generated at commit `d82c493`. Run the command above at that commit and
+A collectible pack replays the same way:
+
+```sh
+pnpm inquest replay --pack fixtures/collectibles/cindermaw/clean \
+  --secret 0707070707070707070707070707070707070707070707070707070707070707 \
+  --asset INQ-CL-2026-0001 --source local --report fixtures/report_collectible_pass.json
+```
+
+`fixtures/report_pass.json` was generated at commit `d82c493`; the collectible report fixtures at `c56ff75`. Run the command above at that commit and
 every field matches; at a later commit only `code_hash` differs.
 
 ## Tests
@@ -118,7 +228,7 @@ every field matches; at a later commit only `code_hash` differs.
 pnpm typecheck
 pnpm test              # unit, property, API, determinism, code_hash guard, replay
 pnpm fixtures:check    # report fixtures still match the pipeline; schema and Merkle vectors valid
-pnpm fixtures          # regenerate all fixtures (refuses with uncommitted report code)
+pnpm fixtures          # regenerate fixtures; rewrites only stale report fixtures (refuses with uncommitted report code)
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of the above on Node 26 and Node 22 on every push, and fails if regenerated

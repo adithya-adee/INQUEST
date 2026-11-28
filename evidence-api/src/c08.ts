@@ -21,6 +21,7 @@ import type { Pack, PackFile } from "./ingest.js";
 /** Per asset type: the doc_types whose issuer must sign. */
 export const SIGNED_DOCS: Readonly<Record<string, readonly string[]>> = {
   real_estate: ["title", "appraisal", "insurance"],
+  collectible: ["grading_certificate", "vault_receipt", "vault_insurance"],
 };
 
 const N = "pdf_signatures";

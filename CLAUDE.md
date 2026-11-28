@@ -36,7 +36,7 @@ Source of truth: implementation plan v3.2 (see `doc/`). When this file and the p
 - Work in worktrees: `../INQUEST-wt/<track>` on branch `<type>/<track>` (e.g. `feat/gate`, `feat/publisher`).
 - Run `pnpm install` (or `git config core.hooksPath .githooks`) once per clone to enable hooks.
 - **Commit messages:** concise and clean. Short imperative subject (≤ 72 chars), optional body of `-` bullet points. No essays.
-- **No AI co-author trailers.** Never add `Co-Authored-By: Claude …` or any Claude/AI attribution to commits or PR descriptions. The `commit-msg` hook rejects them.
+- **No AI co-author trailers.** Never add `Co-Authored-By: Claude …` or any Claude/AI attribution to commits or PR descriptions. The `commit-msg` hook strips them.
 
 Example:
 ```
