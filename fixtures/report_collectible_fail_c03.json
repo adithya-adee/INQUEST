@@ -1,0 +1,86 @@
+{
+  "schema_version": "inquest-report-v1",
+  "asset_id": "INQ-CL-2026-0001",
+  "asset_hash": "722f78b8ff8f4dc27fa30d78673e08d4bf0ff42df26ae32bdd1db6d708046959",
+  "pack_id": "pk_fixture",
+  "overall": "FAIL",
+  "tier": 3,
+  "checks_bitmap": 123,
+  "checks": [
+    {
+      "id": "C01",
+      "name": "transit_integrity",
+      "status": "verified",
+      "tier": 4,
+      "required": true,
+      "detail": "All 7 files match manifest hashes; no duplicates"
+    },
+    {
+      "id": "C02",
+      "name": "owner_match",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "Owner matches on declared, purchase invoice, vault receipt, vault insurance"
+    },
+    {
+      "id": "C03",
+      "name": "certificate_match",
+      "status": "failed",
+      "tier": 3,
+      "required": true,
+      "detail": "Grading certificate number mismatch: grading_certificate=\"VLG-48213970\", vault_receipt=\"VLG-48213907\", purchase_invoice=\"VLG-48213907\""
+    },
+    {
+      "id": "C04",
+      "name": "price_fresh",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "Appraisal dated 2026-11-02, within 90 days of as_of"
+    },
+    {
+      "id": "C05",
+      "name": "vault_insurance_valid",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "Vault policy 2026-01-01 to 2026-12-31 covers as_of"
+    },
+    {
+      "id": "C06",
+      "name": "lien_match",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "Lien statement 0 within 0.5% of declared 0 minor units"
+    },
+    {
+      "id": "C07",
+      "name": "share_register_match",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "NAV inputs complete; 400 shares match register"
+    }
+  ],
+  "nav": {
+    "currency": "USD",
+    "total_minor": 4800000,
+    "units": 400,
+    "per_unit_minor": 12000,
+    "remainder_minor": 0,
+    "fx_rate_e8": 100000000
+  },
+  "as_of": 1795824000,
+  "expires_at": 1803600000,
+  "method_version": "nav-v0.1",
+  "evidence_root": "39711afbdc4293d1a10d0f54074d9b8721e23254be402c9dde338d620b537801",
+  "inputs_hash": "d5e3c966c8e907f9a42e70b86ce204ec885bff66e8934fe2d52aa5ead788493f",
+  "code_hash": "30289815a7ceb0ce21a46197c1727669976575a0",
+  "unresolved": [
+    "N:appraised_value_minor",
+    "N:liabilities_minor",
+    "N:units"
+  ]
+}
