@@ -1,0 +1,35 @@
+{
+  "name": "@inquest/enclave",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "tsx src/bin/enclave.ts",
+    "dev-qe": "tsx src/dev-qe/main.ts",
+    "render-compose": "tsx scripts/render-compose.ts",
+    "verify": "tsx scripts/verify-enclave.ts",
+    "capture-fixture": "tsx scripts/capture-fixture.ts",
+    "simulator": "bash scripts/simulator.sh",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@inquest/publisher": "workspace:*",
+    "@phala/dstack-sdk": "0.6.0",
+    "@solana/kit": "8.6.0",
+    "tsx": "4.23.15"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.21",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0",
+    "vite": "8.4.0"
+  }
+}

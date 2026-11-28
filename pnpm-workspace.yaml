@@ -3,6 +3,7 @@ packages:
   - "evidence-api"
   - "publisher"
   - "cli"
+  - "enclave"
   - "scripts"
 
 allowBuilds:

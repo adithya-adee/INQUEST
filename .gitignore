@@ -32,3 +32,6 @@ evidence-api/storage/
 .DS_Store
 *.log
 .unlazy/approved/
+
+# local dstack simulator checkout/build (enclave/scripts/simulator.sh)
+.dstack/

@@ -54,6 +54,15 @@ describe("parsePublishLog", () => {
 });
 
 describe("EnclaveSigner", () => {
+  it("sends Authorization: Bearer <ENCLAVE_PUBLISH_TOKEN> when a token is set, and none otherwise", async () => {
+    const f = mockFetch(200, LOG);
+    await new EnclaveSigner("http://127.0.0.1:7000", f as unknown as typeof fetch, "t0k3n-abcdefghijklmnop").publish(PACK);
+    expect((f.mock.calls[0]![1] as RequestInit).headers).toMatchObject({ authorization: "Bearer t0k3n-abcdefghijklmnop" });
+    const g = mockFetch(200, LOG);
+    await new EnclaveSigner("http://127.0.0.1:7000", g as unknown as typeof fetch).publish(PACK);
+    expect(((g.mock.calls[0]![1] as RequestInit).headers as Record<string, string>).authorization).toBeUndefined();
+  });
+
   it("POSTs {pack_id} to {ENCLAVE_URL}/publish and returns the log line", async () => {
     const f = mockFetch(200, LOG);
     const log = await new EnclaveSigner("http://127.0.0.1:7000/", f as unknown as typeof fetch).publish(PACK);

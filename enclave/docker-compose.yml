@@ -1,0 +1,31 @@
+# Phala Cloud (dstack) deployment TEMPLATE for the INQUEST enclave.
+#
+# The compose file is measured into RTMR3 (compose-hash event); the env file is
+# sealed but NOT measured. So the image must be a literal image@sha256 digest
+# here, never taken from env. Do not deploy this template as-is: render the
+# measured compose with the pushed digest, then deploy the rendered file:
+#
+#   pnpm --filter @inquest/enclave render-compose -- \
+#     --image <registry>/inquest-enclave@sha256:<digest> --out .dstack/deploy/docker-compose.yml
+#   phala deploy -n inquest-enclave -c .dstack/deploy/docker-compose.yml -e .env --wait
+#
+# The image is built separately (enclave/Dockerfile). Runtime env names below are
+# passed through from the sealed env file; they are data inputs (API URL/key,
+# RPC, SAS addresses, publish token), not code.
+services:
+  inquest-enclave:
+    image: inquest-enclave@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    ports:
+      - "8787:8787"
+    volumes:
+      - /var/run/dstack.sock:/var/run/dstack.sock
+    environment:
+      - EVIDENCE_API_URL
+      - API_KEY
+      - RPC_URL
+      - RPC_WS_URL
+      - SAS_CREDENTIAL
+      - SAS_SCHEMA
+      - GATE_PROGRAM_ID
+      - ENCLAVE_PUBLISH_TOKEN
+    restart: unless-stopped

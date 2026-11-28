@@ -242,7 +242,15 @@ async function main(): Promise<number> {
     EVIDENCE_API_URL: apiUrl,
     INQUEST_CODE_HASH: codeHash,
     INQUEST_SIGNER: enclave ? "enclave" : "local",
-    ...(enclave && args.enclaveUrl ? { ENCLAVE_URL: args.enclaveUrl, ENCLAVE_PUBKEY: enclave.pubkey, ENCLAVE_RECORD: enclaveRecord! } : {}),
+    ...(enclave && args.enclaveUrl
+      ? {
+          ENCLAVE_URL: args.enclaveUrl,
+          ENCLAVE_PUBKEY: enclave.pubkey,
+          ENCLAVE_RECORD: enclaveRecord!,
+          // Bearer token for the enclave's POST /publish; the enclave reads it at startup.
+          ENCLAVE_PUBLISH_TOKEN: randomBytes(24).toString("hex"),
+        }
+      : {}),
   };
   writeFileSync(PATHS.env, formatEnvFile(env, "INQUEST local stack (pnpm local:up). Ephemeral: regenerated on every local:up."), { mode: 0o600 });
   say(`    wrote ${PATHS.env}`);
