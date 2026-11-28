@@ -4,11 +4,14 @@ import { address } from "@solana/kit";
 import { SAS_PROGRAM_ID, parseReport, type PublisherReport } from "@inquest/publisher";
 import {
   DEFAULT_PORT,
+  bearerOk,
   createEnclaveServer,
   createIdentity,
   makePublisher,
   portFromEnv,
+  publishTokenFromEnv,
   type EnclaveIdentity,
+  type ServerDeps,
 } from "../src/index.js";
 import { CODE_HASH, DEV_ROOTS, RecordingChain, memoryQe, mockDstack, repoJson } from "./helpers.js";
 
@@ -17,6 +20,17 @@ const PASS = parseReport(PASS_JSON);
 const FAIL = parseReport(repoJson("fixtures/report_fail_c02.json"));
 const CREDENTIAL = address("6kpNtAqjtZCsUR9Y9CfEpbmrVc2zJfvWuBQkjoyRrA5z");
 const SCHEMA = address("BnFhqY6ouGTRQx7fqBXd7pRPqPWwhUAzBJxZXZuTB5Ca");
+/** Test-only bearer token, in memory. */
+const TOKEN = "test-token-0123456789abcdef";
+
+async function startServer(deps: ServerDeps) {
+  const server = createEnclaveServer(deps);
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    close: () => new Promise<void>((r) => server.close(() => r())),
+  };
+}
 
 let id: EnclaveIdentity;
 let base: string;
@@ -31,14 +45,14 @@ const fetchReport = vi.fn(async (packId: string) => {
 
 beforeAll(async () => {
   id = await createIdentity(mockDstack().client, CODE_HASH, { qe: memoryQe });
-  const server = createEnclaveServer({
+  const s = await startServer({
     attestation: id.attestation,
+    publishToken: TOKEN,
     publish: (packId) =>
       makePublisher({ signer: id.signer, credential: CREDENTIAL, schema: SCHEMA, fetchReport, chain })(packId),
   });
-  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  close = () => new Promise((r) => server.close(() => r()));
+  base = s.url;
+  close = s.close;
 });
 afterAll(() => close());
 beforeEach(() => {
@@ -49,8 +63,12 @@ beforeEach(() => {
   reports.set("pk_fail", FAIL);
 });
 
-const post = (body: string) =>
-  fetch(`${base}/publish`, { method: "POST", headers: { "content-type": "application/json" }, body });
+const post = (body: string, auth: string | null = `Bearer ${TOKEN}`, url = base) =>
+  fetch(`${url}/publish`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(auth === null ? {} : { authorization: auth }) },
+    body,
+  });
 
 describe("enclave HTTP API", () => {
   it("GET /health", async () => {
@@ -156,5 +174,81 @@ describe("ENCLAVE_PORT", () => {
     expect(portFromEnv({ ENCLAVE_PORT: "9000" })).toBe(9000);
     expect(() => portFromEnv({ ENCLAVE_PORT: "0" })).toThrow(/ENCLAVE_PORT/);
     expect(() => portFromEnv({ ENCLAVE_PORT: "80a" })).toThrow(/ENCLAVE_PORT/);
+  });
+});
+
+describe("POST /publish auth and rate limit", () => {
+  it.each([
+    ["no Authorization header", null],
+    ["a wrong token", "Bearer wrong-token-0123456789abcdef"],
+    ["a token prefix", `Bearer ${TOKEN.slice(0, -1)}`],
+    ["the wrong scheme", `Basic ${TOKEN}`],
+    ["a bare token", TOKEN],
+  ])("401 with %s, and nothing is fetched", async (_n, auth) => {
+    const r = await post(JSON.stringify({ pack_id: "pk_pass" }), auth);
+    expect(r.status).toBe(401);
+    expect(r.headers.get("www-authenticate")).toBe("Bearer");
+    expect(fetchReport).not.toHaveBeenCalled();
+  });
+
+  it("checks auth before reading the body", async () => {
+    const r = await post(JSON.stringify({ pack_id: "pk_pass", report: PASS_JSON }), null);
+    expect(r.status).toBe(401);
+  });
+
+  it("503 when no token is configured; /health and /attestation stay public", async () => {
+    const s = await startServer({ attestation: id.attestation, publish: async () => ({ pack_id: "x", action: "noop", signatures: [] }) });
+    try {
+      expect((await post(JSON.stringify({ pack_id: "pk_pass" }), `Bearer ${TOKEN}`, s.url)).status).toBe(503);
+      expect((await fetch(`${s.url}/health`)).status).toBe(200);
+      expect((await fetch(`${s.url}/attestation`)).status).toBe(200);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it("429 beyond maxInFlight; capacity returns once publishes finish", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const s = await startServer({
+      attestation: id.attestation,
+      publishToken: TOKEN,
+      maxInFlight: 2,
+      publish: async (pack_id) => {
+        await gate;
+        return { pack_id, action: "noop", signatures: [] };
+      },
+    });
+    try {
+      const body = JSON.stringify({ pack_id: "pk_pass" });
+      const a = post(body, `Bearer ${TOKEN}`, s.url);
+      const b = post(body, `Bearer ${TOKEN}`, s.url);
+      await new Promise((r) => setTimeout(r, 50));
+      const c = await post(body, `Bearer ${TOKEN}`, s.url);
+      expect(c.status).toBe(429);
+      expect(c.headers.get("retry-after")).toBe("5");
+      release();
+      expect((await a).status).toBe(200);
+      expect((await b).status).toBe(200);
+      expect((await post(body, `Bearer ${TOKEN}`, s.url)).status).toBe(200);
+    } finally {
+      log.mockRestore();
+      await s.close();
+    }
+  });
+
+  it("bearerOk is exact", () => {
+    expect(bearerOk(`Bearer ${TOKEN}`, TOKEN)).toBe(true);
+    expect(bearerOk(`Bearer ${TOKEN}x`, TOKEN)).toBe(false);
+    expect(bearerOk(undefined, TOKEN)).toBe(false);
+    expect(bearerOk("Bearer ", TOKEN)).toBe(false);
+  });
+
+  it("ENCLAVE_PUBLISH_TOKEN: unset disables, short or spaced tokens are refused", () => {
+    expect(publishTokenFromEnv({})).toBeUndefined();
+    expect(publishTokenFromEnv({ ENCLAVE_PUBLISH_TOKEN: TOKEN })).toBe(TOKEN);
+    expect(() => publishTokenFromEnv({ ENCLAVE_PUBLISH_TOKEN: "short" })).toThrow(/at least 16/);
+    expect(() => publishTokenFromEnv({ ENCLAVE_PUBLISH_TOKEN: "has a space in it ok" })).toThrow(/non-space/);
   });
 });

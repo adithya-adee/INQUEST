@@ -5,9 +5,24 @@ import { readFileSync } from "node:fs";
 import { delimiter } from "node:path";
 import { address, getAddressEncoder } from "@solana/kit";
 import { fromHex, toHex } from "@inquest/publisher";
-import { loadTrustRoots, verifyQuoteChain, type Check, type TrustRoot } from "./dcap.js";
+import { loadTrustRoots, verifyQuoteChain, type Check, type QeIdentity, type TrustRoot } from "./dcap.js";
 import { bindingReportData, CODE_HASH_RE, PLATFORM_INTEL_TDX, type Attestation } from "./identity.js";
 import { docHash, gateMeasurement, parseTdxQuote, type TdxQuote } from "./quote.js";
+
+/** Optional expected values for the image registers (lowercase hex, 48 bytes). */
+export interface ExpectedMeasurements {
+  mrtd?: string | undefined;
+  rtmr0?: string | undefined;
+  rtmr1?: string | undefined;
+  rtmr2?: string | undefined;
+}
+
+export interface Register {
+  name: "MRTD" | "RTMR0" | "RTMR1" | "RTMR2" | "RTMR3";
+  hex: string;
+  /** Expected value when pinned; undefined = not pinned. */
+  expected?: string;
+}
 
 export interface VerifyReport {
   ok: boolean;
@@ -19,6 +34,7 @@ export interface VerifyReport {
   quote?: TdxQuote;
   measurement?: Uint8Array;
   docHash?: Uint8Array;
+  registers?: Register[];
 }
 
 function hex(v: unknown): Uint8Array | null {
@@ -33,7 +49,12 @@ const eq = (a: Uint8Array | null, b: Uint8Array) => a !== null && toHex(a) === t
 
 export function verifyAttestation(
   a: Attestation,
-  opts: { trustRoots: readonly TrustRoot[]; now?: Date },
+  opts: {
+    trustRoots: readonly TrustRoot[];
+    now?: Date;
+    qeIdentities?: readonly QeIdentity[];
+    expect?: ExpectedMeasurements;
+  },
 ): VerifyReport {
   const checks: Check[] = [];
   const add = (name: string, ok: boolean, detail?: string) => {
@@ -69,8 +90,27 @@ export function verifyAttestation(
     return done();
   }
 
-  const chain = verifyQuoteChain(quote, opts.trustRoots, opts.now);
+  const chain = verifyQuoteChain(quote, opts.trustRoots, opts.now, opts.qeIdentities);
   checks.push(...chain.checks);
+
+  add("TD is not in DEBUG mode (TDATTRIBUTES bit 0)", !quote.debug, toHex(quote.tdAttributes));
+  const ex = opts.expect ?? {};
+  const registers: Register[] = (
+    [
+      ["MRTD", quote.mrTd, ex.mrtd],
+      ["RTMR0", quote.rtmr[0], ex.rtmr0],
+      ["RTMR1", quote.rtmr[1], ex.rtmr1],
+      ["RTMR2", quote.rtmr[2], ex.rtmr2],
+      ["RTMR3", quote.rtmr[3], undefined],
+    ] as const
+  ).map(([name, value, want]) => {
+    const r: Register = { name, hex: toHex(value) };
+    if (want !== undefined) {
+      r.expected = want.toLowerCase();
+      add(`${name} = expected value`, r.expected === r.hex, r.expected === r.hex ? undefined : `got ${r.hex}`);
+    }
+    return r;
+  });
 
   if (pub && codeOk) {
     const expected = bindingReportData(pub, a.code_hash);
@@ -91,7 +131,7 @@ export function verifyAttestation(
     );
   }
 
-  return done({ quote, measurement, docHash: dh, ...(chain.trustRoot ? { trustRoot: chain.trustRoot } : {}) });
+  return done({ quote, measurement, docHash: dh, registers, ...(chain.trustRoot ? { trustRoot: chain.trustRoot } : {}) });
 }
 
 /** Trust roots from PEM file paths (separated by the OS path delimiter or commas). */

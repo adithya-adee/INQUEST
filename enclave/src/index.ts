@@ -10,3 +10,6 @@ export * from "./dev-qe/pki.js";
 export * from "./dev-qe/sign.js";
 export * from "./dev-qe/server.js";
 export * from "./dev-qe/x509.js";
+export * from "./url.js";
+export * from "./deploy.js";
+export * from "./der.js";

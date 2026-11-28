@@ -54,7 +54,7 @@ export ENCLAVE_QE_URL=http://127.0.0.1:8091
 export ENCLAVE_TRUST_ROOTS=$PWD/.dstack/dev-pki/root.cert.pem
 enclave/scripts/simulator.sh status    # simulator version + dev root fingerprint
 
-INQUEST_CODE_HASH=$(git rev-parse HEAD) \
+INQUEST_CODE_HASH=$(git rev-parse HEAD) ENCLAVE_PUBLISH_TOKEN=<random, ≥16 chars> \
 EVIDENCE_API_URL=http://127.0.0.1:8000 API_KEY=... \
 RPC_URL=http://127.0.0.1:8899 SAS_CREDENTIAL=... SAS_SCHEMA=... \
   pnpm --filter @inquest/enclave start          # listens on 127.0.0.1:8787
@@ -73,8 +73,10 @@ Before `/publish` can create attestations the enclave pubkey (`GET
 signer of the SAS credential, and the gate's `expected_signer` must be that
 key. That is demo-stack setup, not done by this package.
 
-Env: `INQUEST_CODE_HASH` (required, 40 lowercase hex), `ENCLAVE_PORT` (default
-8787), `ENCLAVE_HOST` (default 127.0.0.1; 0.0.0.0 in the image),
+Env: `INQUEST_CODE_HASH` (required, 40 lowercase hex), `ENCLAVE_PUBLISH_TOKEN`
+(bearer token for `/publish`, at least 16 non-space chars; unset disables
+`/publish`), `ENCLAVE_PORT` (default 8787), `ENCLAVE_HOST` (default
+127.0.0.1; 0.0.0.0 in the image),
 `DSTACK_SIMULATOR_ENDPOINT` (simulator only), `ENCLAVE_QE_URL` (local Quoting
 Service; defaults to `http://127.0.0.1:8091` when the simulator endpoint is
 set, `none` disables it, unset on Phala), and the publisher's
@@ -83,7 +85,8 @@ set, `none` disables it, unset on Phala), and the publisher's
 starts and serves `/attestation`; `/publish` returns an error line. The
 Quoting Service reads `ENCLAVE_QE_HOST` / `ENCLAVE_QE_PORT` (127.0.0.1:8091)
 and `ENCLAVE_DEV_PKI_DIR`. The verifier reads `ENCLAVE_TRUST_ROOTS` (PEM
-paths, `:` or `,` separated) or `--trust-roots`.
+paths, `:` or `,` separated) or `--trust-roots`, and `ENCLAVE_QE_IDENTITIES`
+or `--qe-identity` (see Verification).
 
 ### HTTP contract
 
@@ -93,16 +96,28 @@ Enclave:
 |---|---|
 | `GET /health` | `200 {"ok":true}` |
 | `GET /attestation` | `200 {pubkey, code_hash, report_data_hex, quote_hex, event_log, measurement_hex, doc_hash_hex, platform: 5, trust_root_fingerprint}` |
-| `POST /publish` body `{"pack_id":"…"}` | `200` publisher log line `{pack_id, asset_id, attestation, action, signatures}`; `502 {pack_id, action:"error", signatures:[], error}` on failure |
+| `POST /publish` body `{"pack_id":"…"}`, header `Authorization: Bearer <ENCLAVE_PUBLISH_TOKEN>` | `200` publisher log line `{pack_id, asset_id, attestation, action, signatures}`; `502 {pack_id, action:"error", signatures:[], error}` on failure |
 
 - `pubkey` is base58; hex fields are lowercase; `event_log` is dstack's event
   log string, verbatim (replay it to check RTMR3).
 - `trust_root_fingerprint` is `sha256:<hex>` of the last certificate in the
   quote's PCK chain (or `null` if it has none). It is a claim for display;
   the verifier trusts only its own configured roots.
+- `/health` and `/attestation` are public. `/publish` requires
+  `Authorization: Bearer <ENCLAVE_PUBLISH_TOKEN>` (compared in constant time):
+  missing or wrong token `401`; no token configured `503` (publish disabled);
+  more than 8 publishes running or queued `429` with `Retry-After: 5`. Auth is
+  checked before the body is read. **Local stack:** send the token from your
+  local env as that header; the enclave must be started with the same
+  `ENCLAVE_PUBLISH_TOKEN`. On Phala it comes from the sealed env.
 - `/publish` accepts exactly `{pack_id}`. A body carrying a report or any other
   field is `400`; the report is always pulled from `EVIDENCE_API_URL`. Bodies
-  over 4 KiB are `413`. Publishes run one at a time.
+  over 4 KiB are `413`.
+- Publishes are serialized per asset (two publishes for the same asset would
+  race on its attestation PDA); different assets run concurrently. The
+  evidence API fetch is bounded at 15 s (AbortSignal) and each RPC call
+  (account read, send + confirm) at 60 s, so a stuck publish returns a `502`
+  error line and releases its asset instead of blocking others.
 - Wrong method `405`, unknown path `404`.
 
 Local Quoting Service: `GET /health`; `GET /root` → `{name, pem, fingerprint}`;
@@ -118,6 +133,7 @@ quote format, as in `dcap-qvl` and dstack's `TDX_QUOTE_REPORT_DATA_RANGE =
 | Field | Offset | Size |
 |---|---|---|
 | version (=4) / att. key type (=2) / tee_type (=0x81) | 0 / 2 / 4 | 2 / 2 / 4 |
+| TDATTRIBUTES (bit 0 = DEBUG) | 168 | 8 |
 | MRTD | 184 | 48 |
 | RTMR0 / 1 / 2 / 3 | 376 / 424 / 472 / 520 | 48 each |
 | report_data | 568 | 64 |
@@ -131,7 +147,7 @@ Signature data (DCAP v4):
 | quote signature: ECDSA P-256 `r‖s` over header‖body (bytes 0..632) | 64 |
 | attestation public key (P-256 `x‖y`) | 64 |
 | certification data type = 6 (QE report certification data), size | 2 + 4 |
-| ↳ QE report (SGX report body; `report_data` at 320) | 384 |
+| ↳ QE report (SGX report body: ATTRIBUTES at 48, MRSIGNER at 128, ISVPRODID at 256, `report_data` at 320) | 384 |
 | ↳ QE report signature: ECDSA P-256 `r‖s` by the PCK leaf key | 64 |
 | ↳ QE auth data length + data | 2 + n |
 | ↳ certification data type = 5 (PCK chain), size, PEM chain leaf → CA → root | 2 + 4 + n |
@@ -148,8 +164,10 @@ all verify under this code, and only the quote signature fails (the simulator
 patched `report_data`). A test pins this as a conformance check.
 
 The local Quoting Service follows the same layout. Its QE report is minimal:
-`MRENCLAVE = SHA-256("inquest:dev-qe:v1")`, the key binding in `report_data`,
-everything else zero, and 32 bytes of fixed QE auth data.
+`MRENCLAVE = SHA-256("inquest:dev-qe:v1")`, `MRSIGNER =
+SHA-256("inquest:dev-qe:signer:v1")`, `ISVPRODID = 2`, the key binding in
+`report_data`, everything else zero, and 32 bytes of fixed QE auth data. Its
+PCK CA has `pathLen 0` and the root `pathLen 1`, like Intel's chain.
 
 **Measurement = RTMR3.** MRTD and RTMR0–2 measure the firmware, kernel and
 rootfs of the dstack OS image, which are identical for every app on that
@@ -168,34 +186,62 @@ to RTMR3 and check `compose-hash` against the published compose.
 
 ### Verification
 
-`verify-enclave` fetches `/attestation` and checks, from the quote bytes alone:
+`verify-enclave` fetches `/attestation` and checks, from the quote bytes alone
+(sample from the live local environment, with `--expect-mrtd` given):
 
 ```
-enclave http://127.0.0.1:8787
-  pubkey     3uo1GCPb2HByVuVaW6jmx6z4cc6woKNG8MeNm3SK9g7B
-  code_hash  bd8e8f51fe1ec51689120973243395cb18ca53bf
   ✓ platform is Intel TDX (5)
   ✓ code_hash is a 40-hex commit
   ✓ pubkey is a base58 Ed25519 key
   ✓ quote parses as TDX v4 (ECDSA P-256)
   ✓ certification data: QE report + PCK chain (DCAP v4 types 6/5)
   ✓ PCK chain parses (3 certificates)
-  ✓ chain ends at a trusted root
+  ✓ chain ends at a trusted root (INQUEST local dev root)
   ✓ chain signatures, issuers and validity
+  ✓ certificate roles (leaf non-CA + digitalSignature; CA + pathLen)
   ✓ QE report signed by the PCK leaf key
   ✓ QE report binds the attestation key
+  ✓ QE identity (MRSIGNER, ISVPRODID) is expected (INQUEST local dev QE)
+  ✓ QE is not a debug enclave
   ✓ quote signed by the attestation key
+  ✓ TD is not in DEBUG mode (TDATTRIBUTES bit 0)
+  ✓ MRTD = expected value
   ✓ report_data = SHA-512(domain || pubkey || code_hash)
   ✓ report_data_hex matches the quote
   ✓ measurement_hex = RTMR3
   ✓ doc_hash_hex = SHA-256(quote)
   ✓ trust_root_fingerprint matches the chain root
   trust root: INQUEST local dev root (sha256:14e08a89…dcdc5376)
-  scope: chain, signatures and binding only; TCB status, CRLs and QE identity are not checked here
+  MRTD   e53236d4…1e115822  (pinned ✓)
+  RTMR0  6203948b…c0d7fa94  (not pinned)
+  RTMR1  0ea1ad39…4670a2c306  (not pinned)
+  RTMR2  1c985408…fb6fd306f1  (not pinned)
+  RTMR3  f28a1490…0226affadf  (gate measurement)
+  scope: chain, QE identity, signatures and binding; TCB status and CRLs are not checked here
 RESULT: PASS
 ```
 
-An untrusted root, a broken chain, a bad signature or a binding mismatch is
+- **Certificate roles:** the PCK leaf must not be a CA and must carry
+  `digitalSignature`; every issuer must have `basicConstraints CA:TRUE`,
+  `keyCertSign` when keyUsage is present, and a `pathLen` that covers the
+  intermediates below it.
+- **QE identity:** the QE report's MRSIGNER and ISVPRODID must match an
+  allowed identity, and the QE must not be a debug enclave. The default list
+  is the INQUEST dev QE and Intel's TDX QE (`MRSIGNER
+  dc9e2a7c6f948f17474e34a7fc43ed030f7c1563f1babddf6340c82e0e54a8c5`,
+  `ISVPRODID 2`, from Intel's TD_QE identity; the Intel quote the simulator
+  replays carries exactly these). Restrict it with `--qe-identity dev`,
+  `intel` or `<mrsigner hex>:<isvprodid>` (comma separated). For
+  production pass `--qe-identity intel`.
+- **TD DEBUG:** a TD with `TDATTRIBUTES.DEBUG` set (the host can read and
+  write its memory) fails, however well it is signed.
+- **Image registers:** MRTD and RTMR0–2 are always printed. Pass
+  `--expect-mrtd`, `--expect-rtmr0`, `--expect-rtmr1`, `--expect-rtmr2`
+  (48-byte hex, for example from a reproducible dstack OS build) to check them;
+  otherwise they print as `not pinned`. RTMR3 is the gate measurement.
+
+An untrusted root, a broken chain, a wrong certificate role, an unknown or
+debug QE, a debug TD, a pin mismatch, a bad signature or a binding mismatch is
 `✗` and exits 1; no configured roots exits 2. `--send` only runs after PASS.
 
 ### Trust statement
@@ -207,8 +253,10 @@ An untrusted root, a broken chain, a bad signature or a binding mismatch is
   attestation key that a QE report certifies, that the QE report was signed by
   a PCK certificate chaining to a root *the verifier configured*, and that the
   quote binds the enclave's pubkey and `code_hash` with the reported RTMR3 and
-  `doc_hash`. It always names that root. It does not check TCB status, CRLs or
-  QE identity; for production quotes the admin also runs full DCAP
+  `doc_hash`. It always names that root, and it checks certificate roles, the
+  QE identity, and that neither the TD nor the QE is in debug mode. It does
+  not check TCB status, CRLs or QE ISVSVN levels; for production quotes the
+  admin also runs full DCAP
   verification (Phala trust center or https://proof.t16z.com) before
   registering, and `doc_hash` lets anyone re-check the same document.
 - **Local environment:** a PASS means "verified against the INQUEST local dev
@@ -227,15 +275,25 @@ An untrusted root, a broken chain, a bad signature or a binding mismatch is
 
 ### Deploy to Phala Cloud (later)
 
+`enclave/docker-compose.yml` is a **template**. The compose file is measured
+into RTMR3 (compose-hash), but the env file is sealed, not measured, so the
+image must be a literal `name@sha256:<digest>` in the compose and is never
+taken from env. The template's placeholder digest is refused, so it cannot be
+deployed as-is.
+
 1. Build and push the image from the repo root, with the commit as code hash:
    `docker build -f enclave/Dockerfile --build-arg INQUEST_CODE_HASH=$(git rev-parse HEAD) -t <registry>/inquest-enclave .`
-2. Set `INQUEST_ENCLAVE_IMAGE=<registry>/inquest-enclave@sha256:…` (by digest,
-   since the compose hash goes into RTMR3) and put the publisher env in a
-   local env file that Phala encrypts client-side.
-3. `phala deploy -n inquest-enclave -c enclave/docker-compose.yml -e .env --wait`
+   and note the pushed digest.
+2. Render the measured compose (refuses tags, placeholders, `${…}`
+   interpolation and `build:`; prints the compose SHA-256):
+   `pnpm --filter @inquest/enclave render-compose -- --image <registry>/inquest-enclave@sha256:<digest> --out .dstack/deploy/docker-compose.yml`
+3. Put the publisher env and `ENCLAVE_PUBLISH_TOKEN` in a local env file that
+   Phala encrypts client-side, then
+   `phala deploy -n inquest-enclave -c .dstack/deploy/docker-compose.yml -e .env --wait`
 4. Verify the quote on the trust center, then run
-   `verify-enclave --url https://<app>/ --trust-roots <Intel SGX Root CA PEM> --send --rpc <devnet rpc>`
-   with the admin key.
+   `verify-enclave --url https://<app>/ --trust-roots <Intel SGX Root CA PEM> --qe-identity intel --send --rpc <devnet rpc>`
+   with the admin key, and check the event log's `compose-hash` equals the
+   rendered compose's SHA-256.
 
 The compose mounts `/var/run/dstack.sock`; on Phala `GetKey` is derived by the
 dstack KMS from the app identity, so the same app keeps the same key across
@@ -248,6 +306,7 @@ restarts. No secrets are baked into the image.
 - **Quote parser:** reads the raw simulator quote (`test/fixtures/sim-quote.json`, public data) and rejects malformed inputs.
 - **Dev PKI and signing:** issues the dev PKI, and QE-signed quotes verify against the dev root.
 - **Fail-closed cases:** another root, a tampered body byte, tampered report_data, a tampered signature, a swapped attestation key, a tampered QE report, a broken chain, and expired certificates all fail.
+- **Review fixes:** certificate roles and pathLen, QE identity and QE debug, TD DEBUG, MRTD/RTMR pins, the measured-compose renderer, URL joining, `/publish` auth (401/503/429), and publisher timeouts with per-asset serialization.
 - **Intel conformance:** checks against the captured Intel quote.
 - **Identity and auditor:** report_data binding, signer derivation, and the auditor checks.
 - **Gate:** instruction encoding against the IDL.

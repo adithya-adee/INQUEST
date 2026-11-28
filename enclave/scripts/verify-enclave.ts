@@ -1,6 +1,7 @@
 // verify-enclave: auditor + admin tool for the INQUEST enclave.
 //
 //   ENCLAVE_TRUST_ROOTS=<root.pem>[:<more.pem>] tsx enclave/scripts/verify-enclave.ts [--url http://127.0.0.1:8787]
+//     [--qe-identity dev,intel|<mrsigner>:<isvprodid>] [--expect-mrtd <hex>] [--expect-rtmr0|1|2 <hex>]
 //   ... --send --rpc http://127.0.0.1:8899 [--gate <program id>] [--expires-days 30]
 //
 // Fetches GET /attestation and verifies, from the quote bytes alone:
@@ -18,6 +19,8 @@ import {
   assertIdlDiscriminators,
   enclavePda,
   registerEnclaveIx,
+  joinUrl,
+  parseQeIdentities,
   setEnclavePolicyIx,
   trustRootsFromPaths,
   verifyAttestation,
@@ -36,6 +39,11 @@ async function main(): Promise<number> {
       rpc: { type: "string" },
       gate: { type: "string" },
       "expires-days": { type: "string", default: "30" },
+      "qe-identity": { type: "string" },
+      "expect-mrtd": { type: "string" },
+      "expect-rtmr0": { type: "string" },
+      "expect-rtmr1": { type: "string" },
+      "expect-rtmr2": { type: "string" },
     },
     strict: true,
   });
@@ -47,25 +55,35 @@ async function main(): Promise<number> {
   }
   const trustRoots = trustRootsFromPaths(rootsSpec);
 
-  const res = await fetch(new URL("/attestation", values.url), { redirect: "error" });
+  const qeSpec = values["qe-identity"] ?? process.env.ENCLAVE_QE_IDENTITIES?.trim();
+  const qeIdentities = qeSpec ? parseQeIdentities(qeSpec) : undefined;
+  const mr = (flag: "expect-mrtd" | "expect-rtmr0" | "expect-rtmr1" | "expect-rtmr2") => {
+    const v = values[flag]?.trim().toLowerCase();
+    if (v !== undefined && !/^[0-9a-f]{96}$/.test(v)) throw new Error(`--${flag} must be 48 bytes of hex`);
+    return v;
+  };
+  const expect = { mrtd: mr("expect-mrtd"), rtmr0: mr("expect-rtmr0"), rtmr1: mr("expect-rtmr1"), rtmr2: mr("expect-rtmr2") };
+
+  const res = await fetch(joinUrl(values.url, "/attestation"), { redirect: "error" });
   if (!res.ok) throw new Error(`GET /attestation returned ${res.status}`);
   const att = (await res.json()) as Attestation;
-  const v = verifyAttestation(att, { trustRoots });
+  const v = verifyAttestation(att, { trustRoots, expect, ...(qeIdentities ? { qeIdentities } : {}) });
 
   console.log(`enclave ${values.url}`);
   console.log(`  pubkey     ${att.pubkey}`);
   console.log(`  code_hash  ${att.code_hash}`);
-  for (const c of v.checks) console.log(`  ${c.ok ? "✓" : "✗"} ${c.name}${c.detail && (!c.ok || c.name.startsWith("PCK")) ? ` (${c.detail})` : ""}`);
+  const showDetail = (n: string) => n.startsWith("PCK") || n.startsWith("QE identity") || n.startsWith("chain ends");
+  for (const c of v.checks) console.log(`  ${c.ok ? "✓" : "✗"} ${c.name}${c.detail && (!c.ok || showDetail(c.name)) ? ` (${c.detail})` : ""}`);
   if (v.trustRoot) {
     console.log(`  trust root: ${v.trustRoot.name} (${v.trustRoot.fingerprint})`);
   } else {
     console.log(`  trust root: none of the ${trustRoots.length} configured root(s)`);
   }
-  if (v.quote) {
-    console.log(`  MRTD   ${toHex(v.quote.mrTd)}`);
-    v.quote.rtmr.forEach((r, i) => console.log(`  RTMR${i}  ${toHex(r)}`));
+  for (const r of v.registers ?? []) {
+    const pin = r.name === "RTMR3" ? "gate measurement" : r.expected === undefined ? "not pinned" : r.expected === r.hex ? "pinned ✓" : "pinned ✗";
+    console.log(`  ${r.name.padEnd(5)}  ${r.hex}  (${pin})`);
   }
-  console.log("  scope: chain, signatures and binding only; TCB status, CRLs and QE identity are not checked here");
+  console.log("  scope: chain, QE identity, signatures and binding; TCB status and CRLs are not checked here");
   if (!v.ok || !v.measurement || !v.docHash) {
     console.log("RESULT: FAIL");
     return 1;

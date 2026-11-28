@@ -42,6 +42,8 @@ export const SIG_DATA_OFFSET = SIGNED_LEN + 4; // 636
 export const MIN_SIG_DATA_LEN = 64 + 64 + 2 + 4;
 
 export const OFFSETS = {
+  /** TD report body offset 120: TDATTRIBUTES (8 B, LE); bit 0 = DEBUG. */
+  tdAttributes: 168,
   mrTd: 184,
   rtmr0: 376,
   rtmr1: 424,
@@ -61,6 +63,9 @@ export interface TdxQuote {
   version: number;
   attestationKeyType: number;
   teeType: number;
+  tdAttributes: Uint8Array;
+  /** TDATTRIBUTES.DEBUG (bit 0): the host can read and modify TD memory. */
+  debug: boolean;
   mrTd: Uint8Array;
   rtmr: readonly [Uint8Array, Uint8Array, Uint8Array, Uint8Array];
   reportData: Uint8Array;
@@ -117,6 +122,8 @@ export function parseTdxQuote(raw: Uint8Array): TdxQuote {
     version,
     attestationKeyType,
     teeType,
+    tdAttributes: raw.slice(OFFSETS.tdAttributes, OFFSETS.tdAttributes + 8),
+    debug: ((raw[OFFSETS.tdAttributes] ?? 0) & 1) === 1,
     mrTd: mr(OFFSETS.mrTd),
     rtmr: [mr(OFFSETS.rtmr0), mr(OFFSETS.rtmr1), mr(OFFSETS.rtmr2), mr(OFFSETS.rtmr3)],
     reportData: raw.slice(OFFSETS.reportData, OFFSETS.reportData + REPORT_DATA_LEN),
@@ -184,6 +191,10 @@ export const CERT_TYPE_PCK_CHAIN = 5;
 export const CERT_TYPE_QE_REPORT = 6;
 export const QE_REPORT_LEN = 384;
 export const QE_REPORT_DATA_OFFSET = 320;
+/** SGX report body: ATTRIBUTES at 48 (16 B; flags bit 1 = DEBUG), MRSIGNER at 128 (32 B), ISVPRODID at 256 (u16). */
+export const QE_ATTRIBUTES_OFFSET = 48;
+export const QE_MRSIGNER_OFFSET = 128;
+export const QE_ISVPRODID_OFFSET = 256;
 
 export interface QeCertData {
   quoteSignature: Uint8Array;

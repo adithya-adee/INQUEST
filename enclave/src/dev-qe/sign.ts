@@ -9,6 +9,8 @@ import {
   ATT_KEY_ECDSA_P256,
   CERT_TYPE_PCK_CHAIN,
   CERT_TYPE_QE_REPORT,
+  QE_ISVPRODID_OFFSET,
+  QE_MRSIGNER_OFFSET,
   QE_REPORT_DATA_OFFSET,
   QE_REPORT_LEN,
   QUOTE_VERSION_4,
@@ -20,6 +22,9 @@ import { chainPem, type DevPki } from "./pki.js";
 
 /** QE report MRENCLAVE for the dev QE (offset 64 of the SGX report body). */
 export const DEV_QE_MRENCLAVE = createHash("sha256").update("inquest:dev-qe:v1").digest();
+/** QE report MRSIGNER (offset 128) and ISVPRODID (offset 256) of the dev QE; see dcap.ts DEV_QE_IDENTITY. */
+export const DEV_QE_MRSIGNER = createHash("sha256").update("inquest:dev-qe:signer:v1").digest();
+export const DEV_QE_ISVPRODID = 2;
 /** Fixed 32-byte QE authentication data. */
 export const DEV_QE_AUTH_DATA = createHash("sha256").update("inquest:dev-qe:auth:v1").digest();
 
@@ -52,6 +57,8 @@ export function signQuote(pki: DevPki, input: Uint8Array): Uint8Array {
 
   const qeReport = new Uint8Array(QE_REPORT_LEN);
   qeReport.set(DEV_QE_MRENCLAVE, 64);
+  qeReport.set(DEV_QE_MRSIGNER, QE_MRSIGNER_OFFSET);
+  new DataView(qeReport.buffer).setUint16(QE_ISVPRODID_OFFSET, DEV_QE_ISVPRODID, true);
   qeReport.set(createHash("sha256").update(attKey).update(DEV_QE_AUTH_DATA).digest(), QE_REPORT_DATA_OFFSET);
 
   const pem = Buffer.from(chainPem(pki), "utf8");

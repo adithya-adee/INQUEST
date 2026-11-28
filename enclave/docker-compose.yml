@@ -1,16 +1,20 @@
-# Phala Cloud (dstack) deployment of the INQUEST enclave:
-#   phala deploy -n inquest-enclave -c enclave/docker-compose.yml -e .env --wait
-# The compose file is measured into RTMR3 (compose-hash event), so pin the
-# image by digest: a different image means a different measurement.
-# Runtime env comes from the encrypted -e file; nothing secret lives here.
+# Phala Cloud (dstack) deployment TEMPLATE for the INQUEST enclave.
+#
+# The compose file is measured into RTMR3 (compose-hash event); the env file is
+# sealed but NOT measured. So the image must be a literal image@sha256 digest
+# here, never taken from env. Do not deploy this template as-is: render the
+# measured compose with the pushed digest, then deploy the rendered file:
+#
+#   pnpm --filter @inquest/enclave render-compose -- \
+#     --image <registry>/inquest-enclave@sha256:<digest> --out .dstack/deploy/docker-compose.yml
+#   phala deploy -n inquest-enclave -c .dstack/deploy/docker-compose.yml -e .env --wait
+#
+# The image is built separately (enclave/Dockerfile). Runtime env names below are
+# passed through from the sealed env file; they are data inputs (API URL/key,
+# RPC, SAS addresses, publish token), not code.
 services:
   inquest-enclave:
-    image: ${INQUEST_ENCLAVE_IMAGE:?set INQUEST_ENCLAVE_IMAGE to a pushed image@sha256 digest}
-    build:
-      context: ..
-      dockerfile: enclave/Dockerfile
-      args:
-        INQUEST_CODE_HASH: ${INQUEST_CODE_HASH:?set INQUEST_CODE_HASH to the git commit}
+    image: inquest-enclave@sha256:0000000000000000000000000000000000000000000000000000000000000000
     ports:
       - "8787:8787"
     volumes:
@@ -23,4 +27,5 @@ services:
       - SAS_CREDENTIAL
       - SAS_SCHEMA
       - GATE_PROGRAM_ID
+      - ENCLAVE_PUBLISH_TOKEN
     restart: unless-stopped

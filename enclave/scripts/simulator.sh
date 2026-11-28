@@ -101,7 +101,7 @@ qe_start() {
   done
   if ! curl -fsS -o /dev/null "http://127.0.0.1:$QE_PORT/health"; then
     echo "quoting service failed to start:" >&2
-    cat "$QE_DIR/dev-qe.log" >&2
+    tail -n 50 "$QE_DIR/dev-qe.log" >&2 || true
     exit 1
   fi
   echo "export ENCLAVE_QE_URL=http://127.0.0.1:$QE_PORT"
@@ -116,11 +116,35 @@ qe_stop() {
   fi
 }
 
+sim_up() {
+  if [[ "${DSTACK_SIM_NATIVE:-0}" == "1" ]]; then
+    [[ -S "$RUN/dstack.sock" ]]
+  else
+    curl -fsS -o /dev/null "http://127.0.0.1:$PORT/Version" -X POST -H 'content-type: application/json' -d '{}' 2>/dev/null
+  fi
+}
+
+wait_sim() {
+  for _ in $(seq 1 50); do
+    sim_up && return 0
+    sleep 0.2
+  done
+  echo "dstack simulator did not come up; last log lines:" >&2
+  if [[ "${DSTACK_SIM_NATIVE:-0}" == "1" ]]; then
+    tail -n 50 "$RUN/simulator.log" >&2 || true
+  else
+    docker logs --tail 50 "$CONTAINER" >&2 || true
+  fi
+  exit 1
+}
+
 start() {
+  stop # never leave a previous instance (or its pid file) behind
   prepare_run
   if [[ "${DSTACK_SIM_NATIVE:-0}" == "1" ]]; then
-    (cd "$RUN" && nohup "$BIN/dstack-simulator" -c "$RUN/override.toml" >"$RUN/simulator.log" 2>&1 & echo $! >"$RUN/pid")
-    for _ in $(seq 1 50); do [[ -S "$RUN/dstack.sock" ]] && break; sleep 0.2; done
+    (cd "$RUN" || exit 1
+      nohup "$BIN/dstack-simulator" -c "$RUN/override.toml" >"$RUN/simulator.log" 2>&1 & echo $! >"$RUN/pid")
+    wait_sim
     echo "export DSTACK_SIMULATOR_ENDPOINT=$RUN/dstack.sock"
   else
     docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
@@ -128,10 +152,7 @@ start() {
       -p "127.0.0.1:$PORT:$PORT" \
       -v "$BIN:/sim/bin:ro" -v "$RUN:/sim/run" -w /sim/run \
       "$RUST_IMAGE" /sim/bin/dstack-simulator -c /sim/run/override.toml >/dev/null
-    for _ in $(seq 1 50); do
-      curl -fsS -o /dev/null "http://127.0.0.1:$PORT/Version" -X POST -H 'content-type: application/json' -d '{}' 2>/dev/null && break
-      sleep 0.2
-    done
+    wait_sim
     echo "export DSTACK_SIMULATOR_ENDPOINT=http://127.0.0.1:$PORT"
   fi
   qe_start

@@ -1,6 +1,7 @@
 // Client for the local Quoting Service. On Phala Cloud there is none: dstack
 // returns a quote already signed by the hardware QE.
 import { fromHex, toHex } from "@inquest/publisher";
+import { joinUrl } from "./url.js";
 
 export interface QuoteSigner {
   /** Raw dstack quote in, complete signed quote out. */
@@ -12,7 +13,7 @@ export const DEFAULT_QE_URL = "http://127.0.0.1:8091";
 export function httpQuoteSigner(baseUrl: string, fetchImpl: typeof fetch = fetch): QuoteSigner {
   return {
     async sign(rawQuote) {
-      const res = await fetchImpl(new URL("/quote", baseUrl), {
+      const res = await fetchImpl(joinUrl(baseUrl, "/quote"), {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ quote_hex: toHex(rawQuote) }),

@@ -3,13 +3,13 @@
 // start brings both up and prints the export line).
 import { describe, expect, it } from "vitest";
 import { DstackClientV0 } from "@phala/dstack-sdk";
-import { createIdentity, httpQuoteSigner, loadTrustRoots, qeUrlFromEnv, verifyAttestation } from "../src/index.js";
+import { createIdentity, httpQuoteSigner, joinUrl, loadTrustRoots, qeUrlFromEnv, verifyAttestation } from "../src/index.js";
 import { CODE_HASH } from "./helpers.js";
 
 describe.skipIf(!process.env.DSTACK_SIMULATOR_ENDPOINT)("local TEE environment (live)", () => {
   it("derives a stable key, gets a QE-signed quote, and every check passes against the dev root", async () => {
     const qeUrl = qeUrlFromEnv()!;
-    const root = (await (await fetch(new URL("/root", qeUrl))).json()) as { pem: string; fingerprint: string };
+    const root = (await (await fetch(joinUrl(qeUrl, "/root"))).json()) as { pem: string; fingerprint: string };
     const trustRoots = loadTrustRoots(root.pem);
 
     const client = new DstackClientV0();

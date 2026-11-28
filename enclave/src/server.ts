@@ -3,18 +3,44 @@
 //   GET  /attestation  -> {pubkey, code_hash, report_data_hex, quote_hex, event_log,
 //                          measurement_hex, doc_hash_hex, platform: 5}
 //   POST /publish      body {pack_id} -> publisher JSON log line
+//                      requires Authorization: Bearer <ENCLAVE_PUBLISH_TOKEN>
 // The enclave never accepts a report in the request body: only pack_id.
+// /health and /attestation are public; /publish is disabled (503) without a token.
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { PACK_ID_RE } from "@inquest/publisher";
 import type { Attestation } from "./identity.js";
 import type { PublishFn } from "./publish.js";
 
 export const DEFAULT_PORT = 8787;
+export const DEFAULT_MAX_IN_FLIGHT = 8;
+export const MIN_TOKEN_LEN = 16;
 const MAX_BODY = 4096;
 
 export interface ServerDeps {
   attestation: Attestation;
   publish: PublishFn;
+  /** Bearer token for POST /publish; undefined disables /publish (503). */
+  publishToken?: string | undefined;
+  /** Max publishes running or queued at once; beyond that 429 (default 8). */
+  maxInFlight?: number;
+}
+
+const digest = (s: string) => createHash("sha256").update(s, "utf8").digest();
+
+/** Constant-time check of an Authorization header against the token (compares SHA-256 digests). */
+export function bearerOk(header: string | undefined, token: string): boolean {
+  const m = /^Bearer (\S+)$/.exec(header ?? "");
+  return timingSafeEqual(digest(m?.[1] ?? ""), digest(token)) && m !== null;
+}
+
+export function publishTokenFromEnv(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const t = env.ENCLAVE_PUBLISH_TOKEN?.trim();
+  if (!t) return undefined;
+  if (t.length < MIN_TOKEN_LEN || /\s/.test(t)) {
+    throw new Error(`ENCLAVE_PUBLISH_TOKEN must be at least ${MIN_TOKEN_LEN} non-space characters`);
+  }
+  return t;
 }
 
 class HttpError extends Error {
@@ -63,16 +89,32 @@ export function parsePublishBody(body: unknown): string {
 }
 
 export function handler(deps: ServerDeps) {
+  const maxInFlight = deps.maxInFlight ?? DEFAULT_MAX_IN_FLIGHT;
+  let inFlight = 0;
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     try {
       const path = new URL(req.url ?? "/", "http://localhost").pathname;
       if (path === "/health" && req.method === "GET") return send(res, 200, { ok: true });
       if (path === "/attestation" && req.method === "GET") return send(res, 200, deps.attestation);
       if (path === "/publish" && req.method === "POST") {
-        const packId = parsePublishBody(await readJson(req));
-        const line = await deps.publish(packId);
-        console.log(JSON.stringify(line));
-        return send(res, line.action === "error" ? 502 : 200, line);
+        if (deps.publishToken === undefined) throw new HttpError(503, "publish disabled: ENCLAVE_PUBLISH_TOKEN not set");
+        if (!bearerOk(req.headers.authorization, deps.publishToken)) {
+          res.setHeader("www-authenticate", "Bearer");
+          throw new HttpError(401, "missing or wrong bearer token");
+        }
+        if (inFlight >= maxInFlight) {
+          res.setHeader("retry-after", "5");
+          throw new HttpError(429, `too many publishes in flight (max ${maxInFlight})`);
+        }
+        inFlight++;
+        try {
+          const packId = parsePublishBody(await readJson(req));
+          const line = await deps.publish(packId);
+          console.log(JSON.stringify(line));
+          return send(res, line.action === "error" ? 502 : 200, line);
+        } finally {
+          inFlight--;
+        }
       }
       if (["/health", "/attestation", "/publish"].includes(path)) throw new HttpError(405, "method not allowed");
       throw new HttpError(404, "not found");

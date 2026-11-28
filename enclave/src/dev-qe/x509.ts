@@ -79,6 +79,10 @@ export interface IssueOptions {
   notBefore: Date;
   notAfter: Date;
   serial?: Uint8Array;
+  /** basicConstraints pathLenConstraint for a CA (default 1); null omits it. */
+  pathLen?: number | null;
+  /** keyUsage: "auto" = keyCertSign|cRLSign for a CA, digitalSignature for a leaf; "omit" leaves it out. */
+  keyUsage?: "auto" | "omit" | "ca" | "leaf";
 }
 
 /** Issue an X.509 v3 certificate; returns DER. */
@@ -90,9 +94,12 @@ export function issueCert(o: IssueOptions): Uint8Array {
     s[0] = (s[0]! & 0x7f) | 0x01;
     return s;
   })();
-  const basic = o.ca ? seq(bool(true), uint(Uint8Array.of(1))) : seq();
+  const pathLen = o.pathLen === undefined ? 1 : o.pathLen;
+  const basic = o.ca ? seq(bool(true), ...(pathLen === null ? [] : [uint(Uint8Array.of(pathLen))])) : seq();
   // keyUsage: CA = keyCertSign(5) | cRLSign(6) -> 0x06 (1 unused bit); leaf = digitalSignature(0) -> 0x80 (7 unused).
-  const usage = o.ca ? bits(Uint8Array.of(0x06), 1) : bits(Uint8Array.of(0x80), 7);
+  const ku = o.keyUsage === undefined || o.keyUsage === "auto" ? (o.ca ? "ca" : "leaf") : o.keyUsage;
+  const usage = ku === "ca" ? bits(Uint8Array.of(0x06), 1) : bits(Uint8Array.of(0x80), 7);
+  const exts = [ext(OID.basicConstraints, true, basic), ...(ku === "omit" ? [] : [ext(OID.keyUsage, true, usage)])];
   const tbs = seq(
     explicit(0, uint(Uint8Array.of(2))),
     uint(serial),
@@ -101,7 +108,7 @@ export function issueCert(o: IssueOptions): Uint8Array {
     seq(time(o.notBefore), time(o.notAfter)),
     name(o.subject),
     spki,
-    explicit(3, seq(ext(OID.basicConstraints, true, basic), ext(OID.keyUsage, true, usage))),
+    explicit(3, seq(...exts)),
   );
   const sig = sign("sha256", tbs, o.issuerKey); // DER ECDSA-Sig-Value
   return seq(tbs, alg, bits(sig));

@@ -13,6 +13,7 @@
   "scripts": {
     "start": "tsx src/bin/enclave.ts",
     "dev-qe": "tsx src/dev-qe/main.ts",
+    "render-compose": "tsx scripts/render-compose.ts",
     "verify": "tsx scripts/verify-enclave.ts",
     "capture-fixture": "tsx scripts/capture-fixture.ts",
     "simulator": "bash scripts/simulator.sh",

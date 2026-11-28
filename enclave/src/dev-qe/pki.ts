@@ -11,8 +11,8 @@ import { createPrivateKey, generateKeyPairSync, X509Certificate, type KeyObject 
 import { issueCert, toPem, type CertName } from "./x509.js";
 
 export const DEV_ROOT_NAME: CertName = { cn: "INQUEST local dev root", o: "INQUEST (development only)" };
-const PCK_CA_NAME: CertName = { cn: "INQUEST local dev PCK CA", o: "INQUEST (development only)" };
-const PCK_NAME: CertName = { cn: "INQUEST local dev PCK", o: "INQUEST (development only)" };
+export const PCK_CA_NAME: CertName = { cn: "INQUEST local dev PCK CA", o: "INQUEST (development only)" };
+export const PCK_NAME: CertName = { cn: "INQUEST local dev PCK", o: "INQUEST (development only)" };
 
 export interface Issued {
   cert: X509Certificate;
@@ -35,7 +35,7 @@ export function generateDevPki(now: Date = new Date(), years = 10): DevPki {
   const caKey = p256();
   const pckKey = p256();
   const root = issueCert({ subject: DEV_ROOT_NAME, subjectKey: rootKey, issuer: DEV_ROOT_NAME, issuerKey: rootKey, ca: true, notBefore, notAfter });
-  const ca = issueCert({ subject: PCK_CA_NAME, subjectKey: caKey, issuer: DEV_ROOT_NAME, issuerKey: rootKey, ca: true, notBefore, notAfter });
+  const ca = issueCert({ subject: PCK_CA_NAME, subjectKey: caKey, issuer: DEV_ROOT_NAME, issuerKey: rootKey, ca: true, pathLen: 0, notBefore, notAfter });
   const pck = issueCert({ subject: PCK_NAME, subjectKey: pckKey, issuer: PCK_CA_NAME, issuerKey: caKey, ca: false, notBefore, notAfter });
   return {
     root: { cert: new X509Certificate(root), key: rootKey },
