@@ -188,17 +188,29 @@ a clean state in under a minute.
 By default the local publisher key signs attestations. Point the stack at the enclave service and the
 enclave's key becomes the only signer the gate trusts:
 
+The enclave service is `enclave/` (dstack TEE; locally against the dstack simulator, `DSTACK_SIMULATOR_ENDPOINT`).
+Its key is derived inside the TEE, so it stays the same across restarts. The enclave reads its publisher
+settings at startup, which gives a two-phase start:
+
 ```sh
-ENCLAVE_URL=http://127.0.0.1:7000 pnpm local:up     # or: pnpm local:up -- --enclave-url http://127.0.0.1:7000
+# 1. enclave up (any env) so local:up can read /attestation; default 127.0.0.1:8787
+INQUEST_CODE_HASH=$(git rev-parse HEAD) DSTACK_SIMULATOR_ENDPOINT=http://127.0.0.1:8090 pnpm --filter @inquest/enclave start
+# 2. local stack with the enclave as the trusted signer
+ENCLAVE_URL=http://127.0.0.1:8787 pnpm local:up     # or: pnpm local:up -- --enclave-url http://127.0.0.1:8787
+# 3. restart the enclave with the stack env (RPC_URL, SAS_CREDENTIAL, SAS_SCHEMA, GATE_PROGRAM_ID,
+#    EVIDENCE_API_URL, API_KEY, INQUEST_CODE_HASH)
+set -a; . .localnet/env; set +a; DSTACK_SIMULATOR_ENDPOINT=http://127.0.0.1:8090 pnpm --filter @inquest/enclave start
+# 4. demo; publishing goes through the enclave
 pnpm local:demo all
 ```
 
-The enclave service must already be running and must answer:
+The enclave service answers:
 
 | Call | Returns |
 |---|---|
-| `GET {ENCLAVE_URL}/attestation` | `{pubkey, measurement_hex (48 bytes), doc_hash_hex (32 bytes), platform, [expires_at]}`. `platform` is 1/2/3/5 or `amd-sev-snp`/`aws-nitro`/`gcp`/`intel-tdx` |
-| `POST {ENCLAVE_URL}/publish` with body `{"pack_id": "..."}` | the publisher JSON log line `{pack_id, asset_id, attestation, action, signatures}` |
+| `GET {ENCLAVE_URL}/health` | `200 {"ok":true}` (local:up checks it first) |
+| `GET {ENCLAVE_URL}/attestation` | `{pubkey, code_hash, report_data_hex, quote_hex, event_log, measurement_hex (RTMR3, 48 bytes), doc_hash_hex (SHA-256 of the quote), platform: 5}`. Only `pubkey`, `measurement_hex`, `doc_hash_hex`, `platform` (and an optional `expires_at`) are used; `platform` may also be 1/2/3 or `amd-sev-snp`/`aws-nitro`/`gcp`/`intel-tdx` |
+| `POST {ENCLAVE_URL}/publish` with body exactly `{"pack_id": "..."}` | `200 {pack_id, asset_id, attestation, action, signatures}`, or `502 {pack_id, action: "error", signatures: [], error}` (the demo shows the `error`) |
 
 With `ENCLAVE_URL`, `local:up` also:
 
@@ -209,7 +221,7 @@ With `ENCLAVE_URL`, `local:up` also:
    and `set_enclave_policy(1, measurement)`;
 5. adds `ENCLAVE_URL`, `ENCLAVE_PUBKEY` and `ENCLAVE_RECORD` to `.localnet/env`.
 
-`local:demo` then publishes through `POST /publish` and passes the EnclaveRecord as `remaining_accounts[0]`
+`local:demo` first checks that `GET /attestation` still reports `ENCLAVE_PUBKEY`, then publishes through `POST /publish` and passes the EnclaveRecord as `remaining_accounts[0]`
 of `require_verified` (contract §15, check 3b). The enclave service can read its chain and API settings
 from `.localnet/env`. If `ENCLAVE_URL` in your shell doesn't match the one the stack was started with, the
 demo refuses to run. The instruction sequence is covered in LiteSVM against the real SAS and gate binaries

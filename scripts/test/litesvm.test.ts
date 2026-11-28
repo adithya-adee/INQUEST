@@ -144,7 +144,7 @@ describe.skipIf(!haveBinaries)("local-up sequence in LiteSVM (real SAS + gate bi
       await sendOk(ctx.svm, [changeAuthorizedSignersIx({ payer: ctx.admin.address, authority: ctx.admin.address, credential: sas.credential, signers: [ctx.publisher.address, ctx.enclave.address] })], ctx.admin);
       await sendOk(ctx.svm, [initConfigIx({ admin: ctx.admin.address, config, credential: sas.credential, schema: sas.schema, expectedSigner: ctx.enclave.address, ...GATE_POLICY })], ctx.admin);
       await sendOk(ctx.svm, [
-        registerEnclaveIx({ admin: ctx.admin.address, config, enclave: record, pubkey: ctx.enclave.address, platform: 1, measurement: MEASUREMENT, docHash: DOC_HASH, expiresAt: ctx.now + 86_400n }),
+        registerEnclaveIx({ admin: ctx.admin.address, config, enclave: record, pubkey: ctx.enclave.address, platform: 5, measurement: MEASUREMENT, docHash: DOC_HASH, expiresAt: ctx.now + 86_400n }),
         setEnclavePolicyIx({ admin: ctx.admin.address, config, mode: ENCLAVE_MODE_RECORD, measurement: MEASUREMENT }),
       ], ctx.admin);
     });

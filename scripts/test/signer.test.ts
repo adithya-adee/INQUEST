@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   EnclaveSigner,
   LocalPublisherSigner,
+  enclaveHealthy,
   fetchEnclaveAttestation,
   parseEnclaveAttestation,
   parsePublishLog,
@@ -20,12 +21,16 @@ const LOG = {
   action: "create",
   signatures: ["4bzf1k5Zfp1uqqkcN9rKXbLTYywMLjWaMQsKMAkxudz6aGE1vU9QdQUypNgP963uPL38bJjWxKQ52rJYf2QtKV31"],
 };
+// Shape of the enclave service (feat/enclave) GET /attestation: dstack TDX, platform 5.
 const ATT = {
-  pubkey: "31z96dpKi6ZHN1fB7MEhT32fWWZenrEKWWfqpXHV1NCz",
+  pubkey: "3uo1GCPb2HByVuVaW6jmx6z4cc6woKNG8MeNm3SK9g7B",
+  code_hash: "bd8e8f51fe1ec51689120973243395cb18ca53bf",
+  report_data_hex: "12".repeat(64),
+  quote_hex: "04000200",
+  event_log: "[{\"imr\":3,\"event\":\"app-id\"}]",
   measurement_hex: "ab".repeat(48),
   doc_hash_hex: "cd".repeat(32),
-  platform: "amd-sev-snp",
-  report_hex: "00",
+  platform: 5,
 };
 
 const mockFetch = (status: number, body: unknown) =>
@@ -60,6 +65,15 @@ describe("EnclaveSigner", () => {
     expect(JSON.parse(String(init?.body))).toEqual({ pack_id: PACK });
     expect((init?.headers as Record<string, string>)["content-type"]).toBe("application/json");
   });
+  it("surfaces the 502 error log line from the enclave", async () => {
+    const f = mockFetch(502, { pack_id: PACK, action: "error", signatures: [], error: "evidence API returned 409 for pack x" });
+    await expect(new EnclaveSigner("http://127.0.0.1:8787", f as unknown as typeof fetch).publish(PACK)).rejects.toThrow(/502: publisher error: evidence API returned 409/);
+  });
+  it("enclaveHealthy expects 200 {ok: true}", async () => {
+    expect(await enclaveHealthy("http://e", mockFetch(200, { ok: true }) as unknown as typeof fetch)).toBe(true);
+    expect(await enclaveHealthy("http://e", mockFetch(200, { ok: false }) as unknown as typeof fetch)).toBe(false);
+    expect(await enclaveHealthy("http://e", mockFetch(500, {}) as unknown as typeof fetch)).toBe(false);
+  });
   it("also accepts a text/plain log line body", async () => {
     const f = mockFetch(200, JSON.stringify(LOG) + "\n");
     expect((await new EnclaveSigner("http://127.0.0.1:7000", f as unknown as typeof fetch).publish(PACK)).action).toBe("create");
@@ -76,10 +90,10 @@ describe("EnclaveSigner", () => {
 });
 
 describe("enclave attestation", () => {
-  it("parses {pubkey, measurement_hex, doc_hash_hex, platform}", () => {
+  it("parses the enclave service shape (extra fields ignored)", () => {
     const a = parseEnclaveAttestation(ATT);
     expect(a.pubkey).toBe(ATT.pubkey);
-    expect(a.platform).toBe(1);
+    expect(a.platform).toBe(5);
     expect(a.measurement).toEqual(new Uint8Array(48).fill(0xab));
     expect(a.docHash).toEqual(new Uint8Array(32).fill(0xcd));
     expect(a.expiresAt).toBeUndefined();
@@ -101,7 +115,7 @@ describe("enclave attestation", () => {
   it("GETs {ENCLAVE_URL}/attestation", async () => {
     const f = mockFetch(200, ATT);
     const a = await fetchEnclaveAttestation("http://127.0.0.1:7000", f as unknown as typeof fetch);
-    expect(a.platform).toBe(1);
+    expect(a.platform).toBe(5);
     expect(f.mock.calls[0]![0]).toBe("http://127.0.0.1:7000/attestation");
     await expect(fetchEnclaveAttestation("http://e", mockFetch(503, {}) as unknown as typeof fetch)).rejects.toThrow(/503/);
   });
@@ -121,5 +135,15 @@ describe("selectSigner / local-only URLs", () => {
     // the shared publisher/cli/replay guard allows localnet explicitly
     expect(() => assertNotMainnet("http://127.0.0.1:8899")).not.toThrow();
     expect(() => assertNotMainnet("http://localhost:8899")).not.toThrow();
+  });
+});
+
+describe("enclave unreachable", () => {
+  it("names the enclave URL instead of a bare fetch failure", async () => {
+    const f = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => {
+      throw new TypeError("fetch failed");
+    });
+    await expect(new EnclaveSigner("http://127.0.0.1:8787", f as unknown as typeof fetch).publish(PACK)).rejects.toThrow(/unreachable at http:\/\/127.0.0.1:8787/);
+    await expect(fetchEnclaveAttestation("http://127.0.0.1:8787", f as unknown as typeof fetch)).rejects.toThrow(/unreachable/);
   });
 });

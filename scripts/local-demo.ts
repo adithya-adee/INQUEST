@@ -12,7 +12,7 @@ import { readEnvFile, type EnvMap } from "./local/env-file.js";
 import { gateErrorFromIdl, findVerifiedEvent, requireVerifiedWithEnclaveIx, type VerifiedEvent } from "./local/gate-ix.js";
 import { DEMO_ASSET_ID, PATHS, REPO_ROOT } from "./local/paths.js";
 import { assertLocalUrl, transactionLogs } from "./local/runtime.js";
-import { EnclaveSigner, LocalPublisherSigner, type PublishLog, type Signer } from "./local/signer.js";
+import { EnclaveSigner, LocalPublisherSigner, fetchEnclaveAttestation, type PublishLog, type Signer } from "./local/signer.js";
 import { runPack, uploadPack, type RunReport } from "./local/evidence.js";
 
 class DemoFailure extends Error {}
@@ -61,6 +61,7 @@ function run(cmd: string, args: string[], env: NodeJS.ProcessEnv): Promise<{ cod
 class Demo {
   readonly signer: Signer;
   state = loadState();
+  private enclaveChecked = false;
 
   constructor(readonly env: EnvMap) {
     assertLocalUrl(env.RPC_URL!);
@@ -91,6 +92,12 @@ class Demo {
   }
 
   async publish(packId: string): Promise<PublishLog> {
+    if (this.env.ENCLAVE_URL && !this.enclaveChecked) {
+      // The gate trusts exactly ENCLAVE_PUBKEY; a restarted enclave with another key would be refused.
+      const att = await fetchEnclaveAttestation(this.env.ENCLAVE_URL);
+      expect(att.pubkey === this.env.ENCLAVE_PUBKEY, `enclave key ${att.pubkey} != registered ENCLAVE_PUBKEY ${this.env.ENCLAVE_PUBKEY}; re-run pnpm local:up`);
+      this.enclaveChecked = true;
+    }
     const log = await this.signer.publish(packId);
     expect(log.pack_id === packId, `publisher log is for ${log.pack_id}, expected ${packId}`);
     say(`  publish  [${this.signer.kind} signer] action=${log.action} attestation=${log.attestation}${log.signatures[0] ? ` tx=${log.signatures[0]}` : ""}`);

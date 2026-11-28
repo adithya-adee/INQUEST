@@ -103,14 +103,23 @@ export class EnclaveSigner implements Signer {
 
   async publish(packId: string): Promise<PublishLog> {
     if (!PACK_ID_RE.test(packId)) throw new Error(`invalid pack id ${packId}`);
-    const res = await this.doFetch(enclaveUrl(this.baseUrl, "/publish"), {
+    const res = await reach(this.baseUrl, () => this.doFetch(enclaveUrl(this.baseUrl, "/publish"), {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({ pack_id: packId }),
       redirect: "error",
-    });
+    }));
     const text = await res.text();
-    if (!res.ok) throw new Error(`enclave /publish returned ${res.status}: ${text.slice(0, 300)}`);
+    if (!res.ok) {
+      // 502 carries the publisher error log line {pack_id, action: "error", signatures: [], error}
+      let detail = text.slice(0, 300);
+      try {
+        parsePublishLog(text);
+      } catch (e) {
+        detail = (e as Error).message;
+      }
+      throw new Error(`enclave /publish returned ${res.status}: ${detail}`);
+    }
     return parsePublishLog(text);
   }
 }
@@ -185,7 +194,26 @@ export async function fetchEnclaveAttestation(
   baseUrl: string,
   doFetch: typeof globalThis.fetch = globalThis.fetch,
 ): Promise<EnclaveAttestation> {
-  const res = await doFetch(enclaveUrl(baseUrl, "/attestation"), { headers: { accept: "application/json" }, redirect: "error" });
+  const res = await reach(baseUrl, () => doFetch(enclaveUrl(baseUrl, "/attestation"), { headers: { accept: "application/json" }, redirect: "error" }));
   if (!res.ok) throw new Error(`enclave /attestation returned ${res.status}`);
   return parseEnclaveAttestation(await res.json());
+}
+
+/** GET {ENCLAVE_URL}/health -> 200 {"ok": true}. */
+export async function enclaveHealthy(baseUrl: string, doFetch: typeof globalThis.fetch = globalThis.fetch): Promise<boolean> {
+  try {
+    const res = await doFetch(enclaveUrl(baseUrl, "/health"), { redirect: "error", signal: AbortSignal.timeout(3_000) });
+    return res.ok && ((await res.json()) as { ok?: unknown }).ok === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Turn a bare "fetch failed" into an actionable message. */
+async function reach(baseUrl: string, call: () => Promise<Response>): Promise<Response> {
+  try {
+    return await call();
+  } catch (e) {
+    throw new Error(`enclave service unreachable at ${baseUrl}: ${(e as Error).message}`, { cause: e });
+  }
 }

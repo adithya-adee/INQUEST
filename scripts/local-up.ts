@@ -43,7 +43,7 @@ import {
   type Pids,
 } from "./local/runtime.js";
 import { changeAuthorizedSignersIx } from "./local/sas-signers.js";
-import { fetchEnclaveAttestation, type EnclaveAttestation } from "./local/signer.js";
+import { enclaveHealthy, fetchEnclaveAttestation, type EnclaveAttestation } from "./local/signer.js";
 import { health } from "./local/evidence.js";
 
 import { GATE_POLICY } from "./local/policy.js";
@@ -122,6 +122,7 @@ async function main(): Promise<number> {
 
   let enclave: EnclaveAttestation | undefined;
   if (args.enclaveUrl) {
+    if (!(await enclaveHealthy(args.enclaveUrl))) throw new Error(`enclave service at ${args.enclaveUrl} is not healthy (GET /health); start it first`);
     step(`fetching enclave attestation from ${args.enclaveUrl}/attestation`);
     enclave = await fetchEnclaveAttestation(args.enclaveUrl);
     say(`    enclave   ${enclave.pubkey} platform=${enclave.platform} measurement=${toHex(enclave.measurement).slice(0, 16)}…`);
