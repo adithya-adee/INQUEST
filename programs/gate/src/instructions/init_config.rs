@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-use crate::constants::{CONFIG_SEED, CONFIG_VERSION};
+use crate::constants::{CONFIG_SEED, CONFIG_VERSION, ENCLAVE_MODE_OFF};
 use crate::state::Config;
 
 #[derive(Accounts)]
@@ -38,7 +38,9 @@ pub fn init_config_handler(
         max_tier,
         required_bitmap,
         max_age_secs,
-        reserved: [0u8; 64],
+        enclave_mode: ENCLAVE_MODE_OFF,
+        enclave_measurement: [0u8; 48],
+        reserved: [0u8; 15],
     });
     Ok(())
 }

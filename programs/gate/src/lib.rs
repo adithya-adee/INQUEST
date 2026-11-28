@@ -69,4 +69,39 @@ pub mod inquest_gate {
     pub fn require_verified(ctx: Context<RequireVerified>, asset_id: String) -> Result<()> {
         instructions::require_verified_handler(ctx, asset_id)
     }
+
+    /// Admin: record a TEE signing key whose hardware attestation document
+    /// (SHA-256 = `doc_hash`) was verified off-chain. Doc §15.
+    pub fn register_enclave(
+        ctx: Context<RegisterEnclave>,
+        pubkey: Pubkey,
+        platform: u8,
+        measurement: [u8; 48],
+        doc_hash: [u8; 32],
+        expires_at: i64,
+    ) -> Result<()> {
+        instructions::register_enclave_handler(
+            ctx,
+            pubkey,
+            platform,
+            measurement,
+            doc_hash,
+            expires_at,
+        )
+    }
+
+    /// Admin: close the EnclaveRecord for `pubkey` (rent to admin).
+    pub fn revoke_enclave(ctx: Context<RevokeEnclave>, pubkey: Pubkey) -> Result<()> {
+        instructions::revoke_enclave_handler(ctx, pubkey)
+    }
+
+    /// Admin: set enclave mode (0 off, 1 EnclaveRecord required) and the
+    /// measurement records must carry.
+    pub fn set_enclave_policy(
+        ctx: Context<SetEnclavePolicy>,
+        mode: u8,
+        measurement: [u8; 48],
+    ) -> Result<()> {
+        instructions::set_enclave_policy_handler(ctx, mode, measurement)
+    }
 }

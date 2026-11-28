@@ -117,8 +117,11 @@ Encoding: little-endian, `u32` length prefixes, no padding, no trailing bytes. F
  1   max_tier           1..=4
  4   required_bitmap
  8   max_age_secs       > 0
- 64  reserved           Level 2: second credential + signer
- = 215 bytes
+ 1   enclave_mode       0 off · 1 EnclaveRecord required · 2 reserved (SCC)   §15
+ 48  enclave_measurement  required record measurement when mode = 1          §15
+ 15  reserved           Level 2: second credential + signer
+ = 215 bytes  (enclave_mode at byte 151, enclave_measurement 152..200, reserved 200..215;
+               these 64 bytes were `reserved: [u8; 64]` and are zero after init_config)
 ```
 
 ## 7. Instructions (implemented in step 2)
@@ -169,6 +172,10 @@ Notes for integrators:
 | 6009 | InvalidAssetId |
 | 6010 | InvalidConfig |
 | 6011 | QuorumMismatch (reserved, Level 2) |
+| 6012 | EnclaveNotRegistered (§15) |
+| 6013 | EnclaveMeasurementMismatch (§15) |
+| 6014 | EnclaveExpired (§15) |
+| 6015 | InvalidEnclave (§15) |
 
 ## 9. Event `Verified` (append-only)
 
@@ -235,3 +242,62 @@ Contains: program IDs, test keys (pubkeys only, fixed seeds), schema, full deriv
 - `asset_id` may not start or end with `-`.
 - Check order and the foreign-credential → `WrongAddress` behaviour documented in §7.
 - Schema description string pinned in §4.
+
+## 15. Enclave mode (trust ladder Level 3)
+
+Makes the attestation signer a key generated inside a TEE (AMD SEV-SNP, AWS Nitro, …) instead of an operator key. Solana cannot cheaply verify the hardware's P-384 attestation on-chain, so:
+
+- **Off-chain (anyone):** verify the hardware attestation document — vendor certificate chain, the enclave public key bound in the report, and the launch measurement. Its SHA-256 is `doc_hash`.
+- **On-chain (gate):** enforces that the attestation signer has an admin-registered `EnclaveRecord`, that its measurement equals the one the policy trusts, and that it has not expired.
+
+Trust statement: with mode 1 the gate guarantees *registration + measurement + expiry*. It does **not** prove the hardware attestation; that rests on the admin having verified the document whose hash is `doc_hash`, which anyone can re-check.
+
+### Account `EnclaveRecord` (PDA `["enclave", pubkey]`, seed `ENCLAVE_SEED`)
+
+```
+ 8   Anchor discriminator
+ 1   version        = 1 (ENCLAVE_RECORD_VERSION)
+ 1   bump           canonical
+ 32  pubkey         enclave signing key (= attestation signer)
+ 1   platform       1 AMD SEV-SNP · 2 AWS Nitro · 3 GCP · 5 Intel TDX
+ 48  measurement    SHA-384 launch digest / PCR0, not all-zero
+ 32  doc_hash       SHA-256 of the hardware attestation document
+ 8   registered_at  unix seconds (clock at registration)
+ 8   expires_at     unix seconds; rejected from this instant on
+ = 139 bytes
+```
+
+Field meanings mirror Solana Confidential Compute `AttestedSignerAccountV2` (`signer_pubkey`, `enclave_type`, `measurement` 48, `expires_unix_timestamp`).
+
+### Instructions (admin only: `has_one = admin` → `Unauthorized`)
+
+| Instruction | Accounts | Args | Notes |
+|---|---|---|---|
+| `register_enclave` | admin (signer, payer), config, enclave (init), system | pubkey, platform, measurement [u8;48], doc_hash [u8;32], expires_at i64 | platform ∉ {1,2,3,5}, zero measurement, or expires_at ≤ now → `InvalidEnclave`; twice → "already in use"; emits `EnclaveRegistered` |
+| `revoke_enclave` | admin (signer, mut), config, enclave (mut, closed to admin) | pubkey | rent refunded to admin |
+| `set_enclave_policy` | admin (signer), config (mut) | mode u8, measurement [u8;48] | mode ∉ {0,1}, or mode 1 with zero measurement → `InvalidEnclave` |
+
+`init_config` / `update_config` are unchanged: init leaves mode 0 and a zero measurement; update does not touch either.
+
+### `require_verified` check 3b
+
+Same named accounts and args. When `config.enclave_mode == 1` the caller passes the signer's record as `remaining_accounts[0]` (CPI callers must forward it). Check 3b runs after check 3 (issuer) and before check 4:
+
+```
+ 3b remaining_accounts[0] present, owner == gate,
+    EnclaveRecord discriminator, address == PDA(GATE, ["enclave", signer]) ─✘→ EnclaveNotRegistered
+    record.measurement == config.enclave_measurement ─────────────────────────✘→ EnclaveMeasurementMismatch
+    now < record.expires_at ──────────────────────────────────────────────────✘→ EnclaveExpired
+```
+
+A revoked record is closed, so it fails as `EnclaveNotRegistered`. With mode 0, remaining accounts are ignored and behaviour is unchanged. For the signer check to be meaningful, `expected_signer` must also be the enclave key and the key must be an authorized signer of the SAS credential.
+
+Errors 6012–6015 (§8). Event (append-only):
+
+`EnclaveRegistered { pubkey Pubkey, platform u8, measurement [u8;48], doc_hash [u8;32], expires_at i64 }`
+
+Measured cost (LiteSVM, `enclave_matrix.rs`): `require_verified` 8 697 CU in mode 0, 10 999 CU in mode 1.
+
+### Migration to Solana Confidential Compute
+
+Mode 2 (reserved; `set_enclave_policy` rejects it today) will read SCC's `AttestedSignerAccountV2` (154 bytes: disc 8 · signer_pubkey 32 · enclave_type 1 · measurement 48 · chip_id_hash 32 · tcb_version 8 · registered_slot 8 · expires_slot 8 · bump 1 · expires_unix_timestamp 8) as `remaining_accounts[0]` instead of a gate `EnclaveRecord`: owner == SCC program, address == SCC's PDA for the signer, same measurement and expiry checks, same errors. SCC verifies the hardware attestation itself, so `doc_hash` and admin registration drop out.

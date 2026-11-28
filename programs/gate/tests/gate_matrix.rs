@@ -332,6 +332,10 @@ fn error_codes_match_contract_table() {
         (InvalidAssetId, 6009),
         (InvalidConfig, 6010),
         (QuorumMismatch, 6011),
+        (EnclaveNotRegistered, 6012),
+        (EnclaveMeasurementMismatch, 6013),
+        (EnclaveExpired, 6014),
+        (InvalidEnclave, 6015),
     ];
     for (e, code) in table {
         assert_eq!(gate_code(e), code);
@@ -674,8 +678,13 @@ fn case10a_init_config_stores_policy() {
     assert_eq!(c.max_tier, p.max_tier);
     assert_eq!(c.required_bitmap, p.required_bitmap);
     assert_eq!(c.max_age_secs, p.max_age_secs);
-    assert_eq!(c.reserved, [0u8; 64]);
+    // The former 64 reserved bytes (enclave_mode, enclave_measurement,
+    // reserved[15]) are all zero after init: enclave mode off.
+    assert_eq!(c.enclave_mode, ENCLAVE_MODE_OFF);
+    assert_eq!(c.enclave_measurement, [0u8; 48]);
+    assert_eq!(c.reserved, [0u8; 15]);
     let acct = g.env.svm.get_account(&g.config).unwrap();
+    assert!(acct.data[151..215].iter().all(|b| *b == 0));
     assert_eq!(acct.owner, inquest_gate::ID);
     assert_eq!(acct.data.len(), 215, "doc §6 size");
 }

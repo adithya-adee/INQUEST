@@ -14,3 +14,13 @@ pub struct Verified {
     pub evidence_root: [u8; 32],
     pub inputs_hash: [u8; 32],
 }
+
+/// Emitted by register_enclave. APPEND-ONLY field order.
+#[event]
+pub struct EnclaveRegistered {
+    pub pubkey: Pubkey,
+    pub platform: u8,
+    pub measurement: [u8; 48],
+    pub doc_hash: [u8; 32],
+    pub expires_at: i64,
+}

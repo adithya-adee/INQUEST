@@ -40,4 +40,16 @@ pub enum GateError {
     /// 6011 — reserved for Level 2 (two-verifier quorum)
     #[msg("Quorum attestations disagree")]
     QuorumMismatch,
+    /// 6012
+    #[msg("Enclave mode: signer has no valid gate EnclaveRecord")]
+    EnclaveNotRegistered,
+    /// 6013
+    #[msg("Enclave mode: EnclaveRecord measurement does not match config")]
+    EnclaveMeasurementMismatch,
+    /// 6014
+    #[msg("Enclave mode: EnclaveRecord has expired")]
+    EnclaveExpired,
+    /// 6015
+    #[msg("Enclave platform, measurement, expiry, or mode is invalid")]
+    InvalidEnclave,
 }

@@ -1,7 +1,9 @@
+pub mod enclave;
 pub mod init_config;
 pub mod require_verified;
 pub mod update_config;
 
+pub use enclave::*;
 pub use init_config::*;
 pub use require_verified::*;
 pub use update_config::*;

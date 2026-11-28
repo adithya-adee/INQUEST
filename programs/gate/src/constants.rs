@@ -134,3 +134,41 @@ pub const TIER_WEAKEST: u8 = 4;
 /// Maximum seconds `as_of` may lie in the future (clock skew allowance).
 #[constant]
 pub const MAX_FUTURE_SKEW_SECS: i64 = 300;
+
+// ---------------------------------------------------------------------------
+// Enclave mode (doc §15). Platform tags and measurement size mirror Solana
+// Confidential Compute's AttestedSignerAccountV2 so the record can be swapped
+// for it later (mode 2).
+// ---------------------------------------------------------------------------
+
+/// EnclaveRecord PDA: ["enclave", enclave_pubkey]
+#[constant]
+pub const ENCLAVE_SEED: &[u8] = b"enclave";
+
+/// Layout version stored in EnclaveRecord.version.
+#[constant]
+pub const ENCLAVE_RECORD_VERSION: u8 = 1;
+
+/// Measurement size: SHA-384 launch digest (SEV-SNP) / PCR0 (Nitro).
+#[constant]
+pub const ENCLAVE_MEASUREMENT_LEN: u8 = 48;
+
+/// Config.enclave_mode: attestation signer is not checked against a record.
+#[constant]
+pub const ENCLAVE_MODE_OFF: u8 = 0;
+/// Config.enclave_mode: signer must have a live gate EnclaveRecord.
+#[constant]
+pub const ENCLAVE_MODE_RECORD: u8 = 1;
+/// Config.enclave_mode: reserved for SCC AttestedSignerAccountV2 (not accepted yet).
+#[constant]
+pub const ENCLAVE_MODE_SCC: u8 = 2;
+
+/// EnclaveRecord.platform tags (SCC enclave_type values).
+#[constant]
+pub const PLATFORM_AMD_SEV_SNP: u8 = 1;
+#[constant]
+pub const PLATFORM_AWS_NITRO: u8 = 2;
+#[constant]
+pub const PLATFORM_GCP: u8 = 3;
+#[constant]
+pub const PLATFORM_INTEL_TDX: u8 = 5;
