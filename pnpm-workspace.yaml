@@ -3,3 +3,6 @@ packages:
   - "evidence-api"
   - "publisher"
   - "cli"
+
+allowBuilds:
+  esbuild: true

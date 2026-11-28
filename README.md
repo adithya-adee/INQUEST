@@ -33,7 +33,7 @@ Requires **Node 22 or later** and **pnpm 9** (the version is pinned in `package.
 ```sh
 corepack enable
 pnpm install
-pnpm hooks                 # git hooks (strips AI co-author trailers from commit messages)
+pnpm hooks                 # git hooks: gitleaks + fmt/lint pre-commit, strips AI trailers
 cp .env.example .env       # then set API_KEY and PACK_SECRET_KEY
 ```
 
@@ -96,10 +96,32 @@ fixtures differ from the committed ones.
 
 ## Solana layer
 
-<!-- PLACEHOLDER (Engineer B): gate program (init_config, update_config, require_verified), SAS
-     credential and schema inquest-asset-v1, publisher reconcile rules, demo CLI, build and test commands. -->
+Engineer B. Spec: **[docs/contract/onchain-v1.md](docs/contract/onchain-v1.md)**.
 
-_To be written by Engineer B._
+```
+ Evidence API ──report──▶ Publisher ──SAS Create/Close──▶ SAS attestation
+                                                              ▲ reads
+                     app ──CPI require_verified(asset_id)──▶ Gate program
+```
+
+| Component | Path | Does |
+|---|---|---|
+| Gate program (Anchor 1.2.2) | `programs/gate/` | `init_config`, `update_config`, `require_verified`; enclave mode: `register_enclave`, `revoke_enclave`, `set_enclave_policy` |
+| Test-only CPI caller | `programs/cpi-caller/` | proves `require_verified` works and propagates errors through CPI (never deployed) |
+| Publisher | `publisher/` | pulls `GET /packs/{id}/report`, encodes the attestation, reconciles (create / close+create in one tx / close) |
+| SAS setup | `scripts/setup-sas.ts` | creates credential `inquest` and schema `inquest-asset` v1 (dry run by default) |
+| Demo CLI | `cli/` | `inquest-cli check --asset <id>`, `inquest-cli derive --asset <id>` |
+| Shared vector | `fixtures/vectors/attestation.json` | exact attestation bytes produced by the real SAS program |
+
+Toolchain: Rust 1.89.0 (pinned), Solana CLI 4.1.2, Anchor 1.2.2 (via `avm`).
+
+```sh
+anchor build                         # gate + cpi-caller
+cargo test                           # LiteSVM, real devnet SAS binary: gate matrix, enclave mode, hardening
+pnpm --filter @inquest/publisher test
+pnpm --filter @inquest/cli test
+pnpm setup-sas                       # dry run: prints derived credential/schema addresses
+```
 
 ## Program IDs and addresses (devnet)
 
@@ -107,10 +129,10 @@ _To be written by Engineer B._
 
 | Item | Address |
 |---|---|
-| Gate program | _TBD_ |
-| SAS program | _TBD_ |
+| Gate program | `J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG` (not deployed yet) |
+| SAS program | `22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG` |
 | SAS credential | _TBD_ |
-| SAS schema `inquest-asset-v1` | _TBD_ |
+| SAS schema `inquest-asset` v1 | _TBD_ |
 
 ## Explorer links
 
@@ -118,3 +140,7 @@ _To be written by Engineer B._
      the revoke (close) transaction, and require_verified succeeding and failing. -->
 
 _To be added after the devnet deploy._
+
+## License
+
+[MIT](LICENSE)

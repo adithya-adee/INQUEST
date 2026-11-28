@@ -1,6 +1,33 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.keypair.json
+*-keypair.json
+id.json
+keypairs/
+*.key
+*.pem
+
+# node
 node_modules/
 dist/
-.env
-*.keypair.json
+coverage/
+*.tsbuildinfo
+.pnpm-store/
+
+# rust / anchor
+target/
+.anchor/
+test-ledger/
+**/*.rs.bk
+
+# runtime data
 data/
+evidence-api/storage/
 *.zip
+
+# misc
+.DS_Store
+*.log
+.unlazy/approved/

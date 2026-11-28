@@ -1,0 +1,5 @@
+# Pinned to the Anchor 1.2.2 template toolchain; Cargo.lock pins LiteSVM's 1.89-compatible graph.
+[toolchain]
+channel = "1.89.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

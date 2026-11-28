@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# INQUEST commit-msg: strip AI co-author/attribution lines, then require a
+# concise subject (<= 72 chars).
+set -euo pipefail
+msg_file="$1"
+sed -i.bak -E '/^[Cc]o-[Aa]uthored-[Bb]y:.*([Cc]laude|[Aa]nthropic)/d;/[Gg]enerated with \[?[Cc]laude/d' "$msg_file"
+rm -f "$msg_file.bak"
+
+subject="$(grep -v '^#' "$msg_file" | sed -n '/./{p;q;}')"
+if [ -z "$subject" ]; then
+  echo "commit-msg: empty commit message." >&2; exit 1
+fi
+if [ "${#subject}" -gt 72 ]; then
+  echo "commit-msg: subject is ${#subject} chars; keep it <= 72." >&2; exit 1
+fi
