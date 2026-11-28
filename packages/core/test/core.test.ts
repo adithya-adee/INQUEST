@@ -1,0 +1,94 @@
+import { describe, it, expect } from "vitest";
+import fc from "fast-check";
+import {
+  canonicalString, buildTree, proofFor, verifyProof, hex, inputsHash,
+  overallOf, tierOf, checksBitmap, assetHash, type EvidenceRecord, type CheckResult,
+  Manifest,
+} from "../src/index.js";
+
+const SECRET = Buffer.alloc(32, 7);
+const recs = (n: number): EvidenceRecord[] =>
+  Array.from({ length: n }, (_, i) => ({ record_id: `C:C0${i + 1}`, status: "verified" }));
+
+describe("canonical JSON", () => {
+  it("golden bytes, key order irrelevant", () => {
+    const a = canonicalString({ b: 2, a: 1, n: "Shakti Holdings" });
+    const b = canonicalString({ n: "Shakti Holdings", a: 1, b: 2 });
+    expect(a).toBe('{"a":1,"b":2,"n":"Shakti Holdings"}');
+    expect(a).toBe(b);
+  });
+  it("rejects floats and non-finite", () => {
+    expect(() => canonicalString({ x: 1.5 })).toThrow();
+    expect(() => canonicalString({ x: NaN })).toThrow();
+    expect(() => canonicalString([Infinity])).toThrow();
+  });
+  it("non-ASCII stable", () => {
+    expect(canonicalString({ o: "शक्ति" })).toBe('{"o":"शक्ति"}');
+  });
+});
+
+describe("merkle", () => {
+  for (const n of [1, 2, 3, 5, 8]) {
+    it(`every proof verifies with ${n} leaves`, () => {
+      const t = buildTree(recs(n), SECRET);
+      for (const r of t.records) expect(verifyProof(proofFor(t, r.record_id), hex(t.root))).toBe(true);
+    });
+  }
+  it("deterministic and order-independent", () => {
+    const a = buildTree(recs(5), SECRET);
+    const b = buildTree([...recs(5)].reverse(), SECRET);
+    expect(hex(a.root)).toBe(hex(b.root));
+  });
+  it("different secret changes root", () => {
+    expect(hex(buildTree(recs(3), SECRET).root)).not.toBe(hex(buildTree(recs(3), Buffer.alloc(32, 8)).root));
+  });
+  it("single leaf root = leaf (domain-separated from node)", () => {
+    const t = buildTree(recs(1), SECRET);
+    expect(t.levels.length).toBe(1);
+  });
+  it("rejects duplicate ids", () => {
+    expect(() => buildTree([...recs(2), recs(1)[0]], SECRET)).toThrow();
+  });
+  it("property: any change to a record breaks its proof", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 8 }), fc.integer({ min: 0, max: 7 }), fc.string(), (n, k, s) => {
+        const t = buildTree(recs(n), SECRET);
+        const p = proofFor(t, t.records[k % n].record_id);
+        const tampered = { ...p, record: { ...p.record, status: "x" + s } };
+        return verifyProof(tampered, hex(t.root)) === false;
+      }),
+    );
+  });
+});
+
+describe("binding + aggregation", () => {
+  const m = Manifest.parse({
+    asset_id: "INQ-IN-2026-0001", asset_type: "real_estate", currency: "INR",
+    as_of: 1795824000, fx_rate_e8: 100000000,
+    declared: { owner: "Shakti Holdings Pvt Ltd", liabilities_minor: 250000000, units: 1000 },
+    files: [
+      { name: "title.pdf", doc_type: "title", sha256: "a".repeat(64) },
+      { name: "appraisal.pdf", doc_type: "appraisal", sha256: "b".repeat(64) },
+    ],
+  });
+  it("inputs_hash: file order irrelevant, byte change matters", () => {
+    const h1 = hex(inputsHash(m));
+    expect(hex(inputsHash({ ...m, files: [...m.files].reverse() }))).toBe(h1);
+    const changed = { ...m, files: [{ ...m.files[0], sha256: "c".repeat(64) }, m.files[1]] };
+    expect(hex(inputsHash(changed))).not.toBe(h1);
+  });
+  const c = (id: string, status: CheckResult["status"], tier = 3, required = true): CheckResult =>
+    ({ id: id as CheckResult["id"], name: id, status, tier, required, detail: "" });
+  it("overall + tier + bitmap", () => {
+    const all = ["C01", "C02", "C03"].map((i) => c(i, "verified"));
+    expect(overallOf(all)).toBe("PASS");
+    expect(overallOf([...all, c("C04", "failed")])).toBe("FAIL");
+    expect(overallOf([...all, c("C04", "manual_review")])).toBe("REVIEW");
+    expect(overallOf(all, ["N:appraised_value"])).toBe("REVIEW");
+    expect(tierOf([c("C01", "verified", 4), c("C02", "verified", 3)])).toBe(4);
+    expect(checksBitmap(all)).toBe(0b111);
+  });
+  it("asset_hash is 32 bytes", () => {
+    expect(assetHash("INQ-IN-2026-0001").length).toBe(32);
+  });
+});

@@ -1,0 +1,65 @@
+# One source of truth for every evidence pack. Each failing variant is a
+# one-line change. SYNTHETIC SAMPLE DATA - not a real asset or company.
+base:
+  manifest:
+    asset_id: INQ-IN-2026-0001
+    asset_type: real_estate
+    currency: INR
+    as_of: "2026-11-28"
+    fx_rate_e8: 100000000
+    declared:
+      owner: Shakti Holdings Pvt Ltd
+      liabilities_minor: 250000000      # INR 2,500,000.00
+      units: 1000
+  docs:
+    title.pdf:
+      doc_type: title
+      heading: "Title Extract (SYNTHETIC SAMPLE)"
+      fields:
+        Owner: Shakti Holdings Pvt Ltd
+        Survey No: MND/112/4B
+        Asset ID: INQ-IN-2026-0001
+        Issue Date: "2026-01-10"
+    appraisal.pdf:
+      doc_type: appraisal
+      heading: "Valuation Report (SYNTHETIC SAMPLE)"
+      fields:
+        Owner: Shakti Holdings Private Limited
+        Survey No: MND/112/4B
+        Valuer: R. Sharma, Registered Valuer
+        Valuation Date: "2026-09-15"
+        Appraised Value: INR 15,000,000.00
+    insurance.pdf:
+      doc_type: insurance
+      heading: "Insurance Policy Schedule (SYNTHETIC SAMPLE)"
+      fields:
+        Policyholder: SHAKTI HOLDINGS PVT. LTD.
+        Survey No: MND/112/4B
+        Policy No: FIRE-2026-778812
+        Valid From: "2026-04-01"
+        Valid To: "2027-03-31"
+    liabilities.pdf:
+      doc_type: liabilities
+      heading: "Statement of Liabilities (SYNTHETIC SAMPLE)"
+      fields:
+        Borrower: Shakti Holdings Pvt Ltd
+        Survey No: MND/112/4B
+        Statement Date: "2026-11-20"
+        Total Outstanding: INR 2,500,000.00
+    unit_register.pdf:
+      doc_type: unit_register
+      heading: "Unit Register (SYNTHETIC SAMPLE)"
+      fields:
+        Asset ID: INQ-IN-2026-0001
+        Total Units: "1000"
+
+# path = dotted path into base; value replaces it.
+variants:
+  clean: {}
+  corrupt_file:      { "$corrupt": "appraisal.pdf" }
+  tampered_owner:    { 'docs.appraisal\.pdf.fields.Owner': "Shakti Ventures Pvt Ltd" }
+  wrong_asset:       { 'docs.insurance\.pdf.fields.Survey No': "MND/112/9C" }
+  stale_appraisal:   { 'docs.appraisal\.pdf.fields.Valuation Date': "2025-11-27" }
+  expired_insurance: { 'docs.insurance\.pdf.fields.Valid To': "2026-11-27" }
+  undisclosed_lien:  { 'docs.liabilities\.pdf.fields.Total Outstanding': "INR 4,000,000.00" }
+  unit_mismatch:     { 'docs.unit_register\.pdf.fields.Total Units': "1200" }
