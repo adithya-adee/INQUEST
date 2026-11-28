@@ -32,7 +32,8 @@ function setup(now = AS_OF + 3600) {
     expect((init?.headers as Record<string, string>)["x-api-key"]).toBe("k");
     const id = /\/packs\/([^/]+)\/report$/.exec(u)?.[1] ?? "";
     const body = reports[id];
-    return body ? Response.json(body) : new Response("{}", { status: 404 });
+    // A real API returns the report of the pack asked for; the publisher refuses any other pack_id.
+    return body ? Response.json({ ...(body as object), pack_id: id }) : new Response("{}", { status: 404 });
   }) as typeof fetch;
   const adapter = new SimulatedAdapter(cfg, () => now, fakeFetch);
   return { adapter, seen };

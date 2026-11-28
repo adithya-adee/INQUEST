@@ -34,7 +34,8 @@ const cfg: WebConfig = { evidenceApiUrl: "http://api.test", apiKey: "k", chain: 
 
 const apiFetch = (async (url: string | URL) => {
   const id = /\/packs\/([^/]+)\/report$/.exec(String(url))?.[1] ?? "";
-  return REPORTS[id] ? Response.json(REPORTS[id]) : new Response("{}", { status: 404 });
+  // A real API returns the report of the pack asked for; the publisher refuses any other pack_id.
+  return REPORTS[id] ? Response.json({ ...(REPORTS[id] as object), pack_id: id }) : new Response("{}", { status: 404 });
 }) as typeof fetch;
 
 interface Sent {
