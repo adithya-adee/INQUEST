@@ -4,7 +4,8 @@
 //                    by the publisher; PUBLISH_MODE=enclave: the enclave's POST /publish
 //                    (enclave.ts), which pulls the report and signs with the enclave key
 //   getAttestation = deriveWith + account read + decodeAttestationAccount/Data
-//   checkGate      = requireVerifiedIx + configPda, signed by the caller with
+//   checkGate      = requireVerifiedIx + configPda (+ the EnclaveRecord when the on-chain Config
+//                    says enclave_mode 1), signed by the caller with
 //                    buildSignedTransaction and sent with skipPreflight, so a refused purchase
 //                    lands as a failed transaction with a signature; the failure is mapped with
 //                    extractCustomErrorCode + gateErrorName.
@@ -35,6 +36,7 @@ import type { ChainSettings, Cluster, EnclaveSettings, WebConfig } from "../conf
 import type { ChainAdapter } from "./adapter";
 import type { ChainRpc, SignatureStatus } from "./rpc";
 import { enclavePublish } from "./enclave";
+import { enclaveRecordPda, readGatePolicy } from "./gate-config";
 import { pullReport } from "./report";
 import { attestationView } from "./view";
 
@@ -143,9 +145,9 @@ export class RealChainAdapter implements ChainAdapter {
     if (!isValidAssetId(assetId)) return { ...base, ok: false, code: 6009, error: "InvalidAssetId", signature: null };
     const d = await deriveWith(assetId, this.credential, this.schema, this.gate);
     const baseIx = requireVerifiedIx({ assetId, config: await configPda(this.gate), attestation: d.attestation, gate: this.gate });
-    // Enclave policy 1 (local:up with ENCLAVE_URL): the signer's EnclaveRecord goes in remaining_accounts[0].
-    const ix: Instruction = this.enclaveRecord
-      ? { ...baseIx, accounts: [...(baseIx.accounts ?? []), { address: this.enclaveRecord, role: AccountRole.READONLY }] }
+    const record = await this.enclaveRecordFor();
+    const ix: Instruction = record
+      ? { ...baseIx, accounts: [...(baseIx.accounts ?? []), { address: record, role: AccountRole.READONLY }] }
       : baseIx;
     // skipPreflight: a refusal must land on chain as a failed transaction, with a signature.
     const { signature, err } = await this.submit([ix], await this.deps.caller(), true);
@@ -155,6 +157,22 @@ export class RealChainAdapter implements ChainAdapter {
       throw new Error(`purchase transaction ${signature} failed without a gate error: ${show(err)}`);
     }
     return { ...base, ok: false, code, error: gateErrorName(code) ?? `Custom error ${code}`, signature };
+  }
+
+  /**
+   * The EnclaveRecord for require_verified's remaining_accounts[0], decided by the gate's on-chain
+   * Config: enclave_mode 1 needs PDA(gate, ["enclave", expected_signer]); mode 0 needs nothing, even
+   * if ENCLAVE_RECORD is set. Only when the config can't be read does ENCLAVE_RECORD apply as given.
+   */
+  private async enclaveRecordFor(): Promise<Address | undefined> {
+    const policy = await readGatePolicy((a) => this.deps.rpc.getAccount(a), this.gate);
+    if (!policy) return this.enclaveRecord;
+    if (policy.enclaveMode !== 1) return undefined;
+    const record = await enclaveRecordPda(this.gate, policy.expectedSigner);
+    if (this.enclaveRecord && this.enclaveRecord !== record) {
+      console.warn(`ENCLAVE_RECORD ${this.enclaveRecord} isn't the gate's record for its expected signer; using ${record}`);
+    }
+    return record;
   }
 
   async reset(): Promise<void> {

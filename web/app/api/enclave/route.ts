@@ -5,6 +5,7 @@ import { GATE_PROGRAM_ID } from "@inquest/publisher";
 import { address } from "@solana/kit";
 import { chain } from "@/lib/server/chain";
 import { kitRpc } from "@/lib/server/chain/rpc";
+import { enclaveRecordPda, readGatePolicy } from "@/lib/server/chain/gate-config";
 import { TeeUnavailable, teeView } from "@/lib/server/chain/tee";
 import { chainSettings, enclaveSettings, explorerQuery, serverEnv, webConfig } from "@/lib/server/config";
 import { handle } from "@/lib/server/http";
@@ -18,17 +19,23 @@ export async function GET() {
     const cfg = webConfig(env);
     if (cfg.publish !== "enclave") return { mode: chain().mode, publish: cfg.publish, enclave: null };
     const s = chainSettings(env);
+    const gate = s.gate ? address(s.gate) : GATE_PROGRAM_ID;
+    const rpc = kitRpc(s.rpcUrl);
+    // The gate's own Config decides: enclave_mode and the signer it expects (read-only).
+    const policy = await readGatePolicy((a) => rpc.getAccount(a), gate);
+    const record = policy ? await enclaveRecordPda(gate, policy.expectedSigner) : s.enclaveRecord;
+    const gatePolicy = policy ? { enclaveMode: policy.enclaveMode, expectedSigner: policy.expectedSigner } : null;
     try {
       const enclave = await teeView(enclaveSettings(env), {
         cluster: s.cluster,
-        gate: s.gate ? address(s.gate) : GATE_PROGRAM_ID,
-        rpc: kitRpc(s.rpcUrl),
-        ...(s.enclaveRecord ? { record: s.enclaveRecord } : {}),
+        gate,
+        rpc,
+        ...(record ? { record } : {}),
         ...(env.ENCLAVE_PUBKEY?.trim() ? { expectedPubkey: env.ENCLAVE_PUBKEY.trim() } : {}),
       });
-      return { mode: chain().mode, publish: cfg.publish, enclave, explorer: explorerQuery(env) };
+      return { mode: chain().mode, publish: cfg.publish, enclave, gatePolicy, gateExpectsEnclaveKey: policy ? policy.expectedSigner === enclave.pubkey : null, explorer: explorerQuery(env) };
     } catch (e) {
-      if (e instanceof TeeUnavailable) return { mode: chain().mode, publish: cfg.publish, enclave: null, unavailable: e.message };
+      if (e instanceof TeeUnavailable) return { mode: chain().mode, publish: cfg.publish, enclave: null, gatePolicy, unavailable: e.message };
       throw e;
     }
   });
