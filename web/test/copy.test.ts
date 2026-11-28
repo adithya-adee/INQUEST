@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GATE_ERRORS } from "@inquest/cli";
 import { blockedHeadline } from "@/components/card/BuyPanel";
-import { ROW_WORD, checkCopy, rowState } from "@/lib/shared/checks";
+import { ROW_WORD, checkCopy, isNeutral, rowState } from "@/lib/shared/checks";
 
 describe("blocked panel headline", () => {
   it("says the verification was revoked when a failed report closed it", () => {
@@ -35,12 +35,27 @@ describe("check rows", () => {
     expect(checkCopy("mystery", "C09")).toEqual({ label: "C09", failed: "C09 failed." });
   });
 
-  it("manual_review is its own neutral state for every check, not Failed", () => {
-    expect(rowState("verified")).toBe("passed");
-    expect(rowState("manual_review")).toBe("review");
-    expect(rowState("failed")).toBe("failed");
-    expect(ROW_WORD[rowState("manual_review")]).toBe("Needs review");
-    expect(ROW_WORD[rowState("failed")]).toBe("Failed");
-    expect(ROW_WORD[rowState("verified")]).toBe("Passed");
+  it("each status has its own row state; only failed reads as Failed", () => {
+    const cases = [
+      ["verified", "passed", "Passed"],
+      ["manual_review", "review", "Needs review"],
+      ["not_checked", "not_checked", "Not checked"],
+      ["source_unavailable", "unavailable", "Source unavailable"],
+      ["failed", "failed", "Failed"],
+    ] as const;
+    for (const [status, state, word] of cases) {
+      expect(rowState(status)).toBe(state);
+      expect(ROW_WORD[rowState(status)]).toBe(word);
+    }
+    expect(Object.values(ROW_WORD).filter((w) => w === "Failed")).toHaveLength(1);
   });
+
+  it("review, not checked and source unavailable are neutral; passed and failed are not", () => {
+    expect(isNeutral(rowState("manual_review"))).toBe(true);
+    expect(isNeutral(rowState("not_checked"))).toBe(true);
+    expect(isNeutral(rowState("source_unavailable"))).toBe(true);
+    expect(isNeutral(rowState("verified"))).toBe(false);
+    expect(isNeutral(rowState("failed"))).toBe(false);
+  });
+
 });

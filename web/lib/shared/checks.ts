@@ -1,5 +1,6 @@
 // Plain-language names for the seven check slots, keyed by the report's check `name`.
 // The report's own `detail` stays available one click away.
+import type { CheckStatus } from "@inquest/core";
 
 export interface CheckCopy {
   /** Row label, sentence case. */
@@ -40,16 +41,33 @@ export function checkCopy(name: string, id: string): CheckCopy {
   return COPY[name] ?? BY_ID[id] ?? { label: id, failed: `${id} failed.` };
 }
 
-/** How a check row reads. `review` is neutral: neither passed nor failed. */
-export type RowState = "passed" | "review" | "failed";
+/**
+ * How a check row reads, one per report status. Only `failed` reads as a failure; `review`,
+ * `not_checked` and `unavailable` are neutral: the check neither passed nor failed.
+ */
+export type RowState = "passed" | "review" | "not_checked" | "unavailable" | "failed";
 
-export const ROW_WORD: Record<RowState, string> = { passed: "Passed", review: "Needs review", failed: "Failed" };
+export const ROW_WORD: Record<RowState, string> = {
+  passed: "Passed",
+  review: "Needs review",
+  not_checked: "Not checked",
+  unavailable: "Source unavailable",
+  failed: "Failed",
+};
 
-export function rowState(status: string): RowState {
-  if (status === "verified") return "passed";
-  if (status === "manual_review") return "review";
-  return "failed";
+const BY_STATUS: Record<CheckStatus, RowState> = {
+  verified: "passed",
+  manual_review: "review",
+  not_checked: "not_checked",
+  source_unavailable: "unavailable",
+  failed: "failed",
+};
+
+export function rowState(status: CheckStatus): RowState {
+  return BY_STATUS[status];
 }
+
+export const isNeutral = (state: RowState): boolean => state !== "passed" && state !== "failed";
 
 export interface CertMismatch {
   certificate: string;

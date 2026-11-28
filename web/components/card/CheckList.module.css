@@ -172,18 +172,19 @@
   }
 }
 
-/* needs review: neutral. No flash, no colour that reads as pass or fail; the word says it. */
-.review {
+/* neutral (needs review, not checked, source unavailable): no flash, no colour that reads as pass
+   or fail; the icon and word say which. */
+.neutral {
   background: rgba(251, 244, 255, 0.06);
   box-shadow: inset 3px 0 0 var(--bloom);
 }
 
-.review .icon,
-.review .word {
+.neutral .icon,
+.neutral .word {
   color: var(--muted);
 }
 
-.review.arrive {
+.neutral.arrive {
   animation: settle 500ms ease-out both;
 }
 
@@ -219,7 +220,7 @@
   .ok.arrive,
   .ok.arrive .icon,
   .bad.arrive,
-  .review.arrive {
+  .neutral.arrive {
     animation: none;
   }
 }
