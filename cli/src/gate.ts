@@ -45,6 +45,10 @@ export const GATE_ERRORS: Readonly<Record<number, string>> = {
   6009: "InvalidAssetId",
   6010: "InvalidConfig",
   6011: "QuorumMismatch",
+  6012: "EnclaveNotRegistered",
+  6013: "EnclaveMeasurementMismatch",
+  6014: "EnclaveExpired",
+  6015: "InvalidEnclave",
 };
 
 export function gateErrorName(code: number): string | undefined {

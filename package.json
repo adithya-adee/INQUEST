@@ -15,7 +15,10 @@
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "secrets": "gitleaks git --redact -v",
     "lint": "eslint publisher cli scripts",
-    "setup-sas": "pnpm --filter @inquest/publisher setup-sas"
+    "setup-sas": "pnpm --filter @inquest/publisher setup-sas",
+    "local:up": "tsx scripts/local-up.ts",
+    "local:down": "tsx scripts/local-down.ts",
+    "local:demo": "tsx scripts/local-demo.ts"
   },
   "packageManager": "pnpm@9.15.0",
   "devDependencies": {
