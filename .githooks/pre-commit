@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# INQUEST pre-commit: secrets scan + format checks on staged changes.
+set -euo pipefail
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks not installed (brew install gitleaks)" >&2
+  exit 1
+fi
+gitleaks git --staged --redact --no-banner -v
+
+staged="$(git diff --cached --name-only --diff-filter=ACM)"
+
+if echo "$staged" | grep -qE '\.rs$' && [ -f Cargo.toml ]; then
+  cargo fmt --all -- --check
+fi
+
+if echo "$staged" | grep -qE '\.(ts|tsx|js|mjs|json)$' && [ -d node_modules ]; then
+  pnpm -s lint
+fi

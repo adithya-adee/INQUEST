@@ -1,0 +1,31 @@
+title = "INQUEST gitleaks config"
+
+[extend]
+useDefault = true
+
+# Solana keypair files: a JSON array of 64 byte values.
+[[rules]]
+id = "solana-keypair-json"
+description = "Solana keypair (64-byte JSON array)"
+regex = '''\[\s*(?:\d{1,3}\s*,\s*){63}\d{1,3}\s*\]'''
+tags = ["solana", "keypair"]
+
+# Base58-encoded Solana secret key (64 bytes ~ 87-88 chars) assigned to a key-ish name.
+[[rules]]
+id = "solana-secret-base58"
+description = "Base58 Solana secret key"
+regex = '''(?i)(?:secret|private|keypair)[\w-]*\s*[:=]\s*["']?([1-9A-HJ-NP-Za-km-z]{86,88})["']?'''
+secretGroup = 1
+tags = ["solana", "keypair"]
+
+[[rules]]
+id = "inquest-api-secrets"
+description = "INQUEST API key / pack secret key with a real value"
+regex = '''(?m)^\s*(?:API_KEY|PACK_SECRET_KEY)\s*=\s*([^\s#]{12,})'''
+secretGroup = 1
+tags = ["inquest"]
+
+[allowlist]
+description = "Example values and fixtures"
+paths = ['''\.env\.example$''', '''^doc/''']
+regexes = ['''change-me''']

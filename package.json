@@ -1,0 +1,13 @@
+{
+  "name": "inquest",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "test": "pnpm -r --if-present test",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "secrets": "gitleaks git --redact -v"
+  }
+}

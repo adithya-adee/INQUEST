@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# INQUEST commit-msg: no AI co-author trailers; concise subject line.
+set -euo pipefail
+msg_file="$1"
+body="$(grep -v '^#' "$msg_file")"
+
+if echo "$body" | grep -qiE '^co-authored-by:.*(claude|anthropic|noreply@anthropic\.com)'; then
+  echo "commit-msg: remove the Claude Co-Authored-By trailer (project rule)." >&2
+  exit 1
+fi
+if echo "$body" | grep -qiE 'generated with \[?claude'; then
+  echo "commit-msg: remove 'Generated with Claude' attribution (project rule)." >&2
+  exit 1
+fi
+
+subject="$(echo "$body" | sed -n '/./{p;q;}')"
+if [ -z "$subject" ]; then
+  echo "commit-msg: empty commit message." >&2; exit 1
+fi
+if [ "${#subject}" -gt 72 ]; then
+  echo "commit-msg: subject is ${#subject} chars; keep it <= 72." >&2; exit 1
+fi
