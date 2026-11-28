@@ -13,7 +13,7 @@
     "@inquest/core": "workspace:*",
     "fastify": "5.12.8",
     "pdf-lib": "^1.17.1",
-    "unpdf": "^0.12.1",
+    "unpdf": "^1.9.1",
     "yaml": "^2.6.0"
   },
   "devDependencies": {
