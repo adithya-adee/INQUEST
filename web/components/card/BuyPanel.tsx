@@ -13,8 +13,8 @@ export type BuyState =
   | { kind: "result"; result: GateView }
   | { kind: "error"; message: string };
 
-function Tx({ signature, simulated, failed }: { signature: string | null; simulated: boolean; failed: boolean }) {
-  if (simulated || !signature) {
+function Tx({ signature, simulated, failed, explorer }: { signature: string | null; simulated: boolean; failed: boolean; explorer: string }) {
+  if (simulated) {
     return (
       <p className={s.tx}>
         <Simulated />
@@ -22,9 +22,10 @@ function Tx({ signature, simulated, failed }: { signature: string | null; simula
       </p>
     );
   }
+  if (!signature) return <p className={s.tx}>Refused before sending, so there is no transaction.</p>;
   return (
     <p className={s.tx}>
-      <a href={explorerTx(signature)} target="_blank" rel="noreferrer" className={s.link}>
+      <a href={explorerTx(signature, explorer)} target="_blank" rel="noreferrer" className={s.link}>
         {failed ? "Failed transaction" : "Transaction"} <code>{shortAddr(signature, 8)}</code>
         <ExternalIcon />
         <span className="sr-only">(Solana Explorer, devnet, opens in a new tab)</span>
@@ -33,7 +34,7 @@ function Tx({ signature, simulated, failed }: { signature: string | null; simula
   );
 }
 
-export function BuyPanel({ state, simulated }: { state: BuyState; simulated: boolean }) {
+export function BuyPanel({ state, simulated, explorer }: { state: BuyState; simulated: boolean; explorer: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (state.kind !== "result" && state.kind !== "error") return;
@@ -56,7 +57,7 @@ export function BuyPanel({ state, simulated }: { state: BuyState; simulated: boo
           <p className={s.body}>
             <code>require_verified</code> passed for <code>{state.result.assetId}</code>.
           </p>
-          <Tx signature={state.result.signature} simulated={simulated} failed={false} />
+          <Tx signature={state.result.signature} simulated={simulated} explorer={explorer} failed={false} />
         </div>
       )}
       {state.kind === "result" && !state.result.ok && (
@@ -76,13 +77,13 @@ export function BuyPanel({ state, simulated }: { state: BuyState; simulated: boo
             {simulated ? (
               <code title={state.result.program}>{shortAddr(state.result.program)}</code>
             ) : (
-              <a href={explorerAddress(state.result.program)} target="_blank" rel="noreferrer" className={s.link}>
+              <a href={explorerAddress(state.result.program, explorer)} target="_blank" rel="noreferrer" className={s.link}>
                 <code>{shortAddr(state.result.program)}</code>
                 <ExternalIcon />
               </a>
             )}
           </p>
-          <Tx signature={state.result.signature} simulated={simulated} failed />
+          <Tx signature={state.result.signature} simulated={simulated} explorer={explorer} failed />
         </div>
       )}
     </div>

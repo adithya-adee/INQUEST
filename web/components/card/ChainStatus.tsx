@@ -18,7 +18,7 @@ const ATTESTED: Record<string, string> = {
   unchanged: "Attestation already current",
 };
 
-function Proof({ address, signatures, simulated }: { address: string; signatures: string[]; simulated: boolean }) {
+function Proof({ address, signatures, simulated, explorer }: { address: string; signatures: string[]; simulated: boolean; explorer: string }) {
   if (simulated) {
     return (
       <p className={s.proof}>
@@ -31,13 +31,13 @@ function Proof({ address, signatures, simulated }: { address: string; signatures
   const sig = signatures[0];
   return (
     <p className={s.proof}>
-      <a href={explorerAddress(address)} target="_blank" rel="noreferrer" className={s.link}>
+      <a href={explorerAddress(address, explorer)} target="_blank" rel="noreferrer" className={s.link}>
         <code>{shortAddr(address)}</code>
         <ExternalIcon />
         <span className="sr-only">(attestation on Solana Explorer, opens in a new tab)</span>
       </a>
       {sig && (
-        <a href={explorerTx(sig)} target="_blank" rel="noreferrer" className={s.link}>
+        <a href={explorerTx(sig, explorer)} target="_blank" rel="noreferrer" className={s.link}>
           Transaction <ExternalIcon />
         </a>
       )}
@@ -45,7 +45,7 @@ function Proof({ address, signatures, simulated }: { address: string; signatures
   );
 }
 
-export function ChainStatus({ state, simulated }: { state: ChainStatusState; simulated: boolean }) {
+export function ChainStatus({ state, simulated, explorer }: { state: ChainStatusState; simulated: boolean; explorer: string }) {
   switch (state.kind) {
     case "publishing":
       return <p className={s.line}>{simulated ? "Publishing the attestation (simulated)…" : "Publishing the attestation…"}</p>;
@@ -56,7 +56,7 @@ export function ChainStatus({ state, simulated }: { state: ChainStatusState; sim
             <CheckIcon className={s.icon} />
             <strong>{state.action ? ATTESTED[state.action] : "Attested on Solana"}</strong>
           </p>
-          <Proof address={state.address} signatures={state.signatures} simulated={simulated} />
+          <Proof address={state.address} signatures={state.signatures} simulated={simulated} explorer={explorer} />
         </div>
       );
     case "revoked":
@@ -66,7 +66,7 @@ export function ChainStatus({ state, simulated }: { state: ChainStatusState; sim
             <BlockedIcon className={s.icon} />
             <strong>Attestation revoked. The failed report closed it.</strong>
           </p>
-          <Proof address={state.address} signatures={state.signatures} simulated={simulated} />
+          <Proof address={state.address} signatures={state.signatures} simulated={simulated} explorer={explorer} />
         </div>
       );
     case "not_published":

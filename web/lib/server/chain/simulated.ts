@@ -11,11 +11,9 @@ import {
   decodeAttestationAccount,
   decodeAttestationData,
   deriveWith,
-  fetchReport,
   isValidAssetId,
   reconcile,
   schemaAddress,
-  toHex,
   type AttestationFields,
   type PublisherContext,
 } from "@inquest/publisher";
@@ -24,6 +22,8 @@ import type { AttestationView, GateView, PublishView } from "@/lib/shared/chain-
 import type { WebConfig } from "../config";
 import type { ChainAdapter } from "./adapter";
 import { SimulatedSas } from "./sim-sas";
+import { pullReport } from "./report";
+import { attestationView } from "./view";
 
 /** Gate config the simulation enforces; matches the demo's init_config. */
 export const SIM_GATE_CONFIG = {
@@ -32,8 +32,6 @@ export const SIM_GATE_CONFIG = {
   maxAgeSecs: 90 * 24 * 3600,
   maxFutureSkewSecs: 300,
 } as const;
-
-const OVERALL = { 1: "PASS", 2: "FAIL", 3: "REVIEW" } as const;
 
 export class GateFailure extends Error {
   constructor(readonly code: number) {
@@ -106,11 +104,7 @@ export class SimulatedAdapter implements ChainAdapter {
   ) {}
 
   async publish(packId: string): Promise<PublishView> {
-    const report = await fetchReport(packId, {
-      baseUrl: this.cfg.evidenceApiUrl,
-      apiKey: this.cfg.apiKey,
-      fetch: this.fetchImpl,
-    });
+    const report = await pullReport(this.cfg, packId, this.fetchImpl);
     const r = await reconcile(report, await simContext(), this.sas);
     return { mode: this.mode, assetId: r.asset_id, action: r.action, attestation: r.attestation, signatures: [] };
   }
@@ -119,24 +113,7 @@ export class SimulatedAdapter implements ChainAdapter {
     const ctx = await simContext();
     const d = await deriveWith(assetId, ctx.credential, ctx.schema, ctx.gate);
     const acc = await this.sas.getAccount(d.attestation);
-    if (!acc) return null;
-    const h = decodeAttestationAccount(acc.data);
-    const f = decodeAttestationData(h.data);
-    return {
-      mode: this.mode,
-      assetId: f.asset_id,
-      address: d.attestation,
-      overall: OVERALL[f.overall as 1 | 2 | 3] ?? "REVIEW",
-      tier: f.tier,
-      checksBitmap: f.checks_bitmap,
-      navTotalMinor: f.nav_total_minor.toString(),
-      navCurrency: f.nav_currency,
-      asOf: Number(f.as_of),
-      expiry: Number(h.expiry),
-      evidenceRoot: toHex(f.evidence_root),
-      inputsHash: toHex(f.inputs_hash),
-      codeHash: f.code_hash,
-    };
+    return acc ? attestationView(this.mode, d.attestation, acc) : null;
   }
 
   async checkGate(assetId: string): Promise<GateView> {

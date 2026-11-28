@@ -5,9 +5,6 @@ export class BadRequest extends Error {}
 
 export const PACK_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 
-const API_DOWN =
-  "The evidence API isn't running. Start it with `pnpm --filter @inquest/evidence-api start`, then try again.";
-
 /** Run a handler and turn failures into `{ error, message }` JSON the UI can show as-is. */
 export async function handle(fn: () => Promise<unknown>): Promise<Response> {
   try {
@@ -18,9 +15,6 @@ export async function handle(fn: () => Promise<unknown>): Promise<Response> {
       return Response.json({ error: e.code, message: e.message }, { status: e.status >= 500 ? 502 : e.status });
     }
     const message = e instanceof Error ? e.message : String(e);
-    if (/fetch failed|ECONNREFUSED/.test(message)) {
-      return Response.json({ error: "api_unreachable", message: API_DOWN }, { status: 502 });
-    }
     console.error(e);
     return Response.json({ error: "internal", message }, { status: 500 });
   }

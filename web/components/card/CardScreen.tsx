@@ -56,11 +56,14 @@ export function CardScreen({
   card,
   mode,
   initialAttestation,
+  explorer,
 }: {
   asset: Asset;
   card: CardFace;
   mode: ChainMode;
   initialAttestation: AttestationView | null;
+  /** Solana Explorer query for links (devnet or a local validator). */
+  explorer: string;
 }) {
   const simulated = mode === "simulated";
   const [scenario, setScenario] = useState(asset.scenarios[0]?.key ?? "clean");
@@ -218,11 +221,11 @@ export function CardScreen({
               On Solana
             </h2>
           </div>
-          <ChainStatus state={chainState} simulated={simulated} />
+          <ChainStatus state={chainState} simulated={simulated} explorer={explorer} />
           <button type="button" className={s.primary} onClick={() => void buyShare()} disabled={buy.kind === "pending" || busy || chainBusy}>
             {buy.kind === "pending" ? "Buying…" : "Buy share"}
           </button>
-          <BuyPanel state={buy} simulated={simulated} />
+          <BuyPanel state={buy} simulated={simulated} explorer={explorer} />
         </section>
       </div>
     </div>

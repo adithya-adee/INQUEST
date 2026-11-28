@@ -24,5 +24,6 @@ export function shortAddr(a: string, keep = 6): string {
   return a.length <= keep * 2 + 1 ? a : `${a.slice(0, keep)}…${a.slice(-keep)}`;
 }
 
-export const explorerAddress = (a: string) => `https://explorer.solana.com/address/${a}?cluster=devnet`;
-export const explorerTx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
+/** `query` comes from the server (explorerQuery): devnet, or a local validator's URL. */
+export const explorerAddress = (a: string, query = "cluster=devnet") => `https://explorer.solana.com/address/${a}?${query}`;
+export const explorerTx = (sig: string, query = "cluster=devnet") => `https://explorer.solana.com/tx/${sig}?${query}`;

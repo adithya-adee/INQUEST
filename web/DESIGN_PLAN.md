@@ -230,7 +230,7 @@ interface ChainAdapter {
   - checkGate = `requireVerifiedIx` (from `@inquest/cli`) + `configPda`, signed by the caller key and
     sent with `buildSignedTransaction`; a failure is mapped with `extractCustomErrorCode` +
     `gateErrorName`.
-- Mode is chosen by `INQUEST_CHAIN=simulated|devnet` (default simulated); the API key, keypairs and
+- Mode is chosen by `CHAIN_MODE=simulated|devnet` (default simulated); the API key, keypairs and
   RPC stay server-side.
 
 ## 8. Self-review against generic defaults, and what changed

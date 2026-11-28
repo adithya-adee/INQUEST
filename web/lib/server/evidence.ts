@@ -23,7 +23,7 @@ export interface InspectResult {
 
 export type ProofResponse = MerkleProof & { pack_id: string; record_id: string };
 
-const NOT_RUNNING = (url: string) =>
+export const apiUnreachable = (url: string) =>
   new EvidenceApiError(
     `The evidence API isn't running at ${url}. Start it with \`pnpm --filter @inquest/evidence-api start\`, then try again.`,
     503,
@@ -35,7 +35,7 @@ async function call(cfg: WebConfig, path: string, init: RequestInit = {}): Promi
   try {
     res = await fetch(`${cfg.evidenceApiUrl}${path}`, { ...init, cache: "no-store", redirect: "error" });
   } catch {
-    throw NOT_RUNNING(cfg.evidenceApiUrl);
+    throw apiUnreachable(cfg.evidenceApiUrl);
   }
   const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
   if (!res.ok) {

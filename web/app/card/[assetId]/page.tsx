@@ -4,6 +4,7 @@ import { Header } from "@/components/Header";
 import { CARDS } from "@/lib/shared/cards";
 import { assetById } from "@/lib/shared/catalog";
 import { chain } from "@/lib/server/chain";
+import { explorerQuery } from "@/lib/server/config";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export default async function CardPage({ params }: { params: Promise<{ assetId: 
     <>
       <Header back={{ href: "/", label: "All cards" }} />
       <main>
-        <CardScreen asset={asset} card={card} mode={adapter.mode} initialAttestation={attestation} />
+        <CardScreen asset={asset} card={card} mode={adapter.mode} initialAttestation={attestation} explorer={explorerQuery()} />
       </main>
     </>
   );
