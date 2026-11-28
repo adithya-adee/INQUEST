@@ -72,7 +72,7 @@ export function CheckList({
               <li key={id} className={`${s.row} ${s.pending}`}>
                 <PendingIcon className={s.icon} />
                 <span className={s.label}>{copy.label}</span>
-                <span className={s.word}>{report ? "" : "Not checked"}</span>
+                <span className={s.word}>{report ? "" : "Waiting"}</span>
               </li>
             );
           }

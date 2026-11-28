@@ -89,7 +89,7 @@ screen before moving on.
 | Time | Screen | Do | Expect |
 |---|---|---|---|
 | 0:00 | Collection `/` | Move the pointer over Cindermaw. | The holo foil follows the pointer. Both cards "Not inspected yet". |
-| 0:15 | | Click **Inspect card** under Cindermaw. | Card screen; seven checks listed as "Not checked". |
+| 0:15 | | Click **Inspect card** under Cindermaw. | Card screen; seven checks listed as "Waiting". |
 | 0:25 | Card | Leave **As listed** selected. Click **Inspect card**. | The scan line steps down the slab; checks pass one by one (350 ms each); "Checked in N ms" shows the API's real time. |
 | 0:35 | | Wait. | **Verified**, NAV $48,000.00, $120.00 per share, tier 3. The seal presses onto the slab. "Attestation created" under On Solana. |
 | 0:50 | | Click **Buy share**. | **Purchase allowed by Solana**, `require_verified` passed. Chain mode: transaction link. |

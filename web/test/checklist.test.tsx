@@ -13,6 +13,13 @@ const ROW_WORD_BY_STATUS: Record<string, string> = { manual_review: "Needs revie
 const rows = (html: string) => html.match(/<li /g)?.length ?? 0;
 
 describe("CheckList", () => {
+  it("before a run, the seven empty rows say Waiting, not Not checked", () => {
+    const html = renderToStaticMarkup(<CheckList report={null} revealed={0} running={false} runMs={null} />);
+    expect(rows(html)).toBe(7);
+    expect(html.match(/Waiting/g)).toHaveLength(7);
+    expect(html).not.toContain("Not checked");
+  });
+
   it("a report without C08 shows the seven checks and no signature row", () => {
     const html = render(PASS);
     expect(rows(html)).toBe(7);
