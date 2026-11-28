@@ -1,0 +1,7 @@
+{
+  "note": "Committed report fixtures: source pack, file, expected verdict. pack_id pk_fixture, pack_secret 32 bytes of 0x07. Read by evidence-api make-reports and validate-fixtures.",
+  "fixtures": [
+    { "pack": "packs/clean", "file": "report_pass.json", "overall": "PASS" },
+    { "pack": "packs/tampered_owner", "file": "report_fail_c02.json", "overall": "FAIL" }
+  ]
+}

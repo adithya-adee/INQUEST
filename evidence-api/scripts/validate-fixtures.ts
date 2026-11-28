@@ -11,13 +11,14 @@ import { fileURLToPath } from "node:url";
 import { Report, buildTree, hex, reportJsonSchema, verifyProof } from "@inquest/core";
 import { loadPackDir } from "../src/ingest.js";
 import { runPipeline } from "../src/pipeline.js";
+import { FIXTURE_OPTS, REPORT_FIXTURES } from "./report-fixtures.js";
 
 const FIX = new URL("../../fixtures/", import.meta.url);
 const read = async (p: string) => JSON.parse(await readFile(new URL(p, FIX), "utf8"));
 const problems: string[] = [];
 const ok = (msg: string) => console.log(`ok   ${msg}`);
 
-for (const [variant, file, overall] of [["clean", "report_pass.json", "PASS"], ["tampered_owner", "report_fail_c02.json", "FAIL"]]) {
+for (const { pack: packPath, file, overall } of REPORT_FIXTURES) {
   const parsed = Report.safeParse(await read(file));
   if (!parsed.success) {
     problems.push(`${file}: not a valid Report: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
@@ -26,8 +27,8 @@ for (const [variant, file, overall] of [["clean", "report_pass.json", "PASS"], [
   const fixture = parsed.data;
   if (fixture.overall !== overall) problems.push(`${file}: overall is ${fixture.overall}, expected ${overall}`);
   if (!/^[0-9a-f]{40}$/.test(fixture.code_hash)) problems.push(`${file}: code_hash ${fixture.code_hash} is not a full commit`);
-  const pack = await loadPackDir(fileURLToPath(new URL(`packs/${variant}`, FIX)));
-  const fresh = runPipeline(pack, { packId: "pk_fixture", packSecret: Buffer.alloc(32, 7), codeHash: fixture.code_hash }).report;
+  const pack = await loadPackDir(fileURLToPath(new URL(packPath, FIX)));
+  const fresh = runPipeline(pack, { ...FIXTURE_OPTS, codeHash: fixture.code_hash }).report;
   if (!isDeepStrictEqual(JSON.parse(JSON.stringify(fresh)), JSON.parse(JSON.stringify(fixture)))) {
     const diff = Object.keys(fresh).filter((k) => !isDeepStrictEqual((fresh as any)[k], (fixture as any)[k]));
     problems.push(`${file}: stale, differs from the pipeline in ${diff.join(", ")}; commit the code, then run pnpm fixtures`);
