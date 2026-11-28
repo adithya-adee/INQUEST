@@ -54,11 +54,14 @@ sponsor ── POST /packs (manifest + PDFs) ──► enclave ─┬─ evidenc
     leak either. Writes are atomic, and reads decrypt in memory only.
   - `pack_secret` exists only inside the sealed pack. The enclave has no
     `PACK_SECRET_KEY`.
-- **Simulator caveat:** with the dstack simulator, `GetKey` comes from the
-  simulator's fixed app keys (`sdk/simulator/appkeys.json`). The storage key
-  is then reproducible by anyone with the simulator and **not
-  hardware-protected**. Local sealed data is a functional demo, not
-  confidentiality.
+- **Simulator caveat:** with the dstack simulator, `GetKey` is HKDF-SHA256
+  over the `k256_key` in the simulator's `appkeys.json`. By default that is
+  upstream's public `sdk/simulator/appkeys.json`, so the storage key **and the
+  signing key** are reproducible by anyone with the simulator (signer
+  `3uo1GCPb…9g7B`). Fine for localnet and tests; never register that key on a
+  public cluster. With private app keys (`ENCLAVE_APPKEYS`, below) the keys
+  are as secret as that file, still **not hardware-protected**. Local sealed
+  data is a functional demo, not confidentiality.
 - **Phala Cloud:** `GetKey` is derived by the dstack KMS from the app identity.
   A new build (new compose hash) gets a different key, so it cannot read the old
   sealed packs unless the KMS policy allows key migration for that app. Plan
@@ -133,6 +136,37 @@ enclave/scripts/simulator.sh stop                # stops both
 
 On Linux, `DSTACK_SIM_NATIVE=1 enclave/scripts/simulator.sh build|start` runs
 the simulator natively on a unix socket (`.dstack/run/dstack.sock`).
+
+**Private app keys and a persistent dev PKI** (required before the enclave key
+signs anything on a public cluster, see [docs/devnet.md](../docs/devnet.md#enclave-on-devnet)):
+
+```bash
+pnpm enclave:appkeys --out ~/.config/inquest/enclave-appkeys.json   # once; 0600, refuses to overwrite
+ENCLAVE_APPKEYS=~/.config/inquest/enclave-appkeys.json \
+ENCLAVE_DEV_PKI_DIR=~/.config/inquest/dev-pki \
+  enclave/scripts/simulator.sh start --devnet
+```
+
+- `pnpm enclave:appkeys` writes a fresh `appkeys.json` in dstack's `AppKeys`
+  format (KeyProvider `None`): random `disk_crypt_key` / `env_crypt_key`, a
+  fresh secp256k1 `k256_key` (the root every `GetKey` derives from), a fresh
+  self-signed P-256 CA in `ca_cert` + `key_provider.None.key`, and a zero
+  `k256_signature` (there is no KMS to sign it; dstack only echoes it in
+  `GetKey`'s signature chain, which INQUEST does not use). It prints the enclave
+  pubkey the file yields, never key bytes.
+- `ENCLAVE_APPKEYS` makes `simulator.sh start` copy that file into `.dstack/run`
+  (mode 0600) instead of upstream's. `--devnet` refuses to start without it, with
+  upstream's public keys (same `k256_key`, or the known public signer), or with
+  `ENCLAVE_DEV_PKI_DIR` unset or inside the repo. The checks run before the
+  previous instance is stopped. Without `--devnet` (localnet, tests, CI) the
+  default stays upstream's keys.
+- Same file, same key: the enclave key is re-derived on every start, so it is
+  stable across simulator and enclave restarts. Back the file and the dev PKI
+  directory up; losing the app keys means a new enclave key, and a regenerated
+  dev PKI means a new root fingerprint (`devnet:setup --rotate` re-registers).
+- `DSTACK_SIM_CONTAINER` renames the Docker container, so a second simulator can
+  run from another checkout beside a first one on other ports (`DSTACK_SIM_PORT`,
+  `ENCLAVE_QE_PORT`; `.dstack/run` and the QE pid file are per checkout).
 
 Before `/publish` can create attestations the enclave pubkey (`GET
 /attestation` → `pubkey`) must be funded (it pays fees) and be an authorized
