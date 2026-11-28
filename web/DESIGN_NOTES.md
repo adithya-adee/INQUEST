@@ -116,7 +116,7 @@ Card screen, after the choice:
   chip: the largest, boldest element in the blocked state. "Not verified" stepped down to 31px.
 - The blocked panel heading now explains what happened (`blockedHeadline`: revoked, never published,
   expired, stale, wrong asset, checks not passed, wrong issuer...) and never repeats the stamp. Tests
-  in `test/copy.test.ts`; the shoot script and docs/DEMO.md updated from the old text.
+  in `test/copy.test.ts`; the shoot script and docs/web-demo.md updated from the old text.
 - Drake recoloured to jewel tones (ruby, sapphire, emerald, amethyst, topaz, gold). The foil was
   washing it to pastel pink: strength 0.28 on the card screen, 0.45 on the collection.
 - The next action is the only mint button: Inspect until the seal is on, then Buy (with one invitation

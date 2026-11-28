@@ -24,7 +24,7 @@ packages/core/   shared: zod report contract, canonical JSON, Merkle, hashes   (
 evidence-api/    Fastify API, checks C01-C07, NAV, replay CLI, tests            (Engineer A)
 fixtures/        packs.yaml, generated packs (packs/ real estate, collectibles/), report fixtures,
                  JSON Schema, vectors
-docs/            evidence-api.md: API reference for the Solana layer; DEMO.md: recording runbook
+docs/            evidence-api.md: API reference for the Solana layer; demo.md: local stack; web-demo.md: web demo runbook
 programs/ tests/gate/ publisher/ cli/   Solana layer                            (Engineer B)
 scripts/         setup-sas, local demo stack (local:up, local:demo, local:down)
 web/             Next.js demo frontend: collection, card, auditor, property     (shared)
@@ -159,7 +159,7 @@ restart the web server. Publishing then sends real SAS transactions, and a refus
 failed `require_verified` transaction linked on Solana Explorer. It needs the gate deployed and
 configured, the SAS credential and schema, and funded publisher and caller keypairs.
 
-Recording the video: **[docs/DEMO.md](docs/DEMO.md)** (start order, reset, click path, gotchas).
+Recording the video: **[docs/web-demo.md](docs/web-demo.md)** (start order, reset, click path, gotchas).
 
 ```sh
 pnpm --filter @inquest/web test       # chain adapters (simulated + fake devnet cluster), proof walk, reset
