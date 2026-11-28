@@ -1,5 +1,8 @@
-// Devnet (real) chain adapter, wrapping Engineer B's exports:
-//   publish        = fetchReport + reconcile, sent as one transaction signed by the publisher
+// Real chain adapter (CHAIN_MODE=chain): a local validator or devnet, picked by RPC_URL.
+// Wraps Engineer B's exports:
+//   publish        = PUBLISH_MODE=direct: fetchReport + reconcile, sent as one transaction signed
+//                    by the publisher; PUBLISH_MODE=enclave: the enclave's POST /publish
+//                    (enclave.ts), which pulls the report and signs with the enclave key
 //   getAttestation = deriveWith + account read + decodeAttestationAccount/Data
 //   checkGate      = requireVerifiedIx + configPda, signed by the caller with
 //                    buildSignedTransaction and sent with skipPreflight, so a refused purchase
@@ -27,17 +30,20 @@ import {
 } from "@inquest/publisher";
 import { extractCustomErrorCode, gateErrorName, requireVerifiedIx } from "@inquest/cli";
 import type { AttestationView, GateView, PublishView } from "@/lib/shared/chain-types";
-import type { DevnetSettings, WebConfig } from "../config";
+import type { ChainSettings, Cluster, EnclaveSettings, WebConfig } from "../config";
 import type { ChainAdapter } from "./adapter";
-import type { DevnetRpc, SignatureStatus } from "./rpc";
+import type { ChainRpc, SignatureStatus } from "./rpc";
+import { enclavePublish } from "./enclave";
 import { pullReport } from "./report";
 import { attestationView } from "./view";
 
-export interface DevnetDeps {
-  rpc: DevnetRpc;
+export interface RealChainDeps {
+  rpc: ChainRpc;
   /** Loaded lazily so the server starts without keypairs; only publish/buy need them. */
   publisher: () => Promise<TransactionSigner>;
   caller: () => Promise<TransactionSigner>;
+  /** Set with PUBLISH_MODE=enclave: publish goes to the enclave and PUBLISHER_KEYPAIR is never loaded. */
+  enclave?: EnclaveSettings;
   fetch?: typeof fetch;
   /** Confirmation polling; tests shorten these. */
   pollMs?: number;
@@ -50,17 +56,19 @@ const show = (v: unknown) => JSON.stringify(v, (_k, x: unknown) => (typeof x ===
 
 export class ConfirmTimeout extends Error {}
 
-export class DevnetAdapter implements ChainAdapter {
-  readonly mode = "devnet" as const;
+export class RealChainAdapter implements ChainAdapter {
+  readonly mode = "chain" as const;
+  readonly network: Cluster;
   private readonly credential: Address;
   private readonly schema: Address;
   private readonly gate: Address;
 
   constructor(
     private readonly cfg: WebConfig,
-    settings: DevnetSettings,
-    private readonly deps: DevnetDeps,
+    settings: ChainSettings,
+    private readonly deps: RealChainDeps,
   ) {
+    this.network = settings.cluster;
     this.credential = address(settings.credential);
     this.schema = address(settings.schema);
     this.gate = settings.gate ? address(settings.gate) : GATE_PROGRAM_ID;
@@ -93,6 +101,15 @@ export class DevnetAdapter implements ChainAdapter {
   }
 
   async publish(packId: string): Promise<PublishView> {
+    if (this.deps.enclave) {
+      const r = await enclavePublish(this.deps.enclave, packId, this.deps.fetch);
+      return { mode: this.mode, ...r };
+    }
+    return this.publishDirect(packId);
+  }
+
+  /** PUBLISH_MODE=direct: this server pulls the report and signs with PUBLISHER_KEYPAIR. */
+  private async publishDirect(packId: string): Promise<PublishView> {
     const report = await pullReport(this.cfg, packId, this.deps.fetch);
     const publisher = await this.deps.publisher();
     const client: ChainClient = {

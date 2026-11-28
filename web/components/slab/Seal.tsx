@@ -1,11 +1,12 @@
 // The stamp that sits on the slab label. "verified" is a filled Verdigris seal; "revoked" is an
 // outlined Stamp red mark. Both carry words, not just colour.
 import { useId } from "react";
+import type { Network } from "@/lib/shared/chain-types";
 
-export function VerifiedSeal({ tier, simulated }: { tier: number; simulated: boolean }) {
+export function VerifiedSeal({ tier, network }: { tier: number; network: Network }) {
   const id = useId().replace(/:/g, "");
   return (
-    <svg viewBox="0 0 120 120" width="100%" height="100%" role="img" aria-label={`Verified on Solana, tier ${tier}${simulated ? ", simulated" : ""}`}>
+    <svg viewBox="0 0 120 120" width="100%" height="100%" role="img" aria-label={`Verified on Solana, tier ${tier}, ${network}`}>
       <defs>
         <path id={`${id}-top`} d="M 14 60 A 46 46 0 0 1 106 60" />
         <path id={`${id}-bot`} d="M 15 60 A 45 45 0 0 0 105 60" />
@@ -20,7 +21,7 @@ export function VerifiedSeal({ tier, simulated }: { tier: number; simulated: boo
       </text>
       <text fill="#1f0d26" fontSize="9" fontWeight="700" letterSpacing="1.2" style={{ fontFamily: "var(--sans)", fontWeight: 800 }}>
         <textPath href={`#${id}-bot`} startOffset="50%" textAnchor="middle" dominantBaseline="hanging">
-          {simulated ? `TIER ${tier}  SIMULATED` : `TIER ${tier}  DEVNET`}
+          {`TIER ${tier}  ${network.toUpperCase()}`}
         </textPath>
       </text>
       <path d="M46 61l9.5 9.5L75 51" fill="none" stroke="#9ff2cf" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />

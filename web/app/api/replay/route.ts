@@ -1,7 +1,8 @@
 // Replay pack: re-run the pipeline on the current pack's files with its pack_secret (both held
 // server-side) and compare field by field with what is attested on chain. Uses evidence-api's
 // replay(); the attestation comes from the chain adapter in simulated mode and from
-// evidence-api's DevnetSource (main's, from #4) in devnet mode, fed the web's own chain settings.
+// evidence-api's DevnetSource (main's, from #4) in chain mode, fed the web's own chain settings
+// (it reads any RPC, so localnet works too).
 import { resolve } from "node:path";
 import { realGit } from "@inquest/evidence-api/src/config";
 import { DevnetSource } from "@inquest/evidence-api/src/replay/devnet";
@@ -9,7 +10,7 @@ import { replay } from "@inquest/evidence-api/src/replay/replay";
 import { SourceError, type AttestationSource } from "@inquest/evidence-api/src/replay/source";
 import { assetById } from "@/lib/shared/catalog";
 import { chain } from "@/lib/server/chain";
-import { devnetSettings, webConfig } from "@/lib/server/config";
+import { chainSettings, webConfig } from "@/lib/server/config";
 import { packDirPath } from "@/lib/server/evidence";
 import { BadRequest, handle, jsonBody, str } from "@/lib/server/http";
 import { packs } from "@/lib/server/state";
@@ -37,7 +38,7 @@ const simulatedSource: AttestationSource = {
 
 /** evidence-api's DevnetSource, reading the same RPC, credential and schema as the chain adapter. */
 function chainSource(): AttestationSource {
-  const s = devnetSettings();
+  const s = chainSettings();
   return new DevnetSource({
     env: { NODE_ENV: process.env.NODE_ENV, RPC_URL: s.rpcUrl, SAS_CREDENTIAL: s.credential, SAS_SCHEMA: s.schema },
   });

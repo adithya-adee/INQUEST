@@ -9,7 +9,7 @@ import type { Report } from "@inquest/core";
 import type { Asset } from "@/lib/shared/catalog";
 import type { CardFace } from "@/lib/shared/cards";
 import type { PlotFace } from "@/lib/shared/property";
-import type { AttestationView, ChainMode, GateView, PublishAction, PublishView } from "@/lib/shared/chain-types";
+import type { AttestationView, ChainMode, GateView, Network, PublishAction, PublishView } from "@/lib/shared/chain-types";
 import { certMismatch } from "@/lib/shared/checks";
 import { money } from "@/lib/shared/format";
 import { BlockedIcon } from "../icons";
@@ -89,12 +89,15 @@ export function CardScreen({
   asset,
   subject,
   mode,
+  network,
   initialAttestation,
   explorer,
 }: {
   asset: Asset;
   subject: Subject;
   mode: ChainMode;
+  /** simulated, localnet or devnet: shown on the seal. */
+  network: Network;
   initialAttestation: AttestationView | null;
   /** Solana Explorer query for links (devnet or a local validator). */
   explorer: string;
@@ -107,7 +110,7 @@ export function CardScreen({
   const [revealed, setRevealed] = useState(0);
   const [scan, setScan] = useState<ScanState>({ band: null, bands: 7, failed: false });
   const [seal, setSeal] = useState<SealState>(
-    initialAttestation?.overall === "PASS" ? { kind: "verified", tier: initialAttestation.tier, simulated } : { kind: "none" },
+    initialAttestation?.overall === "PASS" ? { kind: "verified", tier: initialAttestation.tier, network } : { kind: "none" },
   );
   const [chainState, setChainState] = useState<ChainStatusState>(
     initialAttestation ? { kind: "attested", action: null, address: initialAttestation.address, signatures: [] } : { kind: "none" },
@@ -127,14 +130,14 @@ export function CardScreen({
       const motion = !reducedMotion();
       if (VERIFIED_ACTIONS.includes(pub.action)) {
         const already = sealRef.current.kind === "verified";
-        if (!(already && pub.action === "unchanged")) setSeal({ kind: "verified", tier: rep.tier, simulated, fresh: true });
+        if (!(already && pub.action === "unchanged")) setSeal({ kind: "verified", tier: rep.tier, network, fresh: true });
         setChainState({ kind: "attested", action: pub.action, address: pub.attestation, signatures: pub.signatures });
         return;
       }
       if (pub.action === "revoke") {
         const cur = sealRef.current;
         if (cur.kind === "verified" && motion) {
-          setSeal({ kind: "lifting", tier: cur.tier, simulated: cur.simulated });
+          setSeal({ kind: "lifting", tier: cur.tier, network: cur.network });
           await sleep(LIFT_MS);
           if (run !== runId.current) return;
         }
@@ -145,7 +148,7 @@ export function CardScreen({
       // noop: a non-PASS report and nothing on chain to close.
       setChainState({ kind: "not_published", address: pub.attestation });
     },
-    [simulated],
+    [network],
   );
 
   const inspect = useCallback(

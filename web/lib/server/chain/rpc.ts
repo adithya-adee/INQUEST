@@ -1,4 +1,4 @@
-// The only RPC surface the devnet adapter uses. Small on purpose, so tests can fake it.
+// The only RPC surface the real chain adapter uses. Small on purpose, so tests can fake it.
 // The real implementation is @solana/kit over HTTP JSON-RPC (no websockets: confirmation
 // is polled, which also works for transactions sent with skipPreflight).
 import "server-only";
@@ -17,7 +17,7 @@ export interface SignatureStatus {
   confirmationStatus: "processed" | "confirmed" | "finalized" | null;
 }
 
-export interface DevnetRpc {
+export interface ChainRpc {
   getAccount(address: Address): Promise<ChainAccount | null>;
   latestBlockhash(): Promise<Lifetime>;
   send(wire: Base64EncodedWireTransaction, opts: { skipPreflight: boolean }): Promise<Signature>;
@@ -28,7 +28,7 @@ export interface DevnetRpc {
 /** The RPC itself failed (unreachable, rate-limited, rejected the request). */
 export class RpcError extends Error {}
 
-export function kitRpc(rpcUrl: string): DevnetRpc {
+export function kitRpc(rpcUrl: string): ChainRpc {
   assertNotMainnet(rpcUrl);
   const rpc = createSolanaRpc(rpcUrl);
 

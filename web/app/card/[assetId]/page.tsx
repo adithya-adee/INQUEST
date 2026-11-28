@@ -19,7 +19,7 @@ export default async function CardPage({ params }: { params: Promise<{ assetId: 
     <>
       <Header back={{ href: "/", label: "All cards" }} />
       <main>
-        <CardScreen asset={asset} subject={{ kind: "card", card }} mode={adapter.mode} initialAttestation={attestation} explorer={explorerQuery()} />
+        <CardScreen asset={asset} subject={{ kind: "card", card }} mode={adapter.mode} network={adapter.network} initialAttestation={attestation} explorer={explorerQuery()} />
       </main>
     </>
   );

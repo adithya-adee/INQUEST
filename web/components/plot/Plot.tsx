@@ -62,13 +62,13 @@ export function Plot({ plot, seal, scan }: { plot: PlotFace; seal: SealState; sc
       <div className={s.sealSpot} aria-live="polite">
         {seal.kind === "verified" && (
           <div key="v" className={seal.fresh ? s.sealIn : s.sealStill}>
-            <VerifiedSeal tier={seal.tier} simulated={seal.simulated} />
+            <VerifiedSeal tier={seal.tier} network={seal.network} />
             {seal.fresh && <Sparkles count={12} />}
           </div>
         )}
         {seal.kind === "lifting" && (
           <div key="l" className={s.sealOut}>
-            <VerifiedSeal tier={seal.tier} simulated={seal.simulated} />
+            <VerifiedSeal tier={seal.tier} network={seal.network} />
           </div>
         )}
         {seal.kind === "revoked" && (

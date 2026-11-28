@@ -1,8 +1,10 @@
 import "server-only";
-import type { AttestationView, ChainMode, GateView, PublishView } from "@/lib/shared/chain-types";
+import type { AttestationView, ChainMode, GateView, Network, PublishView } from "@/lib/shared/chain-types";
 
 export interface ChainAdapter {
   readonly mode: ChainMode;
+  /** simulated, or the real cluster RPC_URL points at (localnet / devnet). */
+  readonly network: Network;
   /** Pull the report for packId from the evidence API and reconcile the attestation with it. */
   publish(packId: string): Promise<PublishView>;
   getAttestation(assetId: string): Promise<AttestationView | null>;

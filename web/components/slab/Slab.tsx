@@ -7,14 +7,15 @@ import { BlockedIcon } from "../icons";
 import { Sparkles } from "../Sparkles";
 import { CindermawArt, PebblewhiskArt } from "./CardArt";
 import { RevokedMark, VerifiedSeal } from "./Seal";
+import type { Network } from "@/lib/shared/chain-types";
 import s from "./Slab.module.css";
 
 export type SealState =
   | { kind: "none" }
   /** `fresh`: pressed during this visit, so it plays the sparkle burst (once). */
-  | { kind: "verified"; tier: number; simulated: boolean; fresh?: boolean }
+  | { kind: "verified"; tier: number; network: Network; fresh?: boolean }
   /** The verified seal coming off, just before the revoked mark. */
-  | { kind: "lifting"; tier: number; simulated: boolean }
+  | { kind: "lifting"; tier: number; network: Network }
   | { kind: "revoked" };
 
 export interface ScanState {
@@ -120,13 +121,13 @@ export function Slab({
           <div className={s.sealSpot} aria-live="polite">
             {seal.kind === "verified" && (
               <div key="v" className={seal.fresh ? s.sealIn : s.sealStill}>
-                <VerifiedSeal tier={seal.tier} simulated={seal.simulated} />
+                <VerifiedSeal tier={seal.tier} network={seal.network} />
                 {seal.fresh && <Sparkles count={12} />}
               </div>
             )}
             {seal.kind === "lifting" && (
               <div key="l" className={s.sealOut}>
-                <VerifiedSeal tier={seal.tier} simulated={seal.simulated} />
+                <VerifiedSeal tier={seal.tier} network={seal.network} />
               </div>
             )}
             {seal.kind === "revoked" && (

@@ -95,6 +95,7 @@ export async function simulateRequireVerified(
 
 export class SimulatedAdapter implements ChainAdapter {
   readonly mode = "simulated" as const;
+  readonly network = "simulated" as const;
   readonly sas = new SimulatedSas();
 
   constructor(

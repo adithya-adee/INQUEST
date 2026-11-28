@@ -16,11 +16,21 @@ import {
 } from "@solana/kit";
 import { GATE_PROGRAM_ID, SAS_PROGRAM_ID, credentialAddress, schemaAddress } from "@inquest/publisher";
 import { REQUIRE_VERIFIED_DISCRIMINATOR } from "@inquest/cli";
-import { ConfirmTimeout, DevnetAdapter } from "@/lib/server/chain/devnet";
-import { RpcError, kitRpc, type DevnetRpc, type SignatureStatus } from "@/lib/server/chain/rpc";
+import { ConfirmTimeout, RealChainAdapter } from "@/lib/server/chain/real";
+import { RpcError, kitRpc, type ChainRpc, type SignatureStatus } from "@/lib/server/chain/rpc";
 import { GateFailure, simulateRequireVerified } from "@/lib/server/chain/simulated";
 import { SimulatedSas } from "@/lib/server/chain/sim-sas";
-import { explorerQuery, webConfig, type WebConfig } from "@/lib/server/config";
+import {
+  chainSettings,
+  clusterOf,
+  enclaveSettings,
+  explorerQuery,
+  parseEnvFile,
+  serverEnv,
+  webConfig,
+  type EnclaveSettings,
+  type WebConfig,
+} from "@/lib/server/config";
 
 const fixture = (name: string): unknown =>
   JSON.parse(readFileSync(new URL(`../../fixtures/${name}`, import.meta.url), "utf8"));
@@ -30,7 +40,7 @@ const REPORTS: Record<string, unknown> = {
 };
 const ASSET = "INQ-CL-2026-0001";
 const NOW = 1795824000 + 3600;
-const cfg: WebConfig = { evidenceApiUrl: "http://api.test", apiKey: "k", chain: "devnet", repoRoot: "." };
+const cfg: WebConfig = { evidenceApiUrl: "http://api.test", apiKey: "k", chain: "chain", publish: "direct", repoRoot: "." };
 
 const apiFetch = (async (url: string | URL) => {
   const id = /\/packs\/([^/]+)\/report$/.exec(String(url))?.[1] ?? "";
@@ -46,11 +56,11 @@ interface Sent {
 }
 
 /**
- * A fake cluster behind the DevnetRpc seam. Sent transactions are decoded from their wire
+ * A fake cluster behind the ChainRpc seam. Sent transactions are decoded from their wire
  * bytes; SAS instructions run on an in-memory SAS, gate instructions run require_verified's
  * checks. `override` forces the status of the next transaction.
  */
-class FakeCluster implements DevnetRpc {
+class FakeCluster implements ChainRpc {
   readonly sas = new SimulatedSas();
   readonly sent: Sent[] = [];
   private readonly statuses = new Map<string, SignatureStatus>();
@@ -114,17 +124,18 @@ const getKeys = () =>
     return { publisher, caller, credential, schema: await schemaAddress(credential) };
   })());
 
-async function setup() {
+async function setup(opts: { enclave?: EnclaveSettings; fetch?: typeof fetch; publisher?: () => Promise<KeyPairSigner> } = {}) {
   const k = await getKeys();
   const cluster = new FakeCluster({ publisher: k.publisher.address, credential: k.credential, schema: k.schema, gate: GATE_PROGRAM_ID });
-  const adapter = new DevnetAdapter(
+  const adapter = new RealChainAdapter(
     cfg,
-    { rpcUrl: "http://localhost:8899", credential: k.credential, schema: k.schema, gate: undefined },
+    { rpcUrl: "http://localhost:8899", cluster: "localnet", credential: k.credential, schema: k.schema, gate: undefined },
     {
       rpc: cluster,
-      publisher: async () => k.publisher,
+      publisher: opts.publisher ?? (async () => k.publisher),
       caller: async () => k.caller,
-      fetch: apiFetch,
+      fetch: opts.fetch ?? apiFetch,
+      ...(opts.enclave ? { enclave: opts.enclave } : {}),
       pollMs: 1,
       timeoutMs: 20,
       sleep: async () => {},
@@ -133,16 +144,16 @@ async function setup() {
   return { adapter, cluster, k };
 }
 
-describe("devnet adapter: publish (fetchReport + reconcile over RPC)", () => {
+describe("chain adapter: publish (fetchReport + reconcile over RPC)", () => {
   it("creates the attestation in one transaction signed by the publisher, with preflight", async () => {
     const { adapter, cluster, k } = await setup();
     const r = await adapter.publish("pass");
-    expect(r).toMatchObject({ mode: "devnet", action: "create", assetId: ASSET });
+    expect(r).toMatchObject({ mode: "chain", action: "create", assetId: ASSET });
     expect(r.signatures).toHaveLength(1);
     const [tx] = cluster.sent;
     expect(tx).toMatchObject({ skipPreflight: false, feePayer: k.publisher.address, signature: r.signatures[0] });
     expect(tx?.instructions.map((i) => [i.programAddress, i.data?.[0]])).toEqual([[SAS_PROGRAM_ID, 6]]);
-    expect(await adapter.getAttestation(ASSET)).toMatchObject({ mode: "devnet", overall: "PASS", tier: 3, address: r.attestation });
+    expect(await adapter.getAttestation(ASSET)).toMatchObject({ mode: "chain", overall: "PASS", tier: 3, address: r.attestation });
   });
 
   it("sends nothing when the attestation is already current", async () => {
@@ -169,12 +180,12 @@ describe("devnet adapter: publish (fetchReport + reconcile over RPC)", () => {
   });
 });
 
-describe("devnet adapter: checkGate (require_verified, skipPreflight)", () => {
+describe("chain adapter: checkGate (require_verified, skipPreflight)", () => {
   it("allows a published PASS and returns the signature", async () => {
     const { adapter, cluster, k } = await setup();
     await adapter.publish("pass");
     const r = await adapter.checkGate(ASSET);
-    expect(r).toMatchObject({ mode: "devnet", ok: true, program: GATE_PROGRAM_ID });
+    expect(r).toMatchObject({ mode: "chain", ok: true, program: GATE_PROGRAM_ID });
     const tx = cluster.sent.at(-1);
     expect(tx).toMatchObject({ skipPreflight: true, feePayer: k.caller.address, signature: r.signature });
     expect(tx?.instructions[0]?.programAddress).toBe(GATE_PROGRAM_ID);
@@ -220,11 +231,134 @@ describe("devnet adapter: checkGate (require_verified, skipPreflight)", () => {
   });
 });
 
+describe("enclave publish (PUBLISH_MODE=enclave)", () => {
+  const ENCLAVE: EnclaveSettings = { url: "http://127.0.0.1:8090", token: "tok-123" };
+  const PACK = "pk_" + "ab".repeat(16);
+  const noPublisherKey = async (): Promise<KeyPairSigner> => {
+    throw new Error("PUBLISHER_KEYPAIR must not be loaded in enclave mode");
+  };
+
+  /** A fake enclave: records requests, answers with `reply`. Everything else 404s. */
+  function enclave(reply: (body: { pack_id: string }) => Response) {
+    const calls: { url: string; method: string; auth: string | null; body: { pack_id: string } }[] = [];
+    const fn = (async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u !== `${ENCLAVE.url}/publish`) return new Response("{}", { status: 404 });
+      const body = JSON.parse(String(init?.body)) as { pack_id: string };
+      calls.push({ url: u, method: init?.method ?? "GET", auth: new Headers(init?.headers).get("authorization"), body });
+      return reply(body);
+    }) as typeof fetch;
+    return { fn, calls };
+  }
+  const line = (over: Record<string, unknown> = {}) => (b: { pack_id: string }) =>
+    Response.json({ pack_id: b.pack_id, action: "create", signatures: ["sig1"], asset_id: ASSET, attestation: "Att1", ...over });
+
+  it("POSTs {pack_id} with the bearer token and maps the enclave's reply", async () => {
+    const e = enclave(line());
+    const { adapter, cluster } = await setup({ enclave: ENCLAVE, fetch: e.fn, publisher: noPublisherKey });
+    const r = await adapter.publish(PACK);
+    expect(r).toEqual({ mode: "chain", assetId: ASSET, action: "create", attestation: "Att1", signatures: ["sig1"] });
+    expect(e.calls).toEqual([{ url: `${ENCLAVE.url}/publish`, method: "POST", auth: "Bearer tok-123", body: { pack_id: PACK } }]);
+    // The web server neither pulled the report nor sent a transaction: the enclave did both.
+    expect(cluster.sent).toHaveLength(0);
+  });
+
+  it.each(["create", "refresh", "revoke", "noop", "unchanged"])("passes action %s through", async (action) => {
+    const { adapter } = await setup({ enclave: ENCLAVE, fetch: enclave(line({ action })).fn, publisher: noPublisherKey });
+    expect((await adapter.publish(PACK)).action).toBe(action);
+  });
+
+  it("names a rejected token (401)", async () => {
+    const e = enclave(() => Response.json({ error: "unauthorized" }, { status: 401 }));
+    const { adapter } = await setup({ enclave: ENCLAVE, fetch: e.fn, publisher: noPublisherKey });
+    await expect(adapter.publish(PACK)).rejects.toThrow(/refused ENCLAVE_PUBLISH_TOKEN/);
+  });
+
+  it("surfaces the enclave's error line (502)", async () => {
+    const e = enclave((b) => Response.json({ pack_id: b.pack_id, action: "error", signatures: [], error: "report is not final" }, { status: 502 }));
+    const { adapter } = await setup({ enclave: ENCLAVE, fetch: e.fn, publisher: noPublisherKey });
+    await expect(adapter.publish(PACK)).rejects.toThrow(/Enclave publish failed \(502\): report is not final/);
+  });
+
+  it("says when the enclave is not running", async () => {
+    const down = (async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch;
+    const { adapter } = await setup({ enclave: ENCLAVE, fetch: down, publisher: noPublisherKey });
+    await expect(adapter.publish(PACK)).rejects.toThrow(/enclave at http:\/\/127\.0\.0\.1:8090 didn't answer/);
+  });
+
+  it("refuses a reply for another pack, or an unknown action", async () => {
+    const other = await setup({ enclave: ENCLAVE, fetch: enclave(line({ pack_id: "pk_other" })).fn, publisher: noPublisherKey });
+    await expect(other.adapter.publish(PACK)).rejects.toThrow(/answered for pack pk_other/);
+    const odd = await setup({ enclave: ENCLAVE, fetch: enclave(line({ action: "launch" })).fn, publisher: noPublisherKey });
+    await expect(odd.adapter.publish(PACK)).rejects.toThrow(/Unexpected enclave reply/);
+  });
+
+  it("direct publish (the fallback mode) is unchanged: this server signs with PUBLISHER_KEYPAIR", async () => {
+    const { adapter, cluster, k } = await setup();
+    const r = await adapter.publish("pass");
+    expect(r.action).toBe("create");
+    expect(cluster.sent[0]?.feePayer).toBe(k.publisher.address);
+  });
+});
+
 describe("chain configuration", () => {
-  it("CHAIN_MODE selects the adapter mode, defaulting to simulated", () => {
+  it("CHAIN_MODE is simulated (default) or chain; the old devnet value says it was renamed", () => {
     expect(webConfig({}).chain).toBe("simulated");
-    expect(webConfig({ CHAIN_MODE: "devnet" }).chain).toBe("devnet");
-    expect(() => webConfig({ CHAIN_MODE: "mainnet" })).toThrow(/CHAIN_MODE/);
+    expect(webConfig({ CHAIN_MODE: "chain" }).chain).toBe("chain");
+    expect(() => webConfig({ CHAIN_MODE: "devnet" })).toThrow(/renamed to CHAIN_MODE=chain/);
+    expect(() => webConfig({ CHAIN_MODE: "mainnet" })).toThrow(/CHAIN_MODE must be/);
+  });
+
+  it("PUBLISH_MODE is direct (default) or enclave, and enclave needs chain mode", () => {
+    expect(webConfig({ CHAIN_MODE: "chain" }).publish).toBe("direct");
+    expect(webConfig({ CHAIN_MODE: "chain", PUBLISH_MODE: "enclave" }).publish).toBe("enclave");
+    expect(() => webConfig({ CHAIN_MODE: "chain", PUBLISH_MODE: "tee" })).toThrow(/PUBLISH_MODE must be/);
+    expect(() => webConfig({ PUBLISH_MODE: "enclave" })).toThrow(/needs CHAIN_MODE=chain/);
+  });
+
+  it("enclave settings need ENCLAVE_URL and ENCLAVE_PUBLISH_TOKEN", () => {
+    expect(enclaveSettings({ ENCLAVE_URL: "http://127.0.0.1:8090/", ENCLAVE_PUBLISH_TOKEN: "t" })).toEqual({ url: "http://127.0.0.1:8090", token: "t" });
+    expect(() => enclaveSettings({ ENCLAVE_PUBLISH_TOKEN: "t" })).toThrow(/needs ENCLAVE_URL/);
+    expect(() => enclaveSettings({ ENCLAVE_URL: "http://127.0.0.1:8090" })).toThrow(/needs ENCLAVE_PUBLISH_TOKEN/);
+    expect(() => enclaveSettings({ ENCLAVE_URL: "nope", ENCLAVE_PUBLISH_TOKEN: "t" })).toThrow(/not a valid URL/);
+  });
+
+  it("RPC_URL decides the cluster: this machine is localnet, anything else devnet", () => {
+    expect(clusterOf("http://127.0.0.1:8899")).toBe("localnet");
+    expect(clusterOf("http://localhost:8899")).toBe("localnet");
+    expect(clusterOf("https://api.devnet.solana.com")).toBe("devnet");
+    expect(() => clusterOf("not a url")).toThrow(/RPC_URL is not a valid URL/);
+    const base = { SAS_CREDENTIAL: "c", SAS_SCHEMA: "s" };
+    expect(chainSettings({ ...base, RPC_URL: "http://127.0.0.1:8899" }).cluster).toBe("localnet");
+    expect(chainSettings({ ...base, RPC_URL: "https://api.devnet.solana.com" }).cluster).toBe("devnet");
+    expect(() => chainSettings(base)).toThrow(/CHAIN_MODE=chain needs RPC_URL/);
+  });
+
+  it("INQUEST_ENV_FILE (pnpm local:up's .localnet/env) overrides the process env", () => {
+    const file = [
+      "# INQUEST local stack (pnpm local:up).",
+      "RPC_URL=http://127.0.0.1:8899",
+      "SAS_CREDENTIAL=Cred111",
+      "API_KEY=fresh",
+      "PUBLISHER_KEYPAIR='/home/me/.localnet/keys/publisher.json'",
+      "",
+    ].join("\n");
+    const env = serverEnv({ INQUEST_ENV_FILE: "../.localnet/env", API_KEY: "stale", CHAIN_MODE: "chain" }, () => file);
+    expect(env).toMatchObject({ RPC_URL: "http://127.0.0.1:8899", SAS_CREDENTIAL: "Cred111", API_KEY: "fresh", CHAIN_MODE: "chain" });
+    expect(env.PUBLISHER_KEYPAIR).toBe("/home/me/.localnet/keys/publisher.json");
+    // Without the variable the process env is used as is.
+    expect(serverEnv({ API_KEY: "x" }, () => { throw new Error("not read"); })).toEqual({ API_KEY: "x" });
+  });
+
+  it("INQUEST_ENV_FILE that can't be read or parsed is a clear error", () => {
+    const missing = () => {
+      throw new Error("ENOENT");
+    };
+    expect(() => serverEnv({ INQUEST_ENV_FILE: "../.localnet/env" }, missing)).toThrow(/Run `pnpm local:up` first/);
+    expect(() => serverEnv({ INQUEST_ENV_FILE: "x" }, () => "not an assignment")).toThrow(/line 1: expected KEY=value/);
+    expect(parseEnvFile("A=1\r\nB='two words'\n")).toEqual({ A: "1", B: "two words" });
   });
 
   it("kitRpc refuses mainnet", () => {
@@ -239,9 +373,10 @@ describe("chain configuration", () => {
     expect((err as Error).message).toContain("The Solana RPC at http://127.0.0.1:1 didn't answer");
   });
 
-  it("explorer links use devnet, or a custom cluster for a local validator", () => {
+  it("explorer links use devnet, or the custom-cluster URL for a local validator", () => {
     expect(explorerQuery({ RPC_URL: "https://api.devnet.solana.com" })).toBe("cluster=devnet");
     expect(explorerQuery({ RPC_URL: "http://127.0.0.1:8899" })).toBe("cluster=custom&customUrl=http%3A%2F%2F127.0.0.1%3A8899");
+    expect(explorerQuery({ RPC_URL: "http://localhost:8899" })).toBe("cluster=custom&customUrl=http%3A%2F%2Flocalhost%3A8899");
     expect(explorerQuery({})).toBe("cluster=devnet");
   });
 });

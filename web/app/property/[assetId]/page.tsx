@@ -24,6 +24,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ asset
           asset={asset}
           subject={{ kind: "plot", plot: PLOT }}
           mode={adapter.mode}
+          network={adapter.network}
           initialAttestation={attestation}
           explorer={explorerQuery()}
         />

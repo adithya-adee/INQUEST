@@ -1,6 +1,8 @@
 // What the UI receives from the chain adapter. Every result carries `mode` so the UI can
 // label simulated steps where they happen.
-export type ChainMode = "simulated" | "devnet";
+export type ChainMode = "simulated" | "chain";
+/** Where attestations live: the in-memory chain, a local validator (pnpm local:up), or devnet. */
+export type Network = "simulated" | "localnet" | "devnet";
 export type PublishAction = "create" | "refresh" | "revoke" | "noop" | "unchanged";
 
 export interface PublishView {

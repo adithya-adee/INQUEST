@@ -28,7 +28,7 @@ function Tx({ signature, simulated, failed, explorer }: { signature: string | nu
       <a href={explorerTx(signature, explorer)} target="_blank" rel="noreferrer" className={s.link}>
         {failed ? "Failed transaction" : "Transaction"} <code>{shortAddr(signature, 8)}</code>
         <ExternalIcon />
-        <span className="sr-only">(Solana Explorer, devnet, opens in a new tab)</span>
+        <span className="sr-only">(Solana Explorer, opens in a new tab)</span>
       </a>
     </p>
   );

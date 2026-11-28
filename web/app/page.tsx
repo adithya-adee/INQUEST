@@ -22,7 +22,7 @@ export default async function CollectionPage() {
       const card = CARDS[id];
       if (!card) throw new Error(`no card face for ${id}`);
       const att = await adapter.getAttestation(id).catch(() => null);
-      const seal: SealState = att?.overall === "PASS" ? { kind: "verified", tier: att.tier, simulated } : { kind: "none" };
+      const seal: SealState = att?.overall === "PASS" ? { kind: "verified", tier: att.tier, network: adapter.network } : { kind: "none" };
       return { card, att, seal };
     }),
   );

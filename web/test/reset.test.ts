@@ -12,7 +12,7 @@ const pack = (assetId: string, scenario: string, packId = `pk_${assetId}_${scena
   report: { asset_id: assetId } as Report,
 });
 
-function fakeChain(mode: "simulated" | "devnet") {
+function fakeChain(mode: "simulated" | "chain") {
   const published: string[] = [];
   let resets = 0;
   return {
@@ -43,7 +43,7 @@ describe("Reset demo", () => {
   });
 
   it("devnet: republishes the clean pack for each inspected asset, and clears nothing", async () => {
-    const f = fakeChain("devnet");
+    const f = fakeChain("chain");
     const packs = new Map([
       ["INQ-CL-2026-0001", pack("INQ-CL-2026-0001", "forged_slab")],
       ["INQ-IN-2026-0001", pack("INQ-IN-2026-0001", "tampered_owner")],
@@ -68,7 +68,7 @@ describe("Reset demo", () => {
   });
 
   it("devnet: does nothing when nothing was inspected", async () => {
-    const f = fakeChain("devnet");
+    const f = fakeChain("chain");
     const r = await resetDemo({ chain: f.chain, packs: new Map(), inspectListed: async () => { throw new Error("not called"); } });
     expect(r.republished).toEqual([]);
     expect(f.published).toEqual([]);

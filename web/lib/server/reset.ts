@@ -1,6 +1,6 @@
 // Reset demo: restore the listed state.
 //   simulated: clear the simulated chain and the session's packs.
-//   devnet:    for each asset inspected this session, upload and run its clean pack and
+//   chain:     for each asset inspected this session, upload and run its clean pack and
 //              publish it (reconcile recreates or refreshes the attestation). Nothing else
 //              on chain is touched, and nothing is deleted.
 import "server-only";

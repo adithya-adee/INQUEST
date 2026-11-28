@@ -20,7 +20,7 @@ const FAIL = fixture("report_collectible_fail_c03.json");
 const ASSET = "INQ-CL-2026-0001";
 const AS_OF = 1795824000;
 
-const cfg: WebConfig = { evidenceApiUrl: "http://api.test", apiKey: "k", chain: "simulated", repoRoot: "." };
+const cfg: WebConfig = { evidenceApiUrl: "http://api.test", apiKey: "k", chain: "simulated", publish: "direct", repoRoot: "." };
 
 /** An adapter whose evidence API serves `reports[packId]`, with the clock at `now`. */
 function setup(now = AS_OF + 3600) {
