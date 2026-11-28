@@ -14,12 +14,17 @@ function fakeFetch(status: number, body: unknown) {
 describe("evidence API client", () => {
   it("GETs /packs/{id}/report with x-api-key", async () => {
     const { f, calls } = fakeFetch(200, fixtureReport());
-    const r = await fetchReport("pack-123", { baseUrl: "http://localhost:8000/", apiKey: "k1", fetch: f });
+    const r = await fetchReport("pk_fixture", { baseUrl: "http://localhost:8000/", apiKey: "k1", fetch: f });
     expect(r.overall).toBe("PASS");
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe("http://localhost:8000/packs/pack-123/report");
+    expect(calls[0]!.url).toBe("http://localhost:8000/packs/pk_fixture/report");
     expect(calls[0]!.init?.method).toBe("GET");
     expect((calls[0]!.init?.headers as Record<string, string>)["x-api-key"]).toBe("k1");
+  });
+
+  it("refuses a report for a different pack", async () => {
+    const { f } = fakeFetch(200, fixtureReport());
+    await expect(fetchReport("pk_other", { baseUrl: "http://localhost:8000/", apiKey: "k1", fetch: f })).rejects.toThrow(/not pk_other/);
   });
 
   it("keeps a base path", () => {

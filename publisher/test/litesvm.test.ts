@@ -19,7 +19,7 @@ import {
   type ChainClient,
   type PublisherContext,
 } from "../src/index.js";
-import { A, SAS_SO, V, fixtureReport, testKeys } from "./fixture.js";
+import { A, SAS_SO, V, fixtureNav, fixtureReport, fixtureVerdict, testKeys } from "./fixture.js";
 
 function send(svm: LiteSVM, ixs: readonly Instruction[], payer: KeyPairSigner, signers: KeyPairSigner[] = []) {
   return buildSignedTransaction(ixs, payer, signers, {
@@ -93,7 +93,7 @@ describe.skipIf(!existsSync(SAS_SO))("LiteSVM + real SAS binary", () => {
     expect((await reconcile(parseReport(fixtureReport()), ctx, chain)).action).toBe("unchanged");
     expect(chain.txs).toBe(1);
 
-    const updated = parseReport({ ...fixtureReport(), nav: { currency: "INR", total_minor: "1300000000" } });
+    const updated = parseReport({ ...fixtureReport(), nav: fixtureNav(1_300_000_000) });
     const refreshed = await reconcile(updated, ctx, chain);
     expect(refreshed.action).toBe("refresh");
     expect(refreshed.signatures).toHaveLength(1);
@@ -105,7 +105,7 @@ describe.skipIf(!existsSync(SAS_SO))("LiteSVM + real SAS binary", () => {
     expect(parsed.signer).toBe(publisher.address);
     expect(parsed.expiry).toBe(BigInt(V.expiry));
 
-    const fail = parseReport({ schema_version: "inquest-report-v1", asset_id: V.fields.asset_id, overall: "FAIL" });
+    const fail = parseReport(fixtureVerdict("FAIL"));
     expect((await reconcile(fail, ctx, chain)).action).toBe("revoke");
     expect(await chain.getAccount(att)).toBeNull();
     expect((await reconcile(fail, ctx, chain)).action).toBe("noop");

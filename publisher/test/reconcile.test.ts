@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SAS_PROGRAM_ID, parseReport, plan, reconcile, toHex, type PublisherContext, type Verdict } from "../src/index.js";
-import { A, V, fixtureReport } from "./fixture.js";
+import { A, V, fixtureNav, fixtureReport, fixtureVerdict } from "./fixture.js";
 import { FakeChain } from "./fake-chain.js";
 
 const ctx: PublisherContext = {
@@ -11,7 +11,7 @@ const ctx: PublisherContext = {
 const att = A(V.derivation.attestation);
 const pass = () => parseReport(fixtureReport());
 const verdict = (overall: "FAIL" | "REVIEW") =>
-  parseReport({ schema_version: "inquest-report-v1", asset_id: V.fields.asset_id, overall });
+  parseReport(fixtureVerdict(overall));
 
 describe("plan (contract §10 table)", () => {
   it.each<[Verdict, boolean, string, string[]]>([
@@ -51,7 +51,7 @@ describe("reconcile executor", () => {
   it("PASS + exists with new data -> close + create in ONE transaction", async () => {
     const chain = new FakeChain();
     await reconcile(pass(), ctx, chain);
-    const updated = parseReport({ ...fixtureReport(), nav: { currency: "INR", total_minor: "1300000000" } });
+    const updated = parseReport({ ...fixtureReport(), nav: fixtureNav(1_300_000_000) });
     const res = await reconcile(updated, ctx, chain);
     expect(res.action).toBe("refresh");
     expect(res.signatures).toHaveLength(1);
