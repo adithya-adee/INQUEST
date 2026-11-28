@@ -41,3 +41,15 @@ export type GateView =
       code: number;
       signature: string | null;
     };
+
+/** One row of the Console's "Assets on Solana". */
+export interface AssetRow {
+  assetId: string;
+  /** Catalogue name, or null for an asset the demo doesn't list. */
+  name: string | null;
+  stamp:
+    | { kind: "verified" | "other"; tier: number; expiry: number; address: string }
+    | { kind: "revoked" }
+    | { kind: "none" };
+  latest: { source: string; overall: "PASS" | "FAIL" | "REVIEW" } | null;
+}

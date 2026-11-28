@@ -1,0 +1,424 @@
+/* INQUEST Console: intake on the left (4 of 12 columns), the inspection on the right (8), the
+   asset table full width below. One column under 960px, which is also the Demo view pane. */
+.console {
+  max-width: calc(var(--max) + 2 * var(--side));
+  margin: 0 auto;
+  padding: 24px var(--side) 72px;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 32px var(--gutter);
+  align-items: start;
+}
+
+.intake {
+  grid-column: span 4;
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.inspection {
+  grid-column: span 8;
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+
+.assetsCol {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--t-39);
+  line-height: 1.1;
+}
+
+.h2 {
+  font-size: var(--t-25);
+  line-height: 1.2;
+}
+
+.h3 {
+  font-size: var(--t-16);
+  font-weight: 800;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.panel {
+  display: grid;
+  gap: 12px;
+}
+
+.action {
+  justify-self: start;
+}
+
+.status {
+  min-height: 1.55em;
+  font-size: var(--t-13);
+  color: var(--muted);
+}
+
+.error {
+  color: var(--bad);
+  font-weight: 700;
+  max-width: 60ch;
+}
+
+/* ---------- drop zone ---------- */
+
+.drop {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 20px 20px 22px;
+  border: 2px dashed var(--bloom);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  transition:
+    border-color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+.drop:hover {
+  border-color: var(--muted);
+}
+
+.drop:focus-within {
+  outline: 3px solid var(--mint);
+  outline-offset: 3px;
+}
+
+.dropOver {
+  border-color: var(--mint);
+  border-style: solid;
+  background: var(--ok-wash);
+}
+
+.dropHas {
+  border-style: solid;
+}
+
+.dropDisabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.dropGlyph {
+  color: var(--bloom);
+}
+
+.dropOver .dropGlyph {
+  color: var(--mint);
+}
+
+.dropMain {
+  font-weight: 800;
+  font-size: var(--t-16);
+  overflow-wrap: anywhere;
+}
+
+.dropSub {
+  font-size: var(--t-13);
+  color: var(--muted);
+}
+
+.progress {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.progressBar {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+  border-radius: inherit;
+  transition: width 120ms linear;
+}
+
+/* ---------- samples ---------- */
+
+.samples {
+  display: grid;
+  gap: 12px;
+}
+
+.sampleGroup {
+  display: grid;
+  gap: 2px;
+}
+
+.groupName {
+  font-size: var(--t-13);
+  font-weight: 800;
+  color: var(--muted);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.sampleList {
+  display: grid;
+}
+
+.sample {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(106, 51, 132, 0.5);
+}
+
+.sampleText {
+  display: grid;
+  min-width: 0;
+}
+
+.sampleLabel {
+  font-weight: 700;
+}
+
+.sampleNote {
+  font-size: var(--t-13);
+  color: var(--muted);
+}
+
+.textBtn {
+  border: 0;
+  background: none;
+  padding: 6px 4px;
+  font-weight: 800;
+  font-size: var(--t-13);
+  color: var(--mint);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.textBtn:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+a.textBtn {
+  color: var(--muted);
+}
+
+a.textBtn:hover {
+  color: var(--text);
+}
+
+/* ---------- inspection ---------- */
+
+.empty {
+  display: grid;
+  gap: 6px;
+  padding: 32px;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  max-width: 60ch;
+}
+
+.emptyHead {
+  font-weight: 800;
+  font-size: var(--t-20);
+}
+
+.subjectHead {
+  display: grid;
+  gap: 4px;
+}
+
+.subjectTitle {
+  font-size: var(--t-31);
+  line-height: 1.15;
+}
+
+.subjectRow {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--gutter);
+  align-items: start;
+}
+
+.miniCase {
+  min-height: 0;
+  padding: 28px 24px;
+}
+
+.miniSlab {
+  width: min(100%, 270px);
+}
+
+.miniPlot {
+  width: min(100%, 300px);
+}
+
+.report {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.publish {
+  max-width: 720px;
+}
+
+.publishRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.textLink {
+  font-weight: 800;
+  color: var(--mint);
+  text-underline-offset: 4px;
+}
+
+/* ---------- document stack (unknown assets) ---------- */
+
+.stack {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  width: min(100%, 280px);
+}
+
+.stackId {
+  font-size: var(--t-13);
+  color: var(--muted);
+}
+
+.sheets {
+  display: grid;
+}
+
+.sheet {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  margin-top: -6px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  border-radius: 6px;
+  box-shadow: 0 2px 0 rgba(20, 5, 26, 0.35);
+  transform: rotate(calc((var(--i) - 2) * 0.8deg));
+}
+
+.sheetBad {
+  box-shadow:
+    inset 4px 0 0 var(--bad-ink),
+    0 2px 0 rgba(20, 5, 26, 0.35);
+}
+
+.sheetName {
+  font-weight: 700;
+  font-size: var(--t-13);
+}
+
+.sheetHash {
+  font-size: var(--t-13);
+  color: var(--paper-muted);
+}
+
+/* ---------- asset table ---------- */
+
+.assets {
+  display: grid;
+  gap: 12px;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-16);
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+
+.table thead th {
+  font-size: var(--t-13);
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.table tbody th {
+  font-weight: 700;
+}
+
+.table a {
+  color: var(--mint);
+  font-weight: 800;
+  text-underline-offset: 4px;
+}
+
+.stampOk,
+.stampBad {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.stampOk {
+  color: var(--ok);
+}
+
+.stampBad {
+  color: var(--bad);
+}
+
+@media (max-width: 1100px) {
+  .subjectRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .miniCase {
+    justify-self: start;
+    width: min(100%, 420px);
+  }
+}
+
+@media (max-width: 960px) {
+  .intake,
+  .inspection {
+    grid-column: 1 / -1;
+  }
+  .console {
+    padding-top: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .action {
+    justify-self: stretch;
+  }
+  .title {
+    font-size: var(--t-31);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progressBar,
+  .drop {
+    transition: none;
+  }
+}

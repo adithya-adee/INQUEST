@@ -1,0 +1,89 @@
+/* The partner bar: cream label stock, ink text (17:1). The one full-width light band in the app,
+   so a judge sees at a glance that this is someone else's app. */
+.partner {
+  background: var(--paper);
+  color: var(--paper-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px var(--side);
+  font-size: var(--t-16);
+  line-height: 1.4;
+}
+
+.partnerText {
+  max-width: 90ch;
+}
+
+.back {
+  flex: none;
+  font-weight: 800;
+  color: var(--paper-muted);
+  text-underline-offset: 4px;
+}
+
+.header {
+  border-bottom: 1px solid var(--rule);
+}
+
+.inner {
+  max-width: calc(var(--max) + 2 * var(--side));
+  margin: 0 auto;
+  padding: 0 var(--side);
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.embed .inner {
+  min-height: 52px;
+}
+
+.brand {
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  font-size: var(--t-25);
+  line-height: 1;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.nav {
+  display: flex;
+  gap: 16px;
+  font-weight: 700;
+}
+
+.nav a {
+  text-decoration: none;
+  color: var(--muted);
+}
+
+.nav a:hover {
+  color: var(--text);
+}
+
+.sim {
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .partnerMore {
+    display: none;
+  }
+  .partner {
+    font-size: var(--t-13);
+  }
+  .brand {
+    font-size: var(--t-20);
+  }
+  .inner {
+    gap: 14px;
+  }
+  .nav {
+    gap: 10px;
+    font-size: var(--t-13);
+  }
+}

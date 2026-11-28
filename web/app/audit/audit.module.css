@@ -15,3 +15,20 @@
   color: var(--mint);
   font-weight: 800;
 }
+
+.index {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.index a {
+  color: var(--mint);
+  font-weight: 800;
+  text-underline-offset: 4px;
+}
+
+.indexMeta {
+  color: var(--muted);
+  font-size: var(--t-13);
+}
