@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import fc from "fast-check";
 import {
   canonicalString, buildTree, proofFor, verifyProof, hex, inputsHash,
-  overallOf, tierOf, checksBitmap, assetHash, type EvidenceRecord, type CheckResult,
+  overallOf, tierOf, checksBitmap, assetHash, FAIL_IF_FAILED, type EvidenceRecord, type CheckResult,
   Manifest,
 } from "../src/index.js";
 
@@ -97,6 +97,21 @@ describe("binding + aggregation", () => {
   });
   it("non-required checks never affect tier", () => {
     expect(tierOf([c("C02", "verified", 2), c("C08", "not_checked", 4, false)])).toBe(2);
+  });
+  it("FAIL_IF_FAILED: a failed C08 forces FAIL; its other statuses never change overall", () => {
+    const all = ["C01", "C02", "C03"].map((i) => c(i, "verified"));
+    expect([...FAIL_IF_FAILED]).toEqual(["C08"]);
+    expect(overallOf([...all, c("C08", "failed", 1, false)])).toBe("FAIL");
+    expect(overallOf([...all, c("C08", "failed", 1, false)], ["N:x"])).toBe("FAIL");
+    for (const s of ["verified", "not_checked", "manual_review", "source_unavailable"] as const) {
+      expect(overallOf([...all, c("C08", s, 1, false)])).toBe("PASS");
+    }
+    expect(overallOf([...all, c("C04", "manual_review"), c("C08", "verified", 1, false)])).toBe("REVIEW");
+    // Other non-required checks still never affect overall.
+    expect(overallOf([...all, c("C07", "failed", 3, false)])).toBe("PASS");
+    // C08 is T1 but not required: tier stays the weakest required check.
+    expect(tierOf([...all, c("C08", "verified", 1, false)])).toBe(3);
+    expect(checksBitmap([...all, c("C08", "verified", 1, false)])).toBe(0b1000_0111);
   });
   it("asset_hash is 32 bytes", () => {
     expect(assetHash("INQ-IN-2026-0001").length).toBe(32);
