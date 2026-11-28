@@ -5,6 +5,7 @@
 use anchor_lang::{
     prelude::{Clock, Pubkey},
     solana_program::{
+        bpf_loader_upgradeable,
         instruction::{AccountMeta, Instruction},
         system_program,
     },
@@ -304,4 +305,62 @@ pub fn create_issuer(
     let ix = create_schema_ix(&authority.pubkey(), &credential, &schema);
     send(svm, &[ix], authority, &[authority]).expect("create schema");
     (credential, schema)
+}
+
+// ---------------------------------------------------------------------------
+// Upgradeable program loading
+// ---------------------------------------------------------------------------
+
+/// ProgramData PDA of an upgradeable program: [program_id] under the
+/// BPF upgradeable loader.
+pub fn program_data_address(program_id: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[program_id.as_ref()], &bpf_loader_upgradeable::ID).0
+}
+
+/// Byte range of `upgrade_authority_address` in a ProgramData account:
+/// bincode UpgradeableLoaderState::ProgramData = u32 tag (3) | u64 slot |
+/// Option<Pubkey> (u8 tag + 32 bytes), then the ELF.
+const PD_AUTHORITY_TAG: usize = 12;
+const PD_METADATA_LEN: usize = 45;
+
+/// Load `so` at `program_id` under the BPF upgradeable loader (Program +
+/// ProgramData accounts) with the given upgrade authority; `None` = final.
+/// LiteSVM's `add_program` already writes the upgradeable layout but with no
+/// authority, so we patch the ProgramData's authority field in place.
+pub fn add_upgradeable_program(
+    svm: &mut LiteSVM,
+    program_id: &Pubkey,
+    so: &[u8],
+    upgrade_authority: Option<&Pubkey>,
+) {
+    svm.add_program(*program_id, so).unwrap();
+    set_upgrade_authority(svm, program_id, upgrade_authority);
+}
+
+/// Rewrite the upgrade authority stored in `program_id`'s ProgramData.
+pub fn set_upgrade_authority(
+    svm: &mut LiteSVM,
+    program_id: &Pubkey,
+    upgrade_authority: Option<&Pubkey>,
+) {
+    let pd = program_data_address(program_id);
+    let mut acct = svm.get_account(&pd).expect("ProgramData account");
+    assert_eq!(acct.owner, bpf_loader_upgradeable::ID);
+    assert_eq!(acct.data[..4], 3u32.to_le_bytes(), "ProgramData tag");
+    let field = &mut acct.data[PD_AUTHORITY_TAG..PD_METADATA_LEN];
+    match upgrade_authority {
+        Some(a) => {
+            field[0] = 1;
+            field[1..].copy_from_slice(a.as_ref());
+        }
+        None => field.fill(0),
+    }
+    svm.set_account(pd, acct).unwrap();
+}
+
+/// The upgrade authority currently stored in `program_id`'s ProgramData.
+pub fn upgrade_authority(svm: &LiteSVM, program_id: &Pubkey) -> Option<Pubkey> {
+    let acct = svm.get_account(&program_data_address(program_id))?;
+    let field = &acct.data[PD_AUTHORITY_TAG..PD_METADATA_LEN];
+    (field[0] == 1).then(|| Pubkey::try_from(&field[1..]).unwrap())
 }

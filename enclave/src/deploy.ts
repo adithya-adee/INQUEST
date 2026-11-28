@@ -12,7 +12,6 @@ const IMAGE_LINE = /^(\s*image:\s*)([^\s#]+)(\s*(?:#.*)?)$/gm;
  * change what code runs or what it trusts without changing the measurement.
  */
 export const ALLOWED_ENV: ReadonlySet<string> = new Set([
-  "EVIDENCE_API_URL",
   "API_KEY",
   "RPC_URL",
   "RPC_WS_URL",

@@ -51,6 +51,13 @@ export type InquestGate = {
           }
         },
         {
+          "name": "program",
+          "address": "J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG"
+        },
+        {
+          "name": "programData"
+        },
+        {
           "name": "systemProgram",
           "address": "11111111111111111111111111111111"
         }

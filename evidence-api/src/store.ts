@@ -7,7 +7,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { Report, type Manifest } from "@inquest/core";
-import type { EncryptedSecret } from "./secrets.js";
+import { decryptSecret, encryptSecret, type EncryptedSecret } from "./secrets.js";
 
 /** pack_id format. Route params are checked against this before touching the disk. */
 export const PACK_ID_RE = /^pk_[0-9a-f]{32}$/;
@@ -74,4 +74,33 @@ export class PackStore {
       throw e;
     }
   }
+}
+
+/**
+ * Where the API keeps packs. pack_secret crosses this interface in plaintext;
+ * each implementation protects it (and anything else) at rest. The default is
+ * diskBackend; the enclave supplies a sealed one.
+ */
+export interface PackBackend {
+  create(packId: string, manifest: Manifest, secret: Buffer, files: Map<string, Uint8Array>): Promise<void>;
+  /** Raw stored manifest (validated again by the caller), or null for an unknown pack. */
+  manifest(packId: string): Promise<unknown>;
+  secret(packId: string): Promise<Buffer>;
+  /** null = not received (C01 reports it). */
+  file(packId: string, name: string): Promise<Uint8Array | null>;
+  saveReport(packId: string, report: Report): Promise<void>;
+  report(packId: string): Promise<Report | null>;
+}
+
+/** The evidence API's own storage: PackStore on disk, pack_secret encrypted under PACK_SECRET_KEY. */
+export function diskBackend(dataDir: string, packSecretKey: string): PackBackend {
+  const store = new PackStore(dataDir);
+  return {
+    create: (id, manifest, secret, files) => store.create(id, manifest, encryptSecret(packSecretKey, id, secret), files),
+    manifest: (id) => store.manifest(id),
+    secret: async (id) => decryptSecret(packSecretKey, id, await store.secret(id)),
+    file: (id, name) => store.file(id, name),
+    saveReport: (id, report) => store.saveReport(id, report),
+    report: (id) => store.report(id),
+  };
 }

@@ -1,11 +1,11 @@
 // pnpm local:up — the whole INQUEST stack on this machine (127.0.0.1 only):
 // solana-test-validator with SAS + gate preloaded, ephemeral keys, SAS credential
 // + schema, gate init_config, .localnet/env, and the evidence API in the background.
-// With ENCLAVE_URL (or --enclave-url) the enclave key becomes the attestation signer.
+// With ENCLAVE_URL (or --enclave-url) the enclave key becomes the attestation signer
+// and the enclave itself runs the evidence pipeline (no external evidence API).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { randomBytes } from "node:crypto";
 import { createSolanaRpc, getAddressDecoder, type Address, type Instruction, type KeyPairSigner } from "@solana/kit";
 import {
   GATE_PROGRAM_ID,
@@ -44,15 +44,15 @@ import {
   type Pids,
 } from "./local/runtime.js";
 import { changeAuthorizedSignersIx } from "./local/sas-signers.js";
+import { checkUpgradeAuthority, programDataPda, type LoaderAccount } from "./local/upgradeable.js";
 import { enclaveHealthy, fetchEnclaveAttestation, type EnclaveAttestation } from "./local/signer.js";
 import { health } from "./local/evidence.js";
+import { codePathsFor, stackEnv } from "./local/stack-env.js";
 
 import { GATE_POLICY } from "./local/policy.js";
 const GOSSIP_PORT = "8901";
 const DYNAMIC_PORT_RANGE = "8902-9100";
 const ENCLAVE_DEFAULT_TTL_SECS = 30n * 24n * 3600n;
-// Report-producing paths the evidence API's code_hash guard checks (evidence-api/src/config.ts).
-const CODE_PATHS = ["evidence-api", "packages/core", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.base.json"];
 
 const say = (s: string) => process.stdout.write(`${s}\n`);
 const step = (s: string) => say(`==> ${s}`);
@@ -60,8 +60,8 @@ const step = (s: string) => say(`==> ${s}`);
 function gitHead(): string {
   return execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPO_ROOT, encoding: "utf8" }).trim();
 }
-function gitDirty(): string[] {
-  return execFileSync("git", ["status", "--porcelain", "--", ...CODE_PATHS], { cwd: REPO_ROOT, encoding: "utf8" })
+function gitDirty(enclave: boolean): string[] {
+  return execFileSync("git", ["status", "--porcelain", "--", ...codePathsFor(enclave)], { cwd: REPO_ROOT, encoding: "utf8" })
     .split("\n")
     .filter(Boolean);
 }
@@ -97,13 +97,14 @@ async function main(): Promise<number> {
   ensureGateBinary();
   await stopExisting();
   if (await rpcHealthy(RPC_URL)) throw new Error(`something is already serving RPC on ${RPC_URL}; stop it first`);
-  if (!(await portFree(args.apiPort))) throw new Error(`port ${args.apiPort} is in use; stop whatever holds it or pass --api-port`);
+  // Enclave mode has no external evidence API: the enclave serves those routes.
+  if (!args.enclaveUrl && !(await portFree(args.apiPort))) throw new Error(`port ${args.apiPort} is in use; stop whatever holds it or pass --api-port`);
 
   const codeHash = gitHead();
-  const dirty = gitDirty();
+  const dirty = gitDirty(Boolean(args.enclaveUrl));
   if (dirty.length && process.env.INQUEST_ALLOW_DIRTY !== "1") {
     throw new Error(
-      `report-producing code has uncommitted changes; the evidence API would refuse to start:\n  ${dirty.join("\n  ")}\n` +
+      `report-producing code has uncommitted changes; the ${args.enclaveUrl ? "enclave" : "evidence API"} would report a code_hash that is not the running code:\n  ${dirty.join("\n  ")}\n` +
         "commit them first (replay compares code_hash with HEAD).",
     );
   }
@@ -129,6 +130,11 @@ async function main(): Promise<number> {
   let enclave: EnclaveAttestation | undefined;
   if (args.enclaveUrl) {
     if (!(await enclaveHealthy(args.enclaveUrl))) throw new Error(`enclave service at ${args.enclaveUrl} is not healthy (GET /health); start it first`);
+    // The enclave now produces the reports, so it must run the committed HEAD.
+    const enclaveCode = (await health(args.enclaveUrl))?.code_hash;
+    if (enclaveCode !== codeHash) {
+      throw new Error(`enclave at ${args.enclaveUrl} runs code_hash ${enclaveCode ?? "?"}, HEAD is ${codeHash}; restart it with INQUEST_CODE_HASH=$(git rev-parse HEAD)`);
+    }
     step(`fetching enclave attestation from ${args.enclaveUrl}/attestation`);
     enclave = await fetchEnclaveAttestation(args.enclaveUrl);
     say(`    enclave   ${enclave.pubkey} platform=${enclave.platform} measurement=${toHex(enclave.measurement).slice(0, 16)}…`);
@@ -147,7 +153,9 @@ async function main(): Promise<number> {
       "--gossip-port", GOSSIP_PORT,
       "--dynamic-port-range", DYNAMIC_PORT_RANGE,
       "--bpf-program", SAS_PROGRAM_ID, PATHS.sasSo,
-      "--bpf-program", GATE_PROGRAM_ID, PATHS.gateSo,
+      // Upgradeable, with the local admin as upgrade authority: init_config only accepts
+      // the gate's upgrade authority (contract §7); --bpf-program would load it non-upgradeable.
+      "--upgradeable-program", GATE_PROGRAM_ID, PATHS.gateSo, admin.address,
       "--quiet",
     ],
     { cwd: REPO_ROOT, env: process.env, logFile: join(PATHS.logs, "validator.log") },
@@ -162,6 +170,9 @@ async function main(): Promise<number> {
     if (!(await isExecutable(RPC_URL, id))) throw new Error(`${name} program ${id} is not deployed on the validator`);
   }
   say(`    RPC ${RPC_URL} healthy; SAS ${SAS_PROGRAM_ID} and gate ${GATE_PROGRAM_ID} loaded`);
+  const authProblems = await checkUpgradeAuthority(await loaderAccount(GATE_PROGRAM_ID), await loaderAccount(await programDataPda(GATE_PROGRAM_ID)), admin.address);
+  if (authProblems.length) throw new Error(authProblems.join("\n"));
+  say(`    gate upgrade authority = admin ${admin.address}`);
 
   step("airdropping SOL");
   const funded: [string, Address, bigint][] = [
@@ -196,7 +207,7 @@ async function main(): Promise<number> {
   const config = await configPda();
   step(`gate init_config (expected_signer = ${enclave ? "enclave" : "publisher"}, max_tier ${GATE_POLICY.maxTier}, required_bitmap ${GATE_POLICY.requiredBitmap}, max_age 90 days)`);
   await send(`config ${config}`, [
-    initConfigIx({
+    await initConfigIx({
       admin: admin.address,
       config,
       credential: sas.credential,
@@ -229,31 +240,31 @@ async function main(): Promise<number> {
   }
   await verifyConfig(config, expectedSigner);
 
-  const env: EnvMap = {
-    RPC_URL,
-    SAS_PROGRAM_ID,
-    GATE_PROGRAM_ID,
-    SAS_CREDENTIAL: sas.credential,
-    SAS_SCHEMA: sas.schema,
-    GATE_CONFIG: config,
-    ...keyEnv,
-    API_KEY: randomBytes(24).toString("hex"),
-    PACK_SECRET_KEY: randomBytes(32).toString("hex"),
-    EVIDENCE_API_URL: apiUrl,
-    INQUEST_CODE_HASH: codeHash,
-    INQUEST_SIGNER: enclave ? "enclave" : "local",
+  const env: EnvMap = stackEnv({
+    rpcUrl: RPC_URL,
+    sasProgramId: SAS_PROGRAM_ID,
+    gateProgramId: GATE_PROGRAM_ID,
+    credential: sas.credential,
+    schema: sas.schema,
+    config,
+    keys: keyEnv,
+    codeHash,
+    apiUrl,
     ...(enclave && args.enclaveUrl
-      ? {
-          ENCLAVE_URL: args.enclaveUrl,
-          ENCLAVE_PUBKEY: enclave.pubkey,
-          ENCLAVE_RECORD: enclaveRecord!,
-          // Bearer token for the enclave's POST /publish; the enclave reads it at startup.
-          ENCLAVE_PUBLISH_TOKEN: randomBytes(24).toString("hex"),
-        }
+      ? { enclave: { url: args.enclaveUrl, pubkey: enclave.pubkey, record: enclaveRecord!, dataDir: PATHS.enclaveData } }
       : {}),
-  };
+  });
   writeFileSync(PATHS.env, formatEnvFile(env, "INQUEST local stack (pnpm local:up). Ephemeral: regenerated on every local:up."), { mode: 0o600 });
   say(`    wrote ${PATHS.env}`);
+
+  if (enclave) {
+    say("");
+    say(`local stack up. signer + evidence pipeline: enclave ${enclave.pubkey} at ${args.enclaveUrl}`);
+    say(`  env:   ${PATHS.env}   (set -a; . .localnet/env; set +a)`);
+    say("  next:  restart the enclave with that env (it reads API_KEY, ENCLAVE_PUBLISH_TOKEN, ENCLAVE_DATA_DIR,");
+    say("         RPC_URL, SAS_*), then: pnpm local:demo all      stop: pnpm local:down");
+    return 0;
+  }
 
   step(`starting the evidence API on ${apiUrl}`);
   const apiLog = join(PATHS.logs, "evidence-api.log");
@@ -283,11 +294,17 @@ async function main(): Promise<number> {
   say(`    healthy, code_hash ${codeHash}`);
 
   say("");
-  say(`local stack up. signer: ${enclave ? `enclave ${enclave.pubkey}` : `local publisher ${publisher.address}`}`);
+  say(`local stack up. signer: local publisher ${publisher.address}`);
   say(`  env:   ${PATHS.env}   (set -a; . .localnet/env; set +a)`);
   say(`  logs:  ${PATHS.logs}`);
   say("  next:  pnpm local:demo all      stop: pnpm local:down");
   return 0;
+}
+
+/** Account owner + data over RPC (null if missing). */
+async function loaderAccount(a: Address): Promise<LoaderAccount | null> {
+  const { value } = await createSolanaRpc(RPC_URL).getAccountInfo(a, { encoding: "base64", commitment: "confirmed" }).send();
+  return value ? { owner: value.owner, data: new Uint8Array(Buffer.from(value.data[0], "base64")) } : null;
 }
 
 /** Read Config back (contract §6 offsets) and check the fields we just set. */

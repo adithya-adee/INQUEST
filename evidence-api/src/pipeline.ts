@@ -5,6 +5,7 @@ import {
 } from "@inquest/core";
 import type { Pack } from "./ingest.js";
 import { runChecks } from "./checks.js";
+import { withC08 } from "./c08.js";
 import { computeNav } from "./nav.js";
 
 export interface RunResult { report: Report; tree: MerkleTree }
@@ -18,7 +19,7 @@ export function evidenceRecords(pack: Pack, checks: ReturnType<typeof runChecks>
 }
 
 export function runPipeline(pack: Pack, opts: { packId: string; packSecret: Buffer; codeHash: string }): RunResult {
-  const checks = runChecks(pack);
+  const checks = withC08(runChecks(pack), pack);
   const nav = computeNav(pack, checks);
   const tree = buildTree(evidenceRecords(pack, checks, nav), opts.packSecret);
   const report = Report.parse({

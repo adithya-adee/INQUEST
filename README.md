@@ -21,12 +21,12 @@ card can be bought; a forged slab is blocked by the gate.
 
 ```
 packages/core/   shared: zod report contract, canonical JSON, Merkle, hashes   (Engineer A)
-evidence-api/    Fastify API, checks C01-C07, NAV, replay CLI, tests            (Engineer A)
+evidence-api/    Fastify API, checks C01-C08, NAV, replay CLI, tests            (Engineer A)
 fixtures/        packs.yaml, generated packs (packs/ real estate, collectibles/), report fixtures,
-                 JSON Schema, vectors
+                 JSON Schema, vectors, trust/ (C08 test PKI, certs only)
 docs/            evidence-api.md: API reference for the Solana layer; demo.md: local stack; web-demo.md: web demo runbook
 programs/ tests/gate/ publisher/ cli/   Solana layer                            (Engineer B)
-scripts/         setup-sas, local demo stack (local:up, local:demo, local:down)
+scripts/         setup-sas, local demo stack (local:up, local:demo, local:down), devnet:setup / devnet:demo
 web/             Next.js demo frontend: collection, card, auditor, property     (shared)
 ```
 
@@ -37,7 +37,7 @@ web/             Next.js demo frontend: collection, card, auditor, property     
                                │
                                ▼
   ┌──────────────── Evidence API ─────────────────┐
-  │ checks C01-C07 · NAV · Merkle evidence root   │   real estate or collectible,
+  │ checks C01-C08 · NAV · Merkle evidence root   │   real estate or collectible,
   │ report = inquest-report-v1 (canonical JSON)   │   same seven check slots
   └───────────────────────┬───────────────────────┘
                           │ GET /packs/{id}/report (API key)
@@ -84,6 +84,18 @@ Solana test validator (SAS + gate), evidence API, publisher and gate on `127.0.0
 cloud account. Prerequisites, expected output, the 3-minute demo script and the enclave signer path:
 **[docs/demo.md](docs/demo.md)**.
 
+## Devnet demo (your keys, public Explorer links)
+
+```sh
+ADMIN_KEYPAIR=… PUBLISHER_KEYPAIR=… CALLER_KEYPAIR=… pnpm devnet:setup && pnpm devnet:demo
+```
+
+After you deploy the gate to devnet, `devnet:setup` creates the SAS credential + schema and the gate Config
+(idempotent, devnet genesis enforced), and `devnet:demo` runs pass / tamper / proof on devnet with an Explorer
+link per transaction and writes `.devnet/links.md` for the two sections below. The web UI's chain mode
+reads the same `.devnet/env` (`INQUEST_ENV_FILE=../.devnet/env`). Keys, funding, deploy, web UI:
+**[docs/devnet.md](docs/devnet.md)**.
+
 ## Evidence API
 
 ```sh
@@ -103,6 +115,23 @@ The service refuses to start without `INQUEST_CODE_HASH`, if it isn't `HEAD`, or
 has uncommitted changes. `INQUEST_ALLOW_DIRTY=1` overrides only the last check, for local development; it
 prints a warning and must never be used for the demo, publishing or replay.
 
+| Check | Tier | Required | Verified when |
+|---|---|---|---|
+| C01 transit integrity | 4 | yes | files match manifest hashes (excluded from tier) |
+| C02 owner match | 3 | yes | owner agrees on manifest, title, appraisal, insurance |
+| C03 asset ID match | 3 | yes | survey number and asset ID agree |
+| C04 appraisal fresh | 3 | yes | valuation within 12 months of `as_of` |
+| C05 insurance valid | 3 | yes | policy covers `as_of` |
+| C06 liabilities match | 3 | yes | statement within 0.5% of declared |
+| C07 NAV inputs | 3 | yes | NAV inputs present, units match register |
+| C08 PDF signatures | 1 | no | issuer documents (real estate: title, appraisal, insurance; collectible: grading certificate, vault receipt, vault insurance) signed (PAdES/CMS) by issuers in the trust list |
+
+C08 is not required, but a **failed** C08 (a present signature that is invalid, untrusted, expired at
+`as_of`, or broken by edits after signing) forces `overall = FAIL`. Unsigned packs omit C08. The trust list
+is the committed `fixtures/trust/roots.pem` (covered by `code_hash`; no env override), a synthetic TEST ONLY root,
+and the signed test packs are committed as built (their TEST signing keys are never committed).
+Production must trust the real issuers' CAs instead.
+
 Full reference with examples, status codes and the report fields the publisher reads:
 **[docs/evidence-api.md](docs/evidence-api.md)**.
 
@@ -113,7 +142,7 @@ IDs, tiers, required flags and bitmap), so the report shape is identical; only t
 source documents differ. A collectible pack holds a purchase invoice, grading certificate, vault custody receipt,
 price appraisal, vault insurance, lien statement and fractional share register. C03 is where a forged grading
 slab is caught: its certificate number doesn't match the vault receipt. See
-[docs/evidence-api.md#asset-types](docs/evidence-api.md#asset-types) for the check-by-check table.
+[docs/evidence-api.md#asset-types](docs/evidence-api.md#asset-types) for the check-by-check table. C08 applies to both asset types (see above); unsigned packs of either type omit it.
 
 Every card, card set, grading service, vault and company in the collectible fixtures is invented.
 
@@ -161,7 +190,8 @@ Explorer. `RPC_URL` picks the cluster: a localhost RPC is localnet, anything els
 - **Local stack:** `pnpm local:up`, then `INQUEST_ENV_FILE=../.localnet/env` in `web/.env.local`; the web
   server reads the stack's settings from that file.
 - **Devnet:** set the Solana variables (see `web/.env.example`): the gate deployed and configured, the SAS
-  credential and schema, and funded publisher and caller keypairs.
+  credential and schema, and funded publisher and caller keypairs. After `pnpm devnet:setup`,
+  `INQUEST_ENV_FILE=../.devnet/env` supplies all of them ([docs/devnet.md](docs/devnet.md#point-the-web-ui-at-devnet)).
 - **Enclave publish:** `PUBLISH_MODE=enclave` publishes through `POST {ENCLAVE_URL}/publish` with the
   bearer token, server-side; `direct` (this server signs with `PUBLISHER_KEYPAIR`) is the default.
 
@@ -231,10 +261,11 @@ Engineer B. Spec: **[docs/contract/onchain-v1.md](docs/contract/onchain-v1.md)**
 
 | Component | Path | Does |
 |---|---|---|
-| Gate program (Anchor 1.2.2) | `programs/gate/` | `init_config`, `update_config`, `require_verified`; enclave mode: `register_enclave`, `revoke_enclave`, `set_enclave_policy` |
+| Gate program (Anchor 1.2.2) | `programs/gate/` | `init_config` (upgrade authority only), `update_config`, `require_verified`; enclave mode: `register_enclave`, `revoke_enclave`, `set_enclave_policy` |
 | Test-only CPI caller | `programs/cpi-caller/` | proves `require_verified` works and propagates errors through CPI (never deployed) |
 | Publisher | `publisher/` | pulls `GET /packs/{id}/report`, encodes the attestation, reconciles (create / close+create in one tx / close) |
 | SAS setup | `scripts/setup-sas.ts` | creates credential `inquest` and schema `inquest-asset` v1 (dry run by default) |
+| Devnet setup + demo | `scripts/devnet.ts` | `pnpm devnet:setup` / `pnpm devnet:demo` with your keys ([docs/devnet.md](docs/devnet.md)) |
 | Demo CLI | `cli/` | `inquest-cli check --asset <id>`, `inquest-cli derive --asset <id>` |
 | Shared vector | `fixtures/vectors/attestation.json` | exact attestation bytes produced by the real SAS program |
 | Client IDL | `idl/inquest_gate.json`, `idl/inquest_gate.ts` | Anchor IDL + TS types for clients (CI fails if stale; regenerate with `anchor idl build -p inquest_gate -o idl/inquest_gate.json -t idl/inquest_gate.ts`) |
@@ -251,21 +282,41 @@ pnpm setup-sas                       # dry run: prints derived credential/schema
 
 ## Program IDs and addresses (devnet)
 
-<!-- PLACEHOLDER (Engineer B): fill in after the devnet deploy. -->
+<!-- generated by pnpm devnet:demo on 2026-11-28T18:00:01.590Z against devnet -->
 
 | Item | Address |
 |---|---|
-| Gate program | `J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG` (not deployed yet) |
-| SAS program | `22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG` |
-| SAS credential | _TBD_ |
-| SAS schema `inquest-asset` v1 | _TBD_ |
+| Gate program | [`J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG`](https://explorer.solana.com/address/J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG?cluster=devnet) |
+| SAS program | [`22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG`](https://explorer.solana.com/address/22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG?cluster=devnet) |
+| SAS credential `inquest` | [`5oBfn6ubLZAkU4ZaVjqBAfAD5i2nAYkryCeKC29N9SBE`](https://explorer.solana.com/address/5oBfn6ubLZAkU4ZaVjqBAfAD5i2nAYkryCeKC29N9SBE?cluster=devnet) |
+| SAS schema `inquest-asset` v1 | [`8aMftTjfMiScM74FkcNBgG1CzPoUe1siCrH3wfk4SYVj`](https://explorer.solana.com/address/8aMftTjfMiScM74FkcNBgG1CzPoUe1siCrH3wfk4SYVj?cluster=devnet) |
+| Gate config (PDA `["config"]`) | [`7obXKTyYUhTGk6LBSqh1ozj9bf1fX6mZoiJFXp1f5vGx`](https://explorer.solana.com/address/7obXKTyYUhTGk6LBSqh1ozj9bf1fX6mZoiJFXp1f5vGx?cluster=devnet) |
+| PASS attestation for `INQ-IN-2026-0001` | [`6X29rMo9RbHA84mxZ6NbbokKSMUuxEKLQoVmJFSCopz3`](https://explorer.solana.com/address/6X29rMo9RbHA84mxZ6NbbokKSMUuxEKLQoVmJFSCopz3?cluster=devnet) |
+| Admin (credential authority, config admin) | [`GPmNV1GJnfradnMxu5mUaiGW6cgKZkLKnBMHXLZRZgCH`](https://explorer.solana.com/address/GPmNV1GJnfradnMxu5mUaiGW6cgKZkLKnBMHXLZRZgCH?cluster=devnet) |
+| Publisher (authorized signer, `expected_signer`) | [`GYcNqEAfAi3vAopf9UgvyU6n7z1C1jgsZ8oxe18a9vDD`](https://explorer.solana.com/address/GYcNqEAfAi3vAopf9UgvyU6n7z1C1jgsZ8oxe18a9vDD?cluster=devnet) |
 
 ## Explorer links
 
-<!-- PLACEHOLDER (Engineer B): Solana Explorer links (devnet) for the program, a PASS attestation,
-     the revoke (close) transaction, and require_verified succeeding and failing. -->
+Asset `INQ-IN-2026-0001`, evidence API at commit `009ad9caba68fb107e9574067e7ba0e3c336e0f6`, signed with the publisher key (the enclave signer runs on localnet only; see docs/demo.md).
 
-_To be added after the devnet deploy._
+| Step | Transaction |
+|---|---|
+| PASS attestation published (create, publisher) | [`2g5RmAoY…aCSzpPvh`](https://explorer.solana.com/tx/2g5RmAoY54HmeyM2R6kVCsKBqdHGfRuwysf4RW9n4V1SwpCFSauKLUQZPNXjxGUSSEnx8ypoY3QQxCPGaCSzpPvh?cluster=devnet) |
+| `require_verified` OK + `Verified` event (caller) | [`5yp4SNj9…pzhciEq2`](https://explorer.solana.com/tx/5yp4SNj98BYcwApiZDsJVaaPcy4zpfLhNZmsLgu8JGtZw7e1cJF1XFxwHEAZtosBZ3HGPJ9RsfMBr2PapzhciEq2?cluster=devnet) |
+| attestation revoked: SAS `CloseAttestation` (publisher) | [`33eWquqc…fzbXqink`](https://explorer.solana.com/tx/33eWquqcPPekepdyY89HXj7GVoZY2PbSwCqkN5r4rgJrbfY1eZ7bgU7qPgkPxzmDFFyYdWs2qQogwSfDfzbXqink?cluster=devnet) |
+| `require_verified` refused: `AttestationMissing` (6000), failed tx (caller) | [`5PEErpYe…Bkg2YTnk`](https://explorer.solana.com/tx/5PEErpYenWwBzPMZGot6e91Wgy6oBaP9xcoFvwRHrBpm8y3Yr59uZ7i3Ay8Z9Le4KSQnuAWcwZLR6tcqBkg2YTnk?cluster=devnet) |
+| PASS attestation re-published (create, publisher) | [`2ikmMShf…th1UGEH9`](https://explorer.solana.com/tx/2ikmMShfFFdGfLVLaiAmEbUJH2orR7X9fh4e9EaenhxEjxVDC6RVUQQXweVAzxufw8Urs797ydfoP6iKth1UGEH9?cluster=devnet) |
+| `require_verified` OK on the live attestation (end state) | [`3rB5hiPe…AbfttYbF`](https://explorer.solana.com/tx/3rB5hiPeR1Byascu6tP1EUAWkS6sQzXrkTD3QMoEuH9BuTma6dxs4mH3Wqj1Gd6YSgvz8viwbmDsG8z7AbfttYbF?cluster=devnet) |
+
+Setup:
+
+| Step | Transaction |
+|---|---|
+| SAS credential `inquest` created | [`2SfVCvHi…NR4H2Nt4`](https://explorer.solana.com/tx/2SfVCvHidBzCqNAmVck3mUD94txXgafZaagRbCU2YQagQoaJWGGacTrrYzZufqZ5WRQXvAJcar9gaGRyNR4H2Nt4?cluster=devnet) |
+| SAS schema `inquest-asset` v1 created | [`5ggEDDUp…SrxTzCDW`](https://explorer.solana.com/tx/5ggEDDUpzd4h8wAWscf9YQSPWtaMoxZPDkhhJQN9myJWJanqng9JC2ChPmCSHBCSx6EKbi18JWf1Fr2USrxTzCDW?cluster=devnet) |
+| gate `init_config` | [`3dMoQQag…n9LhZ39J`](https://explorer.solana.com/tx/3dMoQQagKb1j5mfLsc2fWsS1FoXUrQFbR7Dnyd3X8YHUgND7rsVn5AYCfLpqCCFPkCcNZ1UzgYKRUQRgn9LhZ39J?cluster=devnet) |
+
+The gate call that fails (`AttestationMissing`, 6000) was sent with `skipPreflight` so the refusal is recorded on-chain. The PASS attestation above is left live: `inquest-cli check --asset INQ-IN-2026-0001` succeeds until it expires.
 
 ## License
 

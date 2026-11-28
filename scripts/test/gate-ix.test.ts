@@ -1,8 +1,8 @@
 // Gate instruction encoding vs the committed IDL and the byte layouts in
 // docs/contract/onchain-v1.md §7 / §15.
 import { createHash } from "node:crypto";
-import { AccountRole, address, getAddressEncoder, getProgramDerivedAddress } from "@solana/kit";
-import { describe, expect, it } from "vitest";
+import { AccountRole, address, getAddressEncoder, getProgramDerivedAddress, type Instruction } from "@solana/kit";
+import { beforeAll, describe, expect, it } from "vitest";
 import { GATE_PROGRAM_ID, SYSTEM_PROGRAM_ID, concatBytes, i64, toHex, u32, u64, u8, utf8 } from "@inquest/publisher";
 import { requireVerifiedIx } from "@inquest/cli";
 import {
@@ -17,6 +17,7 @@ import {
   requireVerifiedWithEnclaveIx,
   setEnclavePolicyIx,
 } from "../local/gate-ix.js";
+import { BPF_LOADER_UPGRADEABLE_ID, checkUpgradeAuthority, decodeProgramAccount, decodeUpgradeAuthority, programDataPda } from "../local/upgradeable.js";
 
 const enc = getAddressEncoder();
 const K = {
@@ -28,6 +29,8 @@ const K = {
   enclave: address("31z96dpKi6ZHN1fB7MEhT32fWWZenrEKWWfqpXHV1NCz"),
   attestation: address("3fdFLpwfz6BNR1YSxuVesJFxt8wMZkH2HqFoBqMbDu7T"),
 };
+/** ProgramData PDA of the gate (solana find-program-derived-address BPFLoaderUpgradeab1e… pubkey:J2hZ…). */
+const GATE_PROGRAM_DATA = address("AKZFD1ffi4zAj4FZeNWBGr8oA2o1Usia4Zk9paaeUBee");
 const anchorDisc = (name: string) => toHex(createHash("sha256").update(`global:${name}`).digest().subarray(0, 8));
 const pk = (a: string) => toHex(enc.encode(a as typeof K.admin));
 const measurement = Uint8Array.from({ length: 48 }, (_, i) => i + 1);
@@ -52,7 +55,7 @@ describe("IDL", () => {
 });
 
 describe("init_config", () => {
-  const ix = initConfigIx({
+  const base = {
     admin: K.admin,
     config: K.config,
     credential: K.credential,
@@ -61,6 +64,10 @@ describe("init_config", () => {
     maxTier: 3,
     requiredBitmap: 127,
     maxAgeSecs: 90n * 86400n,
+  };
+  let ix: Instruction;
+  beforeAll(async () => {
+    ix = await initConfigIx(base);
   });
 
   it("encodes disc · credential · schema · expected_signer · u8 max_tier · u32 bitmap · i64 max_age", () => {
@@ -71,19 +78,59 @@ describe("init_config", () => {
     );
   });
 
-  it("accounts: admin (signer, writable), config (writable), system program", () => {
+  it("accounts: admin (signer, writable), config (writable), gate program, its ProgramData, system program", () => {
     expect(ix.programAddress).toBe(GATE_PROGRAM_ID);
     expect(ix.accounts).toEqual([
       { address: K.admin, role: AccountRole.WRITABLE_SIGNER },
       { address: K.config, role: AccountRole.WRITABLE },
+      { address: GATE_PROGRAM_ID, role: AccountRole.READONLY },
+      { address: GATE_PROGRAM_DATA, role: AccountRole.READONLY },
       { address: SYSTEM_PROGRAM_ID, role: AccountRole.READONLY },
     ]);
   });
 
-  it("rejects out-of-range values", () => {
-    const base = { admin: K.admin, config: K.config, credential: K.credential, schema: K.schema, expectedSigner: K.signer, requiredBitmap: 127, maxAgeSecs: 1n };
-    expect(() => initConfigIx({ ...base, maxTier: 256 })).toThrow(/u8/);
-    expect(() => initConfigIx({ ...base, maxTier: 3, requiredBitmap: -1 })).toThrow(/u32/);
+  it("another gate id -> that program and its own ProgramData", async () => {
+    const other = await initConfigIx({ ...base, gate: K.enclave });
+    expect(other.programAddress).toBe(K.enclave);
+    expect(other.accounts?.[2]).toEqual({ address: K.enclave, role: AccountRole.READONLY });
+    expect(other.accounts?.[3]?.address).toBe(await programDataPda(K.enclave));
+    expect(other.accounts?.[3]?.address).not.toBe(GATE_PROGRAM_DATA);
+  });
+
+  it("rejects out-of-range values", async () => {
+    await expect(initConfigIx({ ...base, maxTier: 256 })).rejects.toThrow(/u8/);
+    await expect(initConfigIx({ ...base, maxTier: 3, requiredBitmap: -1 })).rejects.toThrow(/u32/);
+  });
+});
+
+describe("upgradeable loader accounts (init_config authority, §7)", () => {
+  const authority = K.admin;
+  const programData = (opt: 0 | 1, who = authority) =>
+    concatBytes([u32(3), u64(42n), u8(opt), opt ? new Uint8Array(enc.encode(who)) : new Uint8Array(32), new Uint8Array(8)]);
+  const programAcc = (pd: string) => ({ owner: BPF_LOADER_UPGRADEABLE_ID, data: concatBytes([u32(2), new Uint8Array(enc.encode(pd as typeof K.admin))]) });
+
+  it("gate ProgramData PDA = find_program_address([gate], BPFLoaderUpgradeable) (pinned)", async () => {
+    expect(await programDataPda()).toBe(GATE_PROGRAM_DATA);
+    const [want] = await getProgramDerivedAddress({ programAddress: BPF_LOADER_UPGRADEABLE_ID, seeds: [enc.encode(GATE_PROGRAM_ID)] });
+    expect(want).toBe(GATE_PROGRAM_DATA);
+  });
+
+  it("decodes Program -> programdata_address and ProgramData -> upgrade authority", () => {
+    expect(decodeProgramAccount(programAcc(GATE_PROGRAM_DATA).data)).toBe(GATE_PROGRAM_DATA);
+    expect(decodeUpgradeAuthority(programData(1))).toBe(authority);
+    expect(decodeUpgradeAuthority(programData(0))).toBeNull();
+    expect(() => decodeProgramAccount(programData(1))).toThrow(/Program account/);
+    expect(() => decodeUpgradeAuthority(programAcc(GATE_PROGRAM_DATA).data)).toThrow(/ProgramData/);
+  });
+
+  it("checkUpgradeAuthority: ok for the authority; clear problems otherwise", async () => {
+    const pd = { owner: BPF_LOADER_UPGRADEABLE_ID, data: programData(1) };
+    expect(await checkUpgradeAuthority(programAcc(GATE_PROGRAM_DATA), pd, authority)).toEqual([]);
+    expect((await checkUpgradeAuthority(programAcc(GATE_PROGRAM_DATA), pd, K.signer))[0]).toMatch(/only accepts the upgrade authority/);
+    expect((await checkUpgradeAuthority(programAcc(GATE_PROGRAM_DATA), { ...pd, data: programData(0) }, authority))[0]).toMatch(/--final/);
+    expect((await checkUpgradeAuthority(programAcc(K.config), pd, authority))[0]).toMatch(/points at ProgramData/);
+    expect((await checkUpgradeAuthority(programAcc(GATE_PROGRAM_DATA), null, authority))[0]).toMatch(/missing/);
+    expect((await checkUpgradeAuthority({ ...programAcc(GATE_PROGRAM_DATA), owner: SYSTEM_PROGRAM_ID }, pd, authority))[0]).toMatch(/not the upgradeable loader/);
   });
 });
 

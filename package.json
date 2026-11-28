@@ -18,7 +18,9 @@
     "setup-sas": "pnpm --filter @inquest/publisher setup-sas",
     "local:up": "tsx scripts/local-up.ts",
     "local:down": "tsx scripts/local-down.ts",
-    "local:demo": "tsx scripts/local-demo.ts"
+    "local:demo": "tsx scripts/local-demo.ts",
+    "devnet:setup": "tsx scripts/devnet.ts setup",
+    "devnet:demo": "tsx scripts/devnet.ts demo"
   },
   "packageManager": "pnpm@9.15.0",
   "devDependencies": {

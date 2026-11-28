@@ -232,7 +232,7 @@ async function main(): Promise<number> {
     return 0;
   }
   const demo = new Demo(readEnvFile(PATHS.env));
-  say(`INQUEST local demo  rpc ${demo.rpc}  api ${demo.api}  signer ${demo.signer.kind}`);
+  say(`INQUEST local demo  rpc ${demo.rpc}  api ${demo.api}  signer ${demo.signer.kind}  pipeline ${demo.env.ENCLAVE_URL ? "enclave (sealed storage)" : "evidence API"}`);
   say();
   const done: DemoStep[] = [];
   for (const s of parsed.steps) {

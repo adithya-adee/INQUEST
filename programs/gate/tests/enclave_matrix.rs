@@ -83,7 +83,8 @@ fn record_pda(pubkey: &Pubkey) -> Pubkey {
 /// expected_signer = enclave key. No record registered, mode 0.
 fn gate() -> Gate {
     let mut env = setup();
-    env.svm.add_program(inquest_gate::ID, GATE_SO).unwrap();
+    let admin = env.admin.pubkey();
+    add_upgradeable_program(&mut env.svm, &inquest_gate::ID, GATE_SO, Some(&admin));
     env.svm.add_program(CPI_CALLER_ID, CPI_CALLER_SO).unwrap();
     let caller = Keypair::new_from_array([0xC0; 32]);
     env.svm.airdrop(&caller.pubkey(), 1_000_000_000).unwrap();
@@ -105,6 +106,8 @@ fn gate() -> Gate {
         accounts: inquest_gate::accounts::InitConfig {
             admin: g.env.admin.pubkey(),
             config: g.config,
+            program: inquest_gate::ID,
+            program_data: program_data_address(&inquest_gate::ID),
             system_program: system_program::ID,
         }
         .to_account_metas(None),

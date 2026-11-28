@@ -37,6 +37,10 @@ Expected results list every check that isn't `verified`. Tier is the weakest req
 | [`property-clean.zip`](property-clean.zip) | Nothing: the five documents agree | PASS, tier 3 |
 | [`property-corrupt-file.zip`](property-corrupt-file.zip) | A PDF was altered after its fingerprint was taken | FAIL (C01 failed), tier 3 |
 | [`property-expired-insurance.zip`](property-expired-insurance.zip) | The insurance policy ended the day before as_of | FAIL (C05 failed), tier 3 |
+| [`property-signed-clean.zip`](property-signed-clean.zip) | Title, appraisal and insurance signed by trusted issuers | PASS, tier 3 |
+| [`property-signed-modified-after-signing.zip`](property-signed-modified-after-signing.zip) | Insurance changed after it was signed | FAIL (C08 failed), tier 3 |
+| [`property-signed-untrusted.zip`](property-signed-untrusted.zip) | Appraisal signed under an untrusted CA | FAIL (C08 failed), tier 3 |
+| [`property-signed-wrong-digest.zip`](property-signed-wrong-digest.zip) | Appraisal carries the title's signature | FAIL (C08 failed), tier 3 |
 | [`property-stale-appraisal.zip`](property-stale-appraisal.zip) | The valuation is more than 12 months old | FAIL (C04 failed), tier 3 |
 | [`property-tampered-owner.zip`](property-tampered-owner.zip) | The valuation names a different owner | FAIL (C02 failed), tier 3 |
 | [`property-undisclosed-lien.zip`](property-undisclosed-lien.zip) | Outstanding liabilities differ from what was declared | FAIL (C06 failed), tier 3 |

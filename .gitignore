@@ -8,6 +8,10 @@ id.json
 keypairs/
 *.key
 *.pem
+# Exception: synthetic C08 test PKI public certs only (see fixtures/trust/README.md).
+# The TEST signing keys under fixtures/trust/test-keys/ stay ignored and are never committed.
+!fixtures/trust/roots.pem
+!fixtures/trust/certs/*.pem
 
 # node
 node_modules/
@@ -21,6 +25,7 @@ target/
 .anchor/
 test-ledger/
 .localnet/
+.devnet/
 **/*.rs.bk
 
 # runtime data

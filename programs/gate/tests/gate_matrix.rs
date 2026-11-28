@@ -65,9 +65,11 @@ fn config_pda() -> Pubkey {
 }
 
 /// SAS + gate + cpi-caller loaded, credential/schema created, no config yet.
+/// The gate is an upgradeable program whose upgrade authority is `admin`.
 fn gate_without_config() -> Gate {
     let mut env = setup();
-    env.svm.add_program(inquest_gate::ID, GATE_SO).unwrap();
+    let admin = env.admin.pubkey();
+    add_upgradeable_program(&mut env.svm, &inquest_gate::ID, GATE_SO, Some(&admin));
     env.svm.add_program(CPI_CALLER_ID, CPI_CALLER_SO).unwrap();
     let caller = Keypair::new_from_array([0xC0; 32]);
     env.svm.airdrop(&caller.pubkey(), 1_000_000_000).unwrap();
@@ -98,9 +100,13 @@ impl Gate {
         }
     }
 
-    fn init_config_as(
+    /// init_config signed by `admin`, passing `program` / `program_data` as
+    /// the upgrade-authority proof accounts.
+    fn init_config_with(
         &mut self,
         admin: &Keypair,
+        program: Pubkey,
+        program_data: Pubkey,
         p: &Policy,
     ) -> Result<TransactionMetadata, FailedTransactionMetadata> {
         let ix = Instruction {
@@ -108,6 +114,8 @@ impl Gate {
             accounts: inquest_gate::accounts::InitConfig {
                 admin: admin.pubkey(),
                 config: self.config,
+                program,
+                program_data,
                 system_program: system_program::ID,
             }
             .to_account_metas(None),
@@ -122,6 +130,16 @@ impl Gate {
             .data(),
         };
         send_meta(&mut self.env.svm, &[ix], admin, &[admin])
+    }
+
+    /// init_config signed by `admin` with the gate's own Program + ProgramData.
+    fn init_config_as(
+        &mut self,
+        admin: &Keypair,
+        p: &Policy,
+    ) -> Result<TransactionMetadata, FailedTransactionMetadata> {
+        let pd = program_data_address(&inquest_gate::ID);
+        self.init_config_with(admin, inquest_gate::ID, pd, p)
     }
 
     fn init_config(
@@ -776,6 +794,132 @@ fn case10e_update_by_admin_takes_effect() {
 
     g.update_config(&g.default_policy());
     assert_ok(g.verify(&a, ASSET_ID));
+}
+
+// ---------------------------------------------------------------------------
+// 10f-10m. init_config is restricted to the program upgrade authority
+// ---------------------------------------------------------------------------
+
+fn anchor_code(e: anchor_lang::error::ErrorCode) -> u32 {
+    e as u32
+}
+
+/// A funded key that is not the gate's upgrade authority.
+fn attacker(g: &mut Gate) -> Keypair {
+    let k = Keypair::new_from_array([0xE6; 32]);
+    g.env.svm.airdrop(&k.pubkey(), 1_000_000_000).unwrap();
+    k
+}
+
+#[test]
+fn case10f_upgrade_authority_initialises() {
+    let mut g = gate_without_config();
+    assert_eq!(
+        upgrade_authority(&g.env.svm, &inquest_gate::ID),
+        Some(g.env.admin.pubkey())
+    );
+    let p = g.default_policy();
+    assert_ok(g.init_config(&p));
+    assert_eq!(g.config_state().admin, g.env.admin.pubkey());
+}
+
+#[test]
+fn case10g_non_upgrade_authority_is_unauthorized() {
+    let mut g = gate_without_config();
+    let other = attacker(&mut g);
+    let p = g.default_policy();
+    assert_gate_err(g.init_config_as(&other, &p), GateError::Unauthorized);
+    assert!(is_gone(&g.env.svm, &g.config), "no config left behind");
+    // The real upgrade authority can still initialise afterwards.
+    assert_ok(g.init_config(&p));
+    assert_eq!(g.config_state().admin, g.env.admin.pubkey());
+}
+
+#[test]
+fn case10h_program_data_of_another_program_is_unauthorized() {
+    // cpi-caller as an upgradeable program whose authority is the attacker:
+    // its ProgramData passes the authority check, so only the
+    // program.programdata_address() == program_data link rejects it.
+    let mut g = gate_without_config();
+    let other = attacker(&mut g);
+    let other_key = other.pubkey();
+    set_upgrade_authority(&mut g.env.svm, &CPI_CALLER_ID, Some(&other_key));
+    let p = g.default_policy();
+    let foreign_pd = program_data_address(&CPI_CALLER_ID);
+    assert_gate_err(
+        g.init_config_with(&other, inquest_gate::ID, foreign_pd, &p),
+        GateError::Unauthorized,
+    );
+    // Same mismatch with the real authority signing: still the link check.
+    let admin = g.env.admin.insecure_clone();
+    let admin_key = admin.pubkey();
+    set_upgrade_authority(&mut g.env.svm, &CPI_CALLER_ID, Some(&admin_key));
+    assert_gate_err(
+        g.init_config_with(&admin, inquest_gate::ID, foreign_pd, &p),
+        GateError::Unauthorized,
+    );
+    assert!(is_gone(&g.env.svm, &g.config));
+    // Passing counterpart: the gate's own ProgramData.
+    let own_pd = program_data_address(&inquest_gate::ID);
+    assert_ok(g.init_config_with(&admin, inquest_gate::ID, own_pd, &p));
+}
+
+#[test]
+fn case10i_final_program_cannot_be_initialised() {
+    let mut g = gate_without_config();
+    set_upgrade_authority(&mut g.env.svm, &inquest_gate::ID, None);
+    assert_eq!(upgrade_authority(&g.env.svm, &inquest_gate::ID), None);
+    let p = g.default_policy();
+    assert_gate_err(g.init_config(&p), GateError::Unauthorized);
+    let other = attacker(&mut g);
+    assert_gate_err(g.init_config_as(&other, &p), GateError::Unauthorized);
+    assert!(is_gone(&g.env.svm, &g.config));
+}
+
+#[test]
+fn case10j_transferred_upgrade_authority_is_the_one_that_initialises() {
+    let mut g = gate_without_config();
+    let new_auth = attacker(&mut g);
+    let new_key = new_auth.pubkey();
+    set_upgrade_authority(&mut g.env.svm, &inquest_gate::ID, Some(&new_key));
+    let p = g.default_policy();
+    // The deployer key no longer qualifies ...
+    assert_gate_err(g.init_config(&p), GateError::Unauthorized);
+    // ... the current upgrade authority does, and becomes Config.admin.
+    assert_ok(g.init_config_as(&new_auth, &p));
+    assert_eq!(g.config_state().admin, new_key);
+}
+
+#[test]
+fn case10k_program_account_must_be_the_gate() {
+    let mut g = gate_without_config();
+    let admin = g.env.admin.insecure_clone();
+    let p = g.default_policy();
+    let pd = program_data_address(&inquest_gate::ID);
+    assert_custom(
+        g.init_config_with(&admin, CPI_CALLER_ID, pd, &p),
+        anchor_code(anchor_lang::error::ErrorCode::InvalidProgramId),
+    );
+    assert!(is_gone(&g.env.svm, &g.config));
+}
+
+#[test]
+fn case10l_program_data_must_be_a_program_data_account() {
+    let mut g = gate_without_config();
+    let admin = g.env.admin.insecure_clone();
+    let p = g.default_policy();
+    // Loader-owned but the Program variant, not ProgramData.
+    assert_custom(
+        g.init_config_with(&admin, inquest_gate::ID, inquest_gate::ID, &p),
+        anchor_code(anchor_lang::error::ErrorCode::AccountNotProgramData),
+    );
+    // Not owned by the upgradeable loader at all.
+    let fake = g.env.admin.pubkey();
+    assert_custom(
+        g.init_config_with(&admin, inquest_gate::ID, fake, &p),
+        anchor_code(anchor_lang::error::ErrorCode::AccountOwnedByWrongProgram),
+    );
+    assert!(is_gone(&g.env.svm, &g.config));
 }
 
 // ---------------------------------------------------------------------------
