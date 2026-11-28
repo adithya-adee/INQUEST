@@ -178,9 +178,11 @@ Anyone holding the documents and the sponsor's `pack_secret` can re-run the pipe
 attestation: `inputs_hash`, `evidence_root`, `overall`, `tier`, `nav_total_minor`, plus `asset_id` and
 `code_hash`.
 
+`FIXTURE_SECRET` is the report fixtures' public `pack_secret`, documented in [docs/evidence-api.md](docs/evidence-api.md#fixtures-for-your-tests) (32 bytes of `0x07`, as 64 hex characters).
+
 ```sh
 pnpm inquest replay --pack fixtures/packs/clean \
-  --secret 0707070707070707070707070707070707070707070707070707070707070707 \
+  --secret "$FIXTURE_SECRET" \
   --asset INQ-IN-2026-0001 --source local --report fixtures/report_pass.json
 ```
 
@@ -198,7 +200,7 @@ A collectible pack replays the same way:
 
 ```sh
 pnpm inquest replay --pack fixtures/collectibles/cindermaw/clean \
-  --secret 0707070707070707070707070707070707070707070707070707070707070707 \
+  --secret "$FIXTURE_SECRET" \
   --asset INQ-CL-2026-0001 --source local --report fixtures/report_collectible_pass.json
 ```
 
