@@ -112,6 +112,7 @@ Engineer B. Spec: **[docs/contract/onchain-v1.md](docs/contract/onchain-v1.md)**
 | SAS setup | `scripts/setup-sas.ts` | creates credential `inquest` and schema `inquest-asset` v1 (dry run by default) |
 | Demo CLI | `cli/` | `inquest-cli check --asset <id>`, `inquest-cli derive --asset <id>` |
 | Shared vector | `fixtures/vectors/attestation.json` | exact attestation bytes produced by the real SAS program |
+| Client IDL | `idl/inquest_gate.json`, `idl/inquest_gate.ts` | Anchor IDL + TS types for clients (CI fails if stale; regenerate with `anchor idl build -p inquest_gate -o idl/inquest_gate.json -t idl/inquest_gate.ts`) |
 
 Toolchain: Rust 1.89.0 (pinned), Solana CLI 4.1.2, Anchor 1.2.2 (via `avm`).
 
