@@ -1,0 +1,252 @@
+# Evidence API: reference for the Solana layer
+
+Owner: Engineer A. Audience: Engineer B (publisher, demo CLI, proof verifier).
+Contract: `inquest-report-v1`, **freeze v2** (see [Contract changes](#contract-changes-since-plan-v32)).
+Source of truth for every type: `packages/core/src/schema.ts` (zod). JSON Schema: `fixtures/report.schema.json`.
+
+All examples below are real responses captured from the service, not hand-written.
+
+## Running it
+
+```sh
+cp .env.example .env            # set API_KEY, PACK_SECRET_KEY
+export INQUEST_CODE_HASH=$(git rev-parse HEAD)
+pnpm --filter @inquest/evidence-api start     # listens on EVIDENCE_API_URL's port (default 8000)
+```
+
+The service **refuses to start** if `INQUEST_CODE_HASH` is missing, isn't `HEAD`, or the report-producing
+code (`evidence-api/`, `packages/core/`, root package/lock/tsconfig files) has uncommitted changes.
+`INQUEST_ALLOW_DIRTY=1` relaxes only the last check, for local dev, with a loud warning. Never use it for
+the demo, publishing or replay.
+
+## Endpoints
+
+| Method | Path | Auth | Success | Errors |
+|---|---|---|---|---|
+| `GET` | `/health` | none | 200 | |
+| `POST` | `/packs` | none | 201 | 413, 415, 422 |
+| `POST` | `/packs/{pack_id}/run` | none | 200 | 404 |
+| `GET` | `/packs/{pack_id}/report` | API key | 200 | 401, 404, 409 |
+| `GET` | `/packs/{pack_id}/proof/{record_id}` | API key | 200 | 401, 404, 409 |
+
+**API key:** send either `x-api-key: <API_KEY>` or `Authorization: Bearer <API_KEY>`. The key is checked
+before anything else, so an unknown pack without a key gets 401, not 404.
+
+**Errors** always have this shape:
+
+```json
+{"error":"<code>","message":"<human readable>"}
+```
+
+| Status | `error` | When |
+|---|---|---|
+| 401 | `unauthorized` | API key missing or wrong (`/report`, `/proof` only) |
+| 404 | `not_found` | unknown or malformed `pack_id`, or unknown `record_id` |
+| 409 | `not_run` | `/report` or `/proof` before `POST /packs/{id}/run` |
+| 409 | `stale_report` | `/proof` when the stored report no longer matches the pack (run again) |
+| 413 | `payload_too_large` | an uploaded file is over 10 MiB (`MAX_FILE_BYTES`) |
+| 415 | `unsupported_media_type` | `POST /packs` body is not `multipart/form-data` |
+| 422 | `invalid_manifest` | missing/invalid manifest, duplicate names, or a file not listed in the manifest |
+| 500 | `internal` | anything else (logged) |
+
+`pack_id` is always `pk_` followed by 32 lowercase hex characters.
+
+### `GET /health`
+
+```sh
+curl -s localhost:8000/health
+```
+```json
+{"status":"ok","code_hash":"bd8e8f51fe1ec51689120973243395cb18ca53bf"}
+```
+
+### `POST /packs`
+
+Multipart form. One part named `manifest` (a text field or a file) holding the manifest JSON, plus one
+file part per document whose **filename** equals the manifest entry's `name`. The field name of the
+document parts doesn't matter.
+
+```sh
+P=fixtures/packs/clean
+curl -s localhost:8000/packs \
+  -F "manifest=<$P/manifest.json" \
+  -F files=@$P/title.pdf -F files=@$P/appraisal.pdf -F files=@$P/insurance.pdf \
+  -F files=@$P/liabilities.pdf -F files=@$P/unit_register.pdf
+```
+```json
+{"pack_id":"pk_5b8655b9198690bc640c123bd8d66f40","asset_id":"INQ-IN-2026-0001",
+ "pack_secret":"47e6bece366886bb6ddbc5560779083572699e5a89c1b605e6f574edf5b5c652",
+ "files_received":["appraisal.pdf","insurance.pdf","liabilities.pdf","title.pdf","unit_register.pdf"],
+ "note":"pack_secret is shown once. Keep it: with the documents it lets anyone replay this pack."}
+```
+
+- `pack_secret` (32 bytes, hex) is returned **only here**. The server stores it encrypted (AES-256-GCM
+  under `PACK_SECRET_KEY`) and never returns it again.
+- A file listed in the manifest but not uploaded is accepted; C01 then fails with "Files not received".
+- Example 422: `{"error":"invalid_manifest","message":"fx_rate_e8: Too small: expected number to be >0"}`
+
+Manifest shape:
+
+```json
+{"asset_id":"INQ-IN-2026-0001","asset_type":"real_estate","currency":"INR",
+ "as_of":1795824000,"fx_rate_e8":100000000,
+ "declared":{"owner":"Shakti Holdings Pvt Ltd","liabilities_minor":250000000,"units":1000},
+ "files":[{"name":"title.pdf","doc_type":"title","sha256":"f74c9a71..."}, "..."]}
+```
+
+### `POST /packs/{pack_id}/run`
+
+Runs extraction, checks C01–C07, NAV and the Merkle tree, stores the report and returns it.
+**Idempotent:** the same pack (same secret, same `code_hash`) gives byte-identical output every time.
+
+```sh
+curl -s -X POST localhost:8000/packs/pk_5b8655b9198690bc640c123bd8d66f40/run
+```
+
+The response body is the report; see [The report](#the-report).
+
+### `GET /packs/{pack_id}/report`
+
+The publisher's only input. Returns the stored report, byte-identical to what `/run` returned.
+
+```sh
+curl -s -H "x-api-key: $API_KEY" localhost:8000/packs/pk_5b8655b9198690bc640c123bd8d66f40/report
+```
+
+Example 409 before a run:
+`{"error":"not_run","message":"pack pk_a56b... has not been run; POST /packs/pk_a56b.../run first"}`
+
+### `GET /packs/{pack_id}/proof/{record_id}`
+
+Record, salt and sibling path to `evidence_root`. URL-encode the record ID (`C:C02` becomes `C%3AC02`).
+
+Record IDs: `F:<file name>` (one per file), `C:C01` … `C:C07`, and `N:appraised_value_minor`,
+`N:liabilities_minor`, `N:units`.
+
+```sh
+curl -s -H "x-api-key: $API_KEY" localhost:8000/packs/pk_5b8655b9198690bc640c123bd8d66f40/proof/C%3AC02
+```
+```json
+{"pack_id":"pk_5b8655b9198690bc640c123bd8d66f40","record_id":"C:C02",
+ "record":{"record_id":"C:C02","status":"verified","tier":3,"detail":"Owner matches on declared, title, appraisal, insurance"},
+ "salt":"122ab812f868c5d478cebf901d2acf67b94ad37598eeb5cd4ec6b4322e276a1b",
+ "leaf":"de08ed47097b2914ae9e5657e780f0e7193ba4d74ab488d8a9071acf69fd13d2",
+ "path":[{"sibling":"1f4426196e5a79c5f8c21fa46c7d205f7bd49865525d34cd1d781cb005ed9440","side":"left"},
+         {"sibling":"c7640d1552c959f92e2a5d0107dd1ab9071e97dd562365ec512315daf8508e65","side":"right"},
+         {"sibling":"37ea666b5adde76191df4973184ce747235e2b5072e1787c435c578a4713534c","side":"right"},
+         {"sibling":"bc6caaa79983a0caeb6ba09ce616256227b326897df455026922d6543ff6b736","side":"right"}],
+ "root":"1a52602b2a9a0c64825c4d9fabd8a330b62666f54f6ae35b04efc879625997f2"}
+```
+
+To verify (plan §3.5; same algorithm as `verifyProof` in `packages/core/src/merkle.ts` and the vectors in
+`fixtures/vectors/merkle.json`):
+
+```
+h = SHA256(0x00 || salt || canonical(record))       // must equal "leaf"
+for step in path:
+  h = step.side == "left" ? SHA256(0x01 || sibling || h) : SHA256(0x01 || h || sibling)
+h == evidence_root (from the attestation, not from this response)
+```
+
+`canonical` is RFC 8785 JSON (npm `canonicalize`), UTF-8. Records contain no floats.
+
+## The report
+
+Captured from `/run` on the clean pack (the same values as `fixtures/report_pass.json`, apart from
+`pack_id`, `evidence_root` and `code_hash`):
+
+```json
+{
+  "schema_version": "inquest-report-v1",
+  "asset_id": "INQ-IN-2026-0001",
+  "asset_hash": "2e7780d23840f3e1ffe062fd19857532e6c8dc415834c936d95823b4a0986874",
+  "pack_id": "pk_5b8655b9198690bc640c123bd8d66f40",
+  "overall": "PASS",
+  "tier": 3,
+  "checks_bitmap": 127,
+  "checks": [
+    {"id":"C01","name":"transit_integrity","status":"verified","tier":4,"required":true,"detail":"All 5 files match manifest hashes; no duplicates"},
+    {"id":"C02","name":"owner_match","status":"verified","tier":3,"required":true,"detail":"Owner matches on declared, title, appraisal, insurance"},
+    "... C03-C07 ..."
+  ],
+  "nav": {"currency":"INR","total_minor":1250000000,"units":1000,"per_unit_minor":1250000,"remainder_minor":0,"fx_rate_e8":100000000},
+  "as_of": 1795824000,
+  "expires_at": 1803600000,
+  "method_version": "nav-v0.1",
+  "evidence_root": "1a52602b2a9a0c64825c4d9fabd8a330b62666f54f6ae35b04efc879625997f2",
+  "inputs_hash": "2478490b12997e310c221f740b25fc3ad6f1aff600941eb82e0ac169131fcadc",
+  "code_hash": "bd8e8f51fe1ec51689120973243395cb18ca53bf",
+  "unresolved": []
+}
+```
+
+### Fields the publisher must read
+
+Map to the SAS schema `inquest-asset-v1` (plan §3.7):
+
+| # | SAS field | Type | Report field | Notes |
+|---|---|---|---|---|
+| 1 | `overall` | u8 | `overall` | `PASS`=1, `FAIL`=2, `REVIEW`=3. Only PASS is ever published (reconcile, §3.8). |
+| 2 | `tier` | u8 | `tier` | 1 strongest .. 4 weakest. Excludes C01 (freeze v2). |
+| 3 | `checks_bitmap` | u32 | `checks_bitmap` | bit (n-1) set = Cn verified. All of C01–C07 = 127. |
+| 4 | `nav_total_minor` | u64 | `nav.total_minor` | **Can be negative; see below.** Integer, minor units. |
+| 5 | `as_of` | i64 | `as_of` | unix seconds |
+| 6 | `evidence_root` | 32 bytes | `evidence_root` | hex in the report; decode to 32 bytes |
+| 7 | `inputs_hash` | 32 bytes | `inputs_hash` | hex in the report; decode to 32 bytes |
+| 8 | `asset_id` | string | `asset_id` | the gate compares it with the requested asset |
+| 9 | `code_hash` | string | `code_hash` | full 40-char git commit |
+| 9 | `nav_currency` | string | `nav.currency` | ISO 4217, 3 letters |
+| 9 | `method_version` | string | `method_version` | `nav-v0.1` |
+| | SAS expiry | | `expires_at` | `as_of` + 90 days |
+| | PDA seed | | `asset_hash` | SHA-256(utf8 `asset_id`), hex. Recompute it; don't trust it blindly. |
+
+Before encoding, the publisher should:
+
+1. **Refuse an unknown `schema_version`** (anything but `inquest-report-v1`; plan §6.2).
+2. Validate the report with the `Report` zod schema from `@inquest/core` (`Report.parse`).
+3. **Refuse to encode a negative `nav.total_minor` into the u64 field.** NAV = appraised value − verified
+   liabilities, so it is negative when liabilities exceed the appraisal, and a report can still be PASS
+   with negative NAV (every check verified, the asset is simply underwater). Casting it to u64 would wrap
+   to a huge positive NAV. Refuse and surface the error; don't clamp to 0 silently. Also check
+   `total_minor <= 2^64 - 1` (always true today: it's a safe JS integer).
+4. Not use `pack_id`. It is per-upload and is not part of the attestation (replay ignores it too).
+
+Fields not attested on-chain: `checks` (detail lives behind the Merkle root), `nav.units`,
+`nav.per_unit_minor`, `nav.remainder_minor`, `nav.fx_rate_e8`, `unresolved`.
+
+## Contract changes since plan v3.2
+
+All are in `packages/core/src/schema.ts` and in `fixtures/report.schema.json`:
+
+| Change | Where | Why |
+|---|---|---|
+| `declared.units` in the manifest | manifest | C07 checks units against the unit register (gap 11). |
+| `required: boolean` on each check | `checks[]` | `overall` and `tier` only count required checks. All of C01–C07 are `true` today. |
+| `nav.remainder_minor` | `nav` | Per-unit NAV is floor division; the remainder is recorded (§3.4). |
+| `inputs_hash` = manifest without `files`, files listed separately | binding | `SHA256(0x02 ‖ canonical({manifest: <manifest minus files>, files: [[name, doc_type, sha256], ...] sorted by name}))` |
+| **C01 excluded from `tier`** (freeze v2) | `tier` | C01 (T4) only proves the bytes arrived intact. Counting it pinned every report at tier 4, so a gate with `max_tier < 4` would reject every asset. C01 still gates PASS/FAIL. The clean pack is now tier 3. |
+| C02 also compares the declared owner | checks | Stronger than the plan (title, appraisal, insurance **and** manifest `declared.owner`). |
+
+NAV stays in the pack's own currency; `fx_rate_e8` is validated (positive integer) and passed through
+unchanged. There is no FX conversion.
+
+## Fixtures for your tests
+
+| File | What |
+|---|---|
+| `fixtures/report_pass.json` | clean pack, PASS, tier 3 |
+| `fixtures/report_fail_c02.json` | tampered owner, FAIL on C02 |
+| `fixtures/vectors/merkle.json` | Merkle vectors for 1, 2, 3, 5, 8 leaves (shared with your TS verifier) |
+| `fixtures/report.schema.json` | JSON Schema exported from zod |
+| `fixtures/packs/<variant>/` | the clean pack and 7 failing variants (synthetic data) |
+
+Both report fixtures were generated with `pack_secret` = 32 bytes of `0x07`, `pack_id` = `pk_fixture`, and
+`code_hash` = `bd8e8f51fe1ec51689120973243395cb18ca53bf` (the freeze v2 commit). At that commit,
+
+```sh
+pnpm inquest replay --pack fixtures/packs/clean \
+  --secret 0707070707070707070707070707070707070707070707070707070707070707 \
+  --asset INQ-IN-2026-0001 --source local --report fixtures/report_pass.json
+```
+
+matches on every field. Regenerate with `pnpm fixtures` (it refuses to run with uncommitted code).
