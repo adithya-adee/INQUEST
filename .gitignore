@@ -20,6 +20,7 @@ coverage/
 target/
 .anchor/
 test-ledger/
+.localnet/
 **/*.rs.bk
 
 # runtime data

@@ -1,5 +1,5 @@
 // Where replay reads "what was attested" from. Pluggable so tests (and auditors
-// holding a report file) work today, and the devnet reader drops in later.
+// holding a report file) work without a chain, and the devnet reader reads Solana.
 
 /** The attested fields replay compares, mirroring the SAS schema inquest-asset-v1 (plan §3.7). */
 export interface Attestation {
@@ -11,6 +11,8 @@ export interface Attestation {
   inputs_hash: string; // 32-byte lowercase hex
   evidence_root: string; // 32-byte lowercase hex
   code_hash: string; // git commit, 7-40 hex
+  /** SAS expiry (i64 unix seconds), when the source has one (devnet). Reported, not compared. */
+  expires_at?: bigint;
 }
 
 export interface AttestationSource {
@@ -20,5 +22,5 @@ export interface AttestationSource {
   fetch(assetId: string): Promise<Attestation>;
 }
 
-/** The attestation could not be obtained at all (missing file, RPC down, not implemented). Exit 2, not 1. */
+/** The attestation could not be obtained at all (missing file, RPC down, no attestation). Exit 2, not 1. */
 export class SourceError extends Error {}

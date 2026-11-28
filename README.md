@@ -22,6 +22,7 @@ evidence-api/    Fastify API, checks C01-C07, NAV, replay CLI, tests            
 fixtures/        packs.yaml, generated packs, report fixtures, JSON Schema, vectors
 docs/            evidence-api.md: API reference for the Solana layer
 programs/ tests/gate/ publisher/ cli/   Solana layer                            (Engineer B)
+scripts/         setup-sas, local demo stack (local:up, local:demo, local:down)
 ```
 
 ## Setup
@@ -36,6 +37,16 @@ pnpm install
 pnpm hooks                 # git hooks: gitleaks + fmt/lint pre-commit, strips AI trailers
 cp .env.example .env       # then set API_KEY and PACK_SECRET_KEY
 ```
+
+## Local demo (everything on this machine)
+
+```sh
+pnpm local:up && pnpm local:demo all && pnpm local:down
+```
+
+Solana test validator (SAS + gate), evidence API, publisher and gate on `127.0.0.1`: no devnet faucet or
+cloud account. Prerequisites, expected output, the 3-minute demo script and the enclave signer path:
+**[docs/demo.md](docs/demo.md)**.
 
 ## Evidence API
 
@@ -75,8 +86,10 @@ pnpm inquest replay --pack fixtures/packs/clean \
   file, or source unavailable).
 - `code_hash` is compared with your local `HEAD`. If they differ, replay prints the `git checkout` command
   to run; it never checks anything out itself. Uncommitted changes to report code count as a mismatch.
-- `--source local --report <file>` compares against a report JSON. The default source, `devnet`, will read
-  the attestation from Solana and is **not implemented yet** (it depends on the attestation encoding).
+- `--source local --report <file>` compares against a report JSON. The default source, `devnet`, reads the
+  SAS attestation from Solana: set `RPC_URL` (optional `RPC_URL_FALLBACK`), `SAS_CREDENTIAL` and `SAS_SCHEMA`
+  (from `pnpm setup-sas`). It derives the address from `--asset` exactly as the gate does, checks the SAS owner,
+  credential and schema, and exits `2` if the attestation is missing or revoked. Mainnet RPCs are refused.
 - `--json` gives machine-readable output.
 
 `fixtures/report_pass.json` was generated at commit `bd8e8f5`. Run the command above at that commit and

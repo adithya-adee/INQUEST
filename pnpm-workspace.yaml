@@ -4,6 +4,7 @@ packages:
   - "publisher"
   - "cli"
   - "enclave"
+  - "scripts"
 
 allowBuilds:
   esbuild: true

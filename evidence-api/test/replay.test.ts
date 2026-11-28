@@ -166,10 +166,15 @@ describe("could not replay: exit 2", () => {
     expect((await cli(replayArgs({ pack: "fixtures/packs/nope" }))).code).toBe(2);
   });
 
-  it("devnet (the default source) is a clear not-implemented error", async () => {
-    const { code, err } = await cli(["replay", "--pack", pack("clean"), "--secret", SECRET, "--asset", ASSET]);
+  it("devnet (the default source) without its env is a clear configuration error", async () => {
+    let out = "", err = "";
+    const code = await main(["replay", "--pack", pack("clean"), "--secret", SECRET, "--asset", ASSET], {
+      git: git(), out: (x) => (out += x), err: (x) => (err += x), cwd: REPO,
+      devnet: { env: {}, getAccountInfo: async () => { throw new Error("no network in tests"); } },
+    });
     expect(code).toBe(2);
-    expect(err).toMatch(/devnet attestation source is not implemented yet/);
+    expect(err).toMatch(/devnet source needs RPC_URL, SAS_CREDENTIAL, SAS_SCHEMA/);
+    expect(out).toBe("");
   });
 
   it("--help exits 0", async () => {

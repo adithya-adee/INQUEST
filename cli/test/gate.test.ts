@@ -33,15 +33,17 @@ describe("require_verified instruction", () => {
 });
 
 describe("gate error mapping (contract §8)", () => {
-  it("maps 6000..6011 to names in order", () => {
-    expect(Object.keys(GATE_ERRORS).map(Number)).toEqual([...Array(12).keys()].map((i) => 6000 + i));
+  it("maps 6000..6015 to names in order", () => {
+    expect(Object.keys(GATE_ERRORS).map(Number)).toEqual([...Array(16).keys()].map((i) => 6000 + i));
     expect(gateErrorName(6000)).toBe("AttestationMissing");
     expect(gateErrorName(6003)).toBe("Expired");
     expect(gateErrorName(6004)).toBe("Stale");
     expect(gateErrorName(6006)).toBe("ChecksNotPassed");
     expect(gateErrorName(6009)).toBe("InvalidAssetId");
     expect(gateErrorName(6011)).toBe("QuorumMismatch");
-    expect(gateErrorName(6012)).toBeUndefined();
+    expect(gateErrorName(6012)).toBe("EnclaveNotRegistered");
+    expect(gateErrorName(6015)).toBe("InvalidEnclave");
+    expect(gateErrorName(6016)).toBeUndefined();
     expect(gateErrorName(0)).toBeUndefined();
   });
 
