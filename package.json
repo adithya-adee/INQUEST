@@ -12,7 +12,7 @@
     "hooks": "git config core.hooksPath .githooks",
     "inquest": "tsx evidence-api/src/cli.ts",
     "fixtures:check": "pnpm --filter @inquest/evidence-api validate-fixtures",
-    "prepare": "git config core.hooksPath .githooks",
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "secrets": "gitleaks git --redact -v",
     "lint": "eslint publisher cli scripts",
     "setup-sas": "pnpm --filter @inquest/publisher setup-sas"

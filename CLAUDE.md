@@ -4,14 +4,14 @@ Evidence-backed verification and NAV for real-world assets, enforced on Solana.
 Source of truth: implementation plan v3.2 (see `doc/`). When this file and the plan disagree, ask.
 
 ## Team and ownership
-- **Engineer A** — evidence + NAV service (TypeScript, Node 22): `packages/core`, `evidence-api/`, `fixtures/`.
-- **Engineer B** — Solana layer (Rust/Anchor + TypeScript): `programs/gate/`, `tests/gate/`, `publisher/`, `cli/`, `scripts/setup-sas.ts`.
+- **Engineer A** — evidence + NAV service (TypeScript, Node 22+; 26 tested): `packages/core`, `evidence-api/`, `fixtures/`.
+- **Engineer B** — Solana layer (Rust/Anchor + TypeScript): `programs/gate/` (incl. `tests/`), `programs/cpi-caller/` (test-only), `publisher/`, `cli/`, `scripts/setup-sas.ts`.
 - **Shared** — contract freeze, `scripts/demo.sh`, CI, README, video, submission.
 - Do not edit the other engineer's directories without asking; open a PR instead.
 
 ## Hard rules
 - **Languages:** TypeScript and Rust only. No Python, no other languages.
-- **Toolchain:** Anchor **1.2.2** (installed via `avm`), Solana CLI **4.1.2**, Rust stable (`rust-toolchain.toml`), Node 22, pnpm workspaces. Never use Anchor 2.0 RC.
+- **Toolchain:** Anchor **1.2.2** (installed via `avm`), Solana CLI **4.1.2**, Rust 1.89.0 (`rust-toolchain.toml`), Node 22+ (26 tested), pnpm 9 workspaces. Never use Anchor 2.0 RC.
 - **Network:** localnet and devnet only. Never mainnet.
 - **Frozen contract:** `inquest-report-v1` (zod schema in `packages/core`, `fixtures/report.schema.json`, report fixtures, Merkle spec, SAS field order). After the freeze, any change needs both engineers' sign-off.
 - **SAS schema** `inquest-asset-v1` is immutable once created — create it only after the contract freeze. Fixed-size fields first, strings last.
@@ -28,7 +28,7 @@ Source of truth: implementation plan v3.2 (see `doc/`). When this file and the p
 
 ## Testing
 - Every check and every gate error gets one test that makes it pass **and** one that makes it fail. Write tests with the code, not after.
-- TS: `vitest` (+ `fast-check` for property tests). Rust/Anchor: `anchor test` on localnet with SAS cloned from devnet; LiteSVM for clock control.
+- TS: `vitest` (+ `fast-check` for property tests). Rust/Anchor: `cargo test` in LiteSVM with the devnet SAS binary (`programs/gate/tests/fixtures/sas.so`); run `anchor build` first.
 - The TS encoder ↔ Rust parser boundary is pinned by the shared hex fixture in `fixtures/vectors/`.
 - Merge to `main` only when CI is green. Each engineer reviews the other's PRs.
 
