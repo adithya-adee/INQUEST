@@ -82,7 +82,7 @@ screen before moving on.
 | 0:50 | | Click **Buy share**. | **Purchase allowed by Solana**, `require_verified` passed. Devnet: transaction link. |
 | 1:05 | | Select **Forged slab**. Click **Inspect card**. | Same choreography. C03 **Certificate matches** fails in red; the certificate number on the slab is struck through with "Grading certificate says VLG-48213970. Vault receipt says VLG-48213907." |
 | 1:20 | | Wait. | **Not verified**. The seal lifts and a **Revoked** mark replaces it. "Attestation revoked. The failed report closed it." |
-| 1:35 | | Click **Buy share** (the same button). | **Purchase blocked by Solana**, `AttestationMissing` (6000), the gate program. Devnet: **Failed transaction** link to Solana Explorer; open it to show the failed transaction. |
+| 1:35 | | Click **Buy share** (the same button). | A chili **Blocked by Solana** sticker slams onto the button with `AttestationMissing`. Below it: "This card's verification was revoked", the error code (6000) and the gate program. Devnet: **Failed transaction** link to Solana Explorer; open it to show the failed transaction. |
 | 2:00 | | Click **Check the evidence** (under the panel). | Auditor screen. |
 | 2:05 | Auditor | Leave **C03 Certificate matches**. Click **Check a record**. | Hashes build from the record up to the root. For the forged pack the root is outlined in ink: the record is in this report, which failed, so nothing is on Solana. |
 | 2:20 | | Click **Replay pack**. | "Nothing to replay against": the attestation was revoked. |

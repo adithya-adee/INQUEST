@@ -7,8 +7,11 @@
 }
 
 .title {
-  font-size: var(--t-31);
+  font-size: var(--t-49);
+  line-height: 1.08;
+}
+
+.empty a {
+  color: var(--mint);
   font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.015em;
 }

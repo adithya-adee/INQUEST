@@ -18,6 +18,13 @@ const mono = localFont({
   variable: "--font-mono",
   display: "swap",
 });
+// Display face for headings, card names and the blocked stamp.
+const shrikhand = localFont({
+  src: "../node_modules/@fontsource/shrikhand/files/shrikhand-latin-400-normal.woff2",
+  weight: "400",
+  variable: "--font-shrikhand",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Tidemark, checked by INQUEST",
@@ -26,7 +33,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable} ${shrikhand.variable}`}>
       <body>{children}</body>
     </html>
   );

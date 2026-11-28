@@ -3,13 +3,40 @@
 }
 
 .inner {
+  position: relative;
   transition: transform 120ms ease-out;
   will-change: transform;
+}
+
+/* holographic sheen across the acrylic, following the pointer */
+.sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 2.6cqi;
+  pointer-events: none;
+  mix-blend-mode: color-dodge;
+  opacity: 0.4;
+  background:
+    radial-gradient(circle at var(--sx) var(--sy), rgba(251, 244, 255, 0.55), transparent 32%),
+    linear-gradient(
+      115deg,
+      transparent calc(var(--sx) - 38%),
+      rgba(255, 107, 214, 0.45) calc(var(--sx) - 22%),
+      rgba(255, 209, 102, 0.45) calc(var(--sx) - 10%),
+      rgba(159, 242, 207, 0.55) var(--sx),
+      rgba(110, 200, 255, 0.45) calc(var(--sx) + 10%),
+      rgba(197, 140, 255, 0.45) calc(var(--sx) + 22%),
+      transparent calc(var(--sx) + 38%)
+    );
+  transition: background 80ms linear;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .inner {
     transition: none;
     transform: none !important;
+  }
+  .sheen {
+    transition: none;
   }
 }

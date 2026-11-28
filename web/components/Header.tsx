@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { webConfig } from "@/lib/server/config";
-import { ChevronLeft } from "./icons";
+import { ChevronLeft, SparkleIcon } from "./icons";
 import { ResetButton } from "./ResetButton";
 import { Simulated } from "./Simulated";
 import s from "./Header.module.css";
@@ -12,6 +12,7 @@ export function Header({ back }: { back?: { href: string; label: string } }) {
       <div className={s.inner}>
         <div className={s.left}>
           <Link href="/" className={s.brand}>
+            <SparkleIcon size={18} className={s.spark} />
             Tidemark
           </Link>
           <span className={s.by}>Checked by INQUEST</span>

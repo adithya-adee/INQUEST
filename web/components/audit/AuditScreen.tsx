@@ -131,7 +131,7 @@ export function AuditScreen({
   return (
     <div className={s.page}>
       <div className={s.intro}>
-        <h1 className={s.title}>Evidence behind {name}</h1>
+        <h1 className={`display ${s.title}`}>Evidence behind {name}</h1>
         <p className={s.lede}>
           Check any single record against the evidence root without seeing the other documents, or replay the whole pack and compare
           every attested field.
@@ -140,7 +140,7 @@ export function AuditScreen({
 
       <div className={s.columns}>
         <section className={s.proofCol} aria-labelledby="proof-title">
-          <h2 id="proof-title" className={s.h2}>
+          <h2 id="proof-title" className={`display ${s.h2}`}>
             Check a record
           </h2>
           <div className={s.controls}>
@@ -158,7 +158,7 @@ export function AuditScreen({
                 ))}
               </select>
             </label>
-            <button type="button" className={s.primary} onClick={() => void check()} disabled={checking || !recordId}>
+            <button type="button" className={`btn btnMint ${s.primary}`} onClick={() => void check()} disabled={checking || !recordId}>
               {checking ? "Checking…" : "Check a record"}
             </button>
           </div>
@@ -232,11 +232,11 @@ export function AuditScreen({
         </section>
 
         <section className={s.replayCol} aria-labelledby="replay-title">
-          <h2 id="replay-title" className={s.h2}>
+          <h2 id="replay-title" className={`display ${s.h2}`}>
             Replay pack
           </h2>
           <p className={s.help}>Runs the pipeline again on the same documents with the pack secret, then compares with the attestation.</p>
-          <button type="button" className={s.primary} onClick={() => void doReplay()} disabled={replaying}>
+          <button type="button" className={`btn ${s.primary}`} onClick={() => void doReplay()} disabled={replaying}>
             {replaying ? "Replaying…" : "Replay pack"}
           </button>
           {replayError && (

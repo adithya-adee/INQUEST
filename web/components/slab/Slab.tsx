@@ -4,13 +4,15 @@
 import type { CertMismatch } from "@/lib/shared/checks";
 import type { CardFace } from "@/lib/shared/cards";
 import { BlockedIcon } from "../icons";
+import { Sparkles } from "../Sparkles";
 import { CindermawArt, PebblewhiskArt } from "./CardArt";
 import { RevokedMark, VerifiedSeal } from "./Seal";
 import s from "./Slab.module.css";
 
 export type SealState =
   | { kind: "none" }
-  | { kind: "verified"; tier: number; simulated: boolean }
+  /** `fresh`: pressed during this visit, so it plays the sparkle burst (once). */
+  | { kind: "verified"; tier: number; simulated: boolean; fresh?: boolean }
   /** The verified seal coming off, just before the revoked mark. */
   | { kind: "lifting"; tier: number; simulated: boolean }
   | { kind: "revoked" };
@@ -44,12 +46,14 @@ export function Slab({
   scan,
   mismatch,
   foilAngle,
+  foilStrength,
 }: {
   card: CardFace;
   seal: SealState;
   scan: ScanState;
   mismatch: CertMismatch | null;
   foilAngle?: number;
+  foilStrength?: number;
 }) {
   const code = barcode(card.certificate);
   return (
@@ -105,7 +109,7 @@ export function Slab({
               <span className={s.cardTitle}>{card.name}</span>
               <span className={`${s.cardNo} num`}>{card.number}</span>
             </div>
-            <div className={s.art}>{card.art === "cindermaw" ? <CindermawArt foilAngle={foilAngle} /> : <PebblewhiskArt />}</div>
+            <div className={s.art}>{card.art === "cindermaw" ? <CindermawArt foilAngle={foilAngle} foilStrength={foilStrength} /> : <PebblewhiskArt />}</div>
             <p className={s.flavor}>
               {card.art === "cindermaw"
                 ? "Sleeps in cooling lava and wakes when the tide turns warm."
@@ -115,8 +119,9 @@ export function Slab({
           </div>
           <div className={s.sealSpot} aria-live="polite">
             {seal.kind === "verified" && (
-              <div key="v" className={s.sealIn}>
+              <div key="v" className={seal.fresh ? s.sealIn : s.sealStill}>
                 <VerifiedSeal tier={seal.tier} simulated={seal.simulated} />
+                {seal.fresh && <Sparkles count={12} />}
               </div>
             )}
             {seal.kind === "lifting" && (
@@ -137,7 +142,9 @@ export function Slab({
             className={`${s.scan} ${scan.failed ? s.scanFailed : ""}`}
             style={{ top: `${((scan.band + 0.5) / scan.bands) * 100}%` }}
             aria-hidden
-          />
+          >
+            <span className={s.sweep} />
+          </span>
         )}
       </div>
     </figure>

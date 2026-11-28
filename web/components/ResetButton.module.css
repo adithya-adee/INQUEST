@@ -3,14 +3,22 @@
   border: 0;
   padding: 8px 4px;
   font-size: var(--t-13);
-  font-weight: 600;
+  font-weight: 700;
+  color: var(--text);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: var(--bloom);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
   cursor: pointer;
   white-space: nowrap;
 }
 
+.reset:hover:not(:disabled) {
+  color: var(--mint);
+  text-decoration-color: var(--mint);
+}
+
 .reset:disabled {
-  color: var(--steel);
+  color: var(--muted);
   cursor: default;
 }

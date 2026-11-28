@@ -17,12 +17,12 @@
 
 .ok .icon,
 .ok strong {
-  color: var(--verdigris);
+  color: var(--ok);
 }
 
 .bad .icon,
 .bad strong {
-  color: var(--stamp);
+  color: var(--bad);
 }
 
 .proof {
@@ -35,18 +35,19 @@
 }
 
 .muted {
-  color: var(--steel);
+  color: var(--muted);
 }
 
 .link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-weight: 600;
+  font-weight: 700;
+  color: var(--mint);
   text-underline-offset: 3px;
 }
 
 .error {
-  color: var(--stamp);
-  font-weight: 600;
+  color: var(--bad);
+  font-weight: 700;
 }

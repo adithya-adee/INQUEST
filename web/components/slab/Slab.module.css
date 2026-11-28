@@ -1,4 +1,3 @@
-/* All sizes are in container units, so the slab scales as one object. 1cqi = 1% of slab width. */
 /* The figure is the size container; cqi on an element resolves against its ancestor container. */
 .root {
   container-type: inline-size;
@@ -6,16 +5,18 @@
   width: 100%;
 }
 
+/* All sizes are in container units, so the slab scales as one object. 1cqi = 1% of slab width. */
 .slab {
   position: relative;
   padding: 2.6cqi;
   border-radius: 2.6cqi;
-  /* clear acrylic: barely tinted, read through its edges: two highlight lines and a 1px bevel */
-  background: rgba(214, 228, 236, 0.035);
+  /* clear acrylic over the jamun case: barely tinted, read through its edges */
+  background: rgba(251, 244, 255, 0.05);
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
-    inset 0 0 0 2px rgba(0, 0, 0, 0.25),
-    inset 0 0 0 3px rgba(255, 255, 255, 0.12);
+    inset 0 0 0 1px rgba(251, 244, 255, 0.6),
+    inset 0 0 0 2px rgba(31, 13, 38, 0.5),
+    inset 0 0 0 3px rgba(159, 242, 207, 0.18),
+    0 3cqi 8cqi rgba(10, 2, 14, 0.45);
 }
 
 .slab::before,
@@ -23,10 +24,10 @@
   content: "";
   position: absolute;
   pointer-events: none;
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(251, 244, 255, 0.65);
 }
 
-/* the two highlight lines along the left edge and top-right corner */
+/* two highlight lines: left edge, top-right corner */
 .slab::before {
   left: 1.2cqi;
   top: 12%;
@@ -55,7 +56,7 @@
   padding: 3cqi 3.4cqi 2.6cqi;
   background: var(--paper);
   border-radius: 1.6cqi;
-  color: var(--ink);
+  color: var(--paper-ink);
 }
 
 .labelMain {
@@ -66,20 +67,23 @@
 .grader {
   font-size: 2.9cqi;
   font-weight: 800;
-  letter-spacing: 0.02em;
-  color: var(--verdigris);
+  letter-spacing: 0.04em;
+  color: var(--paper-muted);
 }
 
 .cardName {
-  font-size: 5.2cqi;
-  font-weight: 800;
-  line-height: 1.15;
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+  font-size: var(--label-name);
+  line-height: 1.12;
   margin-top: 0.6cqi;
-  letter-spacing: -0.01em;
 }
 
 .variant {
+  font-family: var(--sans);
   font-weight: 600;
+  letter-spacing: 0;
 }
 
 .meta {
@@ -96,7 +100,7 @@
 }
 
 .meta dt {
-  color: var(--steel);
+  color: var(--paper-muted);
   min-width: 7cqi;
 }
 
@@ -114,16 +118,16 @@
 }
 
 .grade {
+  font-weight: 900;
   font-size: 11cqi;
-  font-weight: 800;
   line-height: 1;
   letter-spacing: -0.02em;
 }
 
 .gradeWord {
   font-size: 2.7cqi;
-  font-weight: 600;
-  color: var(--steel);
+  font-weight: 700;
+  color: var(--paper-muted);
 }
 
 .certRow {
@@ -133,7 +137,7 @@
   justify-content: space-between;
   gap: 3cqi;
   padding-top: 1.6cqi;
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid #e3d3ee;
 }
 
 .cert {
@@ -152,15 +156,15 @@
   position: absolute;
   left: -2%;
   top: 52%;
-  height: 0.8cqi;
+  height: 0.9cqi;
   min-height: 2px;
   width: 0;
-  background: var(--stamp);
+  background: var(--bad-ink);
   transition: width 360ms ease-out;
 }
 
 .certStruck {
-  color: var(--stamp);
+  color: var(--bad-ink);
 }
 
 .certStruck::after {
@@ -170,7 +174,7 @@
 .barcode {
   height: 5cqi;
   width: 30cqi;
-  color: var(--ink);
+  color: var(--paper-ink);
   flex: none;
 }
 
@@ -182,14 +186,14 @@
   align-items: flex-start;
   margin: 2.4cqi 0 0;
   padding: 2.4cqi 3cqi;
-  background: var(--stamp-wash);
-  color: var(--stamp);
-  border: 1px solid var(--stamp);
+  background: #ffe3e4;
+  color: var(--bad-ink);
+  border: 2px solid var(--bad);
   border-radius: 1.6cqi;
   font-size: max(12px, 3.6cqi);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.35;
-  animation: noteIn 260ms ease-out both;
+  animation: noteIn 320ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
 }
 
 .mismatch code {
@@ -208,6 +212,7 @@
 @keyframes noteIn {
   from {
     opacity: 0;
+    transform: scale(0.94);
   }
 }
 
@@ -229,15 +234,21 @@
 }
 
 .cardEmber {
-  background: #2a1714;
-  color: #f6e7d8;
-  box-shadow: inset 0 0 0 0.9cqi #b08a3e, inset 0 0 0 1.4cqi #2a1714, inset 0 0 0 1.7cqi #6e5422;
+  background: #2a0b2e;
+  color: #fff1e0;
+  box-shadow:
+    inset 0 0 0 0.9cqi #e8b54a,
+    inset 0 0 0 1.4cqi #2a0b2e,
+    inset 0 0 0 1.7cqi #b0409e;
 }
 
 .cardStone {
-  background: #c4c9bd;
-  color: #232a22;
-  box-shadow: inset 0 0 0 0.9cqi #7d8770, inset 0 0 0 1.4cqi #c4c9bd, inset 0 0 0 1.7cqi #98a28a;
+  background: #d9ccef;
+  color: #2b1838;
+  box-shadow:
+    inset 0 0 0 0.9cqi #5fcf98,
+    inset 0 0 0 1.4cqi #d9ccef,
+    inset 0 0 0 1.7cqi #8796c4;
 }
 
 .cardTop {
@@ -248,15 +259,16 @@
 }
 
 .cardTitle {
-  font-size: 5cqi;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+  font-size: 5.2cqi;
 }
 
 .cardNo {
   font-size: 2.8cqi;
-  font-weight: 600;
-  opacity: 0.8;
+  font-weight: 700;
+  opacity: 0.85;
 }
 
 .art {
@@ -264,7 +276,7 @@
   min-height: 0;
   border-radius: 1.2cqi;
   overflow: hidden;
-  box-shadow: 0 0 0 0.6cqi rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 0.6cqi rgba(0, 0, 0, 0.3);
   margin: 0 1.2cqi;
 }
 
@@ -276,31 +288,50 @@
   font-size: 3cqi;
   line-height: 1.35;
   padding: 0 1.8cqi;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .cardSet {
   font-size: 2.4cqi;
   padding: 0 1.8cqi 1.4cqi;
-  opacity: 0.7;
+  opacity: 0.75;
 }
 
-/* ---------- scan line ---------- */
+/* ---------- scanner ---------- */
 
 .scan {
   position: absolute;
-  left: 1.6cqi;
-  right: 1.6cqi;
-  height: 2px;
-  background: #8ff0d0;
-  box-shadow: 0 0 0 1px rgba(18, 113, 91, 0.6), 0 0 14px 3px rgba(143, 240, 208, 0.55);
+  left: 1.2cqi;
+  right: 1.2cqi;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--mint);
+  box-shadow:
+    0 0 0 1px rgba(159, 242, 207, 0.4),
+    0 0 18px 5px rgba(159, 242, 207, 0.55);
   transition: top 300ms cubic-bezier(0.3, 0, 0.3, 1);
   pointer-events: none;
 }
 
+/* a short mint trail above the line, like light left on the acrylic */
+.sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  height: 9cqi;
+  background: linear-gradient(to top, rgba(159, 242, 207, 0.28), rgba(159, 242, 207, 0));
+}
+
 .scanFailed {
-  background: #ff8a80;
-  box-shadow: 0 0 0 1px rgba(180, 35, 24, 0.7), 0 0 14px 3px rgba(255, 138, 128, 0.6);
+  background: var(--bad);
+  box-shadow:
+    0 0 0 1px rgba(255, 107, 112, 0.5),
+    0 0 18px 5px rgba(255, 107, 112, 0.6);
+}
+
+.scanFailed .sweep {
+  background: linear-gradient(to top, rgba(255, 107, 112, 0.3), rgba(255, 107, 112, 0));
 }
 
 /* ---------- seal ---------- */
@@ -315,44 +346,63 @@
 }
 
 .sealSpot > div {
+  position: relative;
   width: 100%;
   height: 100%;
 }
 
-.sealIn {
+.sealStill {
   transform: rotate(-9deg);
-  animation: press 520ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  filter: drop-shadow(0 0 2.4cqi rgba(159, 242, 207, 0.45));
 }
 
-.sealOut {
+.sealIn {
   transform: rotate(-9deg);
-  animation: lift 460ms ease-in both;
+  filter: drop-shadow(0 0 2.4cqi rgba(159, 242, 207, 0.45));
+  animation: press 560ms cubic-bezier(0.2, 0.9, 0.25, 1.2) both;
+}
+
+/* the seal peels from one corner, then drops away */
+.sealOut {
+  transform-origin: 85% 15%;
+  animation: peel 680ms cubic-bezier(0.5, 0, 0.75, 0.3) both;
 }
 
 .revokedIn {
   /* sits lower than the seal, clear of the forgery note */
   margin-top: 13cqi;
   transform: rotate(-6deg);
-  animation: revoke 300ms ease-out both;
+  animation: revoke 340ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
 }
 
 @keyframes press {
   0% {
-    transform: rotate(-9deg) scale(1.35);
+    transform: rotate(-9deg) scale(1.6);
     opacity: 0;
   }
-  55% {
-    transform: rotate(-9deg) scale(0.96);
+  45% {
+    transform: rotate(-9deg) scale(0.92);
     opacity: 1;
+  }
+  70% {
+    transform: rotate(-9deg) scale(1.04);
   }
   100% {
     transform: rotate(-9deg) scale(1);
   }
 }
 
-@keyframes lift {
-  to {
-    transform: rotate(-14deg) scale(1.12) translate(4%, -8%);
+@keyframes peel {
+  0% {
+    transform: rotate(-9deg);
+    opacity: 1;
+  }
+  30% {
+    transform: rotate(-24deg) translate(-4%, -6%) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-70deg) translate(-30%, 160%) scale(0.9);
     opacity: 0;
   }
 }
@@ -360,7 +410,7 @@
 @keyframes revoke {
   from {
     opacity: 0;
-    transform: rotate(-6deg) scale(0.94);
+    transform: rotate(-6deg) scale(0.8);
   }
 }
 

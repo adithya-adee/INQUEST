@@ -32,14 +32,20 @@ export default async function CollectionPage() {
       <Header />
       <main className={s.page}>
         <div className={s.intro}>
-          <h1 className={s.title}>Graded cards</h1>
+          <h1 className={`display ${s.title}`}>Graded cards</h1>
           <p className={s.lede}>A share can be bought only while Solana holds a passing attestation for the card.</p>
         </div>
 
         <div className={s.case}>
           <div className={s.row}>
-            {cards.map(({ card, seal }) => (
-              <Link key={card.assetId} href={`/card/${card.assetId}`} className={s.slabLink} tabIndex={-1} aria-hidden>
+            {cards.map(({ card, seal }, i) => (
+              <Link
+                key={card.assetId}
+                href={`/card/${card.assetId}`}
+                className={`${s.slabLink} ${i === 0 ? s.fanLeft : s.fanRight}`}
+                tabIndex={-1}
+                aria-hidden
+              >
                 <TiltSlab card={card} seal={seal} interactive={card.art === "cindermaw"} />
               </Link>
             ))}
@@ -49,7 +55,7 @@ export default async function CollectionPage() {
         <div className={s.row}>
           {cards.map(({ card, att }) => (
             <section key={card.assetId} className={s.listing} aria-labelledby={`t-${card.assetId}`}>
-              <h2 id={`t-${card.assetId}`} className={s.name}>
+              <h2 id={`t-${card.assetId}`} className={`display ${s.name}`}>
                 {card.name}
                 {card.variant ? `, ${card.variant.toLowerCase()}` : ""}
               </h2>
@@ -64,7 +70,7 @@ export default async function CollectionPage() {
                   ? `${card.shares} shares at ${money(card.pricePerShareMinor, card.currency)} each`
                   : "Not for sale"}
               </p>
-              <p className={s.status}>
+              <p className={`${s.status} ${att?.overall === "PASS" ? s.verified : ""}`}>
                 {att?.overall === "PASS" ? (
                   <>
                     <CheckIcon size={18} className={s.ok} />
@@ -76,11 +82,11 @@ export default async function CollectionPage() {
                 )}
               </p>
               {card.forSale ? (
-                <Link href={`/card/${card.assetId}`} className={s.primary}>
+                <Link href={`/card/${card.assetId}`} className="btn btnMint">
                   Inspect card
                 </Link>
               ) : (
-                <Link href={`/card/${card.assetId}`} className={s.textLink}>
+                <Link href={`/card/${card.assetId}`} className="btn">
                   View card
                 </Link>
               )}

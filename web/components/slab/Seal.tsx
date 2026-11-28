@@ -10,20 +10,20 @@ export function VerifiedSeal({ tier, simulated }: { tier: number; simulated: boo
         <path id={`${id}-top`} d="M 14 60 A 46 46 0 0 1 106 60" />
         <path id={`${id}-bot`} d="M 15 60 A 45 45 0 0 0 105 60" />
       </defs>
-      <circle cx="60" cy="60" r="57" fill="#12715b" />
-      <circle cx="60" cy="60" r="52" fill="none" stroke="#fafbfa" strokeWidth="1.5" />
-      <circle cx="60" cy="60" r="31" fill="none" stroke="#fafbfa" strokeWidth="1" opacity="0.6" />
-      <text fill="#fafbfa" fontSize="10.5" fontWeight="800" letterSpacing="0.9" style={{ fontFamily: "var(--sans)" }}>
+      <circle cx="60" cy="60" r="57" fill="#9ff2cf" />
+      <circle cx="60" cy="60" r="52" fill="none" stroke="#1f0d26" strokeWidth="1.8" />
+      <circle cx="60" cy="60" r="31" fill="#1f0d26" />
+      <text fill="#1f0d26" fontSize="10.5" fontWeight="800" letterSpacing="0.9" style={{ fontFamily: "var(--sans)", fontWeight: 800 }}>
         <textPath href={`#${id}-top`} startOffset="50%" textAnchor="middle">
           VERIFIED ON SOLANA
         </textPath>
       </text>
-      <text fill="#fafbfa" fontSize="9" fontWeight="700" letterSpacing="1.2" style={{ fontFamily: "var(--sans)" }}>
+      <text fill="#1f0d26" fontSize="9" fontWeight="700" letterSpacing="1.2" style={{ fontFamily: "var(--sans)", fontWeight: 800 }}>
         <textPath href={`#${id}-bot`} startOffset="50%" textAnchor="middle" dominantBaseline="hanging">
           {simulated ? `TIER ${tier}  SIMULATED` : `TIER ${tier}  DEVNET`}
         </textPath>
       </text>
-      <path d="M46 61l9.5 9.5L75 51" fill="none" stroke="#fafbfa" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M46 61l9.5 9.5L75 51" fill="none" stroke="#9ff2cf" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -31,10 +31,10 @@ export function VerifiedSeal({ tier, simulated }: { tier: number; simulated: boo
 export function RevokedMark() {
   return (
     <svg viewBox="0 0 120 120" width="100%" height="100%" role="img" aria-label="Attestation revoked">
-      <circle cx="60" cy="60" r="55" fill="rgba(250,251,250,0.92)" stroke="#b42318" strokeWidth="3" strokeDasharray="7 5" />
-      <circle cx="60" cy="48" r="16" fill="none" stroke="#b42318" strokeWidth="4" />
-      <path d="M49 59L71 37" stroke="#b42318" strokeWidth="4" />
-      <text x="60" y="88" textAnchor="middle" fill="#b42318" fontSize="15" fontWeight="800" letterSpacing="1.5" style={{ fontFamily: "var(--sans)" }}>
+      <circle cx="60" cy="60" r="55" fill="#fbf4ff" stroke="#b3262b" strokeWidth="3.5" strokeDasharray="7 5" />
+      <circle cx="60" cy="48" r="16" fill="none" stroke="#b3262b" strokeWidth="4" />
+      <path d="M49 59L71 37" stroke="#b3262b" strokeWidth="4" />
+      <text x="60" y="88" textAnchor="middle" fill="#b3262b" fontSize="15" fontWeight="800" letterSpacing="1.5" style={{ fontFamily: "var(--sans)", fontWeight: 800 }}>
         REVOKED
       </text>
     </svg>

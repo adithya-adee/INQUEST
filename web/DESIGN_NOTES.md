@@ -89,3 +89,50 @@ panel naming the decider, the error and the program.
 - One loop pass at 1440 and 390; the only fix was "Per share" on the property verdict.
 - Reset demo: simulated clears the simulated chain; devnet republishes each inspected asset's
   clean pack (reconcile refreshes the attestation) and deletes nothing.
+
+## 2026-11-28: visual overhaul, "Jamun and mint" (v2)
+
+Why: v1 worked but read as too plain and serious (mostly white, no charm) for a demo meant to feel
+fun, magical and collectible. Functionality, routes, the chain adapter and tests are unchanged; the
+only behaviour additions are visual (an "owned" share count, an explanatory blocked headline).
+
+Process:
+- Built two variations on the card screen behind a temporary `?look=` switch. **A, Midnight vault:**
+  jamun night `#1F0D26`, Syne, squared 12px shapes, a capitalised label-style stamp. **B, Night
+  market:** lifted jamun `#341443`, Shrikhand, pill buttons, tilted pack options, a rounded sticker
+  stamp, stars on the case. **B chosen.** Removed the switch, look A and Syne.
+- Rejected in A: Syne is so wide that "Cindermaw," wrapped on the slab label and headings ran long.
+
+Palette (checked to WCAG AA with a contrast script; table in DESIGN_PLAN.md §1):
+- Chili `#FF5A5F` → `#FF7B80` for headroom on jamun surfaces.
+- Deep mint `#1FA77A` → `#0B6B4C` on light chips (`#1FA77A` on a pale chip is ~2.9:1).
+- Secondary text is lavender `#E3CFEE`; jamun bloom (~3.3:1 as text) is for borders only.
+
+Card screen, after the choice:
+- Shrikhand restricted to headings, card names, the verdict word and the stamp. The slab grade went
+  back to Schibsted 900; buy-panel headings use Schibsted 800 (in Shrikhand, "This card's verification
+  was revoked" wrapped to three heavy lines at 390 and competed with the stamp).
+- The blocked sticker became two lines, "Blocked" at 60px over "by Solana", with the error name in a
+  chip: the largest, boldest element in the blocked state. "Not verified" stepped down to 31px.
+- The blocked panel heading now explains what happened (`blockedHeadline`: revoked, never published,
+  expired, stale, wrong asset, checks not passed, wrong issuer...) and never repeats the stamp. Tests
+  in `test/copy.test.ts`; the shoot script and docs/DEMO.md updated from the old text.
+- Drake recoloured to jewel tones (ruby, sapphire, emerald, amethyst, topaz, gold). The foil was
+  washing it to pastel pink: strength 0.28 on the card screen, 0.45 on the collection.
+- The next action is the only mint button: Inspect until the seal is on, then Buy (with one invitation
+  glow). The stamp is no longer `aria-hidden`; its words are real text with spaces between spans.
+
+Collection: cards fan out onto the starry case on load; Cindermaw's foil and a pointer-following
+holographic sheen (color-dodge band plus a highlight) with a slight tilt. Round 1: foil 0.7 plus sheen
+washed the drake out, and the 49px title pushed Inspect below the fold; foil 0.45, sheen 0.4, title
+39px, tighter case padding.
+
+Auditor: hashes link up level by level (bead pops, mint link draws up); the root glows mint when it
+locks; the record panel is cream label stock; replay sits in a surface panel. Survey and certificate
+numbers stay in mono (codes), not Shrikhand.
+
+Property: survey sheet recoloured for jamun; same sparkles, peel and sticker as the card.
+
+Reduced motion: every moment (fan-out, scanner, row light-up and flash, seal press and sparkles, invite
+glow, owned token, peel, slam, shake, proof link-up, root glow) has a still version with the same
+information.

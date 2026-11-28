@@ -1,13 +1,14 @@
 .header {
+  position: relative;
+  z-index: 2;
   border-bottom: 1px solid var(--rule);
-  background: var(--fog);
 }
 
 .inner {
   max-width: calc(var(--max) + 2 * var(--side));
   margin: 0 auto;
   padding: 0 var(--side);
-  min-height: 60px;
+  min-height: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -23,15 +24,26 @@
 }
 
 .brand {
-  font-size: var(--t-20);
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+  font-size: var(--t-25);
+  line-height: 1;
   text-decoration: none;
+  color: var(--text);
+}
+
+.spark {
+  color: var(--mint);
+  flex: none;
 }
 
 .by {
   font-size: var(--t-13);
-  color: var(--steel);
+  color: var(--muted);
 }
 
 .back {
@@ -39,22 +51,25 @@
   align-items: center;
   gap: 4px;
   font-size: var(--t-13);
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
-  padding: 6px 8px 6px 4px;
+  color: var(--text);
   margin-left: 8px;
+  padding: 6px 8px 6px 16px;
   border-left: 1px solid var(--rule);
-  padding-left: 16px;
 }
 
 .back:hover {
-  text-decoration: underline;
+  color: var(--mint);
 }
 
 @media (max-width: 640px) {
   .by,
   .backLabel {
     display: none;
+  }
+  .brand {
+    font-size: var(--t-20);
   }
   .back {
     margin-left: 0;

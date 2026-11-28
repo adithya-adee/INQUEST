@@ -34,7 +34,7 @@ export default async function AuditPage({ params }: { params: Promise<{ assetId:
       <>
         <Header back={back} />
         <main className={s.empty}>
-          <h1 className={s.title}>Evidence behind {card.name}</h1>
+          <h1 className={`display ${s.title}`}>Evidence behind {card.name}</h1>
           <p>
             Nothing has been inspected yet. <Link href={back.href}>Inspect the card</Link>, then come back to check its evidence.
           </p>

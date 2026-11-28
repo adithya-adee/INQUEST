@@ -12,6 +12,7 @@ import type { PlotFace } from "@/lib/shared/property";
 import type { AttestationView, ChainMode, GateView, PublishAction, PublishView } from "@/lib/shared/chain-types";
 import { certMismatch } from "@/lib/shared/checks";
 import { money } from "@/lib/shared/format";
+import { BlockedIcon } from "../icons";
 import { Plot } from "../plot/Plot";
 import { Slab, type ScanState, type SealState } from "../slab/Slab";
 import { BuyPanel, type BuyState } from "./BuyPanel";
@@ -23,7 +24,7 @@ import s from "./CardScreen.module.css";
 
 const STEP_MS = 350;
 const VERDICT_PAUSE_MS = 300;
-const LIFT_MS = 460;
+const LIFT_MS = 680; // matches the seal's peel-and-drop animation
 
 type Phase = "idle" | "running" | "revealing" | "done";
 
@@ -114,6 +115,8 @@ export function CardScreen({
   const [buy, setBuy] = useState<BuyState>({ kind: "idle" });
   const [error, setError] = useState<string | null>(null);
   const runId = useRef(0);
+  // Shares the gate allowed this visit. The demo takes no payment.
+  const [owned, setOwned] = useState(0);
   const sealRef = useRef(seal);
   useEffect(() => {
     sealRef.current = seal;
@@ -124,7 +127,7 @@ export function CardScreen({
       const motion = !reducedMotion();
       if (VERIFIED_ACTIONS.includes(pub.action)) {
         const already = sealRef.current.kind === "verified";
-        if (!(already && pub.action === "unchanged")) setSeal({ kind: "verified", tier: rep.tier, simulated });
+        if (!(already && pub.action === "unchanged")) setSeal({ kind: "verified", tier: rep.tier, simulated, fresh: true });
         setChainState({ kind: "attested", action: pub.action, address: pub.attestation, signatures: pub.signatures });
         return;
       }
@@ -200,6 +203,7 @@ export function CardScreen({
     setBuy({ kind: "pending" });
     const res = await postJson<GateView>("/api/buy", { assetId: asset.id });
     setBuy(res.ok ? { kind: "result", result: res.data } : { kind: "error", message: res.message });
+    if (res.ok && res.data.ok) setOwned((n) => n + 1);
   }, [asset.id]);
 
   const busy = phase === "running" || phase === "revealing";
@@ -210,6 +214,9 @@ export function CardScreen({
   const listing = listingFor(subject);
   const inspectLabel = subject.kind === "card" ? "Inspect card" : "Inspect property";
   const buyLabel = subject.kind === "card" ? "Buy share" : "Buy unit";
+  // The next action is the mint button: inspect until a seal is on the slab, then buy.
+  const buyReady = seal.kind === "verified" && !busy && !chainBusy;
+  const blocked = buy.kind === "result" && !buy.result.ok ? buy.result : null;
 
   return (
     <div className={s.stage}>
@@ -229,7 +236,7 @@ export function CardScreen({
 
       <div className={s.panel}>
         <section className={s.listing} aria-labelledby="card-title">
-          <h1 id="card-title" className={s.title}>
+          <h1 id="card-title" className={`display ${s.title}`}>
             {listing.title}
           </h1>
           <p className={s.sub}>{listing.sub}</p>
@@ -238,7 +245,7 @@ export function CardScreen({
 
         <section className={s.inspect} aria-label={inspectLabel}>
           <PackPicker asset={asset} value={scenario} onChange={setScenario} disabled={busy} onUpload={(f) => void inspect(f)} />
-          <button type="button" className={s.primary} onClick={() => void inspect()} disabled={busy}>
+          <button type="button" className={`btn ${buyReady ? "" : "btnMint"} ${s.action}`} onClick={() => void inspect()} disabled={busy}>
             {busy ? "Inspecting…" : inspectLabel}
           </button>
           {error && (
@@ -259,10 +266,35 @@ export function CardScreen({
             </h2>
           </div>
           <ChainStatus state={chainState} simulated={simulated} explorer={explorer} />
-          <button type="button" className={s.primary} onClick={() => void buyShare()} disabled={buy.kind === "pending" || busy || chainBusy}>
-            {buy.kind === "pending" ? "Buying…" : buyLabel}
-          </button>
-          <BuyPanel state={buy} simulated={simulated} explorer={explorer} />
+          <div className={`${s.buyWrap} ${blocked ? s.shake : ""}`}>
+            <button
+              type="button"
+              className={`btn ${buyReady ? `btnMint ${s.invite}` : ""} ${s.action}`}
+              onClick={() => void buyShare()}
+              disabled={buy.kind === "pending" || busy || chainBusy}
+            >
+              {buy.kind === "pending" ? "Buying…" : buyLabel}
+            </button>
+            {blocked && (
+              <span className={s.blockStamp}>
+                <span className={s.blockWord}>
+                  <BlockedIcon size={44} />
+                  Blocked
+                </span>{" "}
+                <span className={s.blockBy}>by Solana</span>{" "}
+                <code className={s.blockCode}>{blocked.error}</code>
+              </span>
+            )}
+          </div>
+          <BuyPanel
+            state={buy}
+            simulated={simulated}
+            explorer={explorer}
+            owned={owned}
+            unit={subject.kind === "card" ? "share" : "unit"}
+            revoked={chainState.kind === "revoked"}
+            noun={subject.kind === "card" ? "card" : "property"}
+          />
         </section>
 
         {phase === "done" && subject.kind === "card" && (

@@ -57,7 +57,7 @@ async function property(page: Page, tag: string, full: boolean) {
   await page.getByRole("button", { name: "Inspect property" }).click();
   await page.getByText(/Attestation revoked/).waitFor({ timeout: 15000 });
   await page.getByRole("button", { name: "Buy unit" }).click();
-  await page.getByText("Purchase blocked by Solana").waitFor();
+  await page.getByText(/verification was revoked/).waitFor();
   await page.waitForTimeout(400);
   await shot("2-blocked");
 }
@@ -87,7 +87,7 @@ async function flow(page: Page, tag: string, full: boolean) {
   await shot("5-revoked");
 
   await page.getByRole("button", { name: "Buy share" }).click();
-  await page.getByText("Purchase blocked by Solana").waitFor();
+  await page.getByText(/verification was revoked/).waitFor();
   await page.waitForTimeout(400);
   await shot("6-blocked");
 }
