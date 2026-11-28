@@ -25,7 +25,7 @@ regex = '''(?m)^\s*(?:API_KEY|PACK_SECRET_KEY)\s*=\s*([^\s#]{12,})'''
 secretGroup = 1
 tags = ["inquest"]
 
-[allowlist]
+[[allowlists]]
 description = "Example values; public keys under known address fields"
 regexTarget = "line"
 paths = ['''\.env\.example$''', '''^doc/''']
@@ -34,3 +34,10 @@ regexes = [
   # Solana PUBLIC keys (32-44 base58) under known address fields in fixtures/vectors
   '''"(sas|gate|admin|publisher|credential|schema|asset_pda|attestation)":\s*"[1-9A-HJ-NP-Za-km-z]{32,44}"''',
 ]
+
+[[allowlists]]
+description = "Example pack_secret in the API docs (synthetic demo pack)"
+condition = "AND"
+paths = ['''^docs/evidence-api\.md$''']
+regexTarget = "line"
+regexes = ['''"pack_secret":"[0-9a-f]{64}"''']

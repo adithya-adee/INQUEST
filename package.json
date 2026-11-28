@@ -13,11 +13,17 @@
     "inquest": "tsx evidence-api/src/cli.ts",
     "fixtures:check": "pnpm --filter @inquest/evidence-api validate-fixtures",
     "prepare": "git config core.hooksPath .githooks",
-    "secrets": "gitleaks git --redact -v"
+    "secrets": "gitleaks git --redact -v",
+    "lint": "eslint publisher cli scripts",
+    "setup-sas": "pnpm --filter @inquest/publisher setup-sas"
   },
   "packageManager": "pnpm@9.15.0",
   "devDependencies": {
-    "tsx": "4.23.15"
+    "tsx": "4.23.15",
+    "@eslint/js": "10.0.1",
+    "eslint": "10.14.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2"
   },
   "license": "MIT"
 }
