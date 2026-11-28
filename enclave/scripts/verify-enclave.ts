@@ -2,6 +2,9 @@
 //
 //   ENCLAVE_TRUST_ROOTS=<root.pem>[:<more.pem>] tsx enclave/scripts/verify-enclave.ts [--url http://127.0.0.1:8787]
 //     [--qe-identity dev,intel|<mrsigner>:<isvprodid>] [--expect-mrtd <hex>] [--expect-rtmr0|1|2 <hex>]
+//     [--expect-rtmr3 <hex>] [--expect-compose-hash <hex>]
+// --send requires a code pin (--expect-rtmr3 and/or --expect-compose-hash):
+// without one the cryptographic checks can pass but nothing ties the key to OUR code.
 //   ... --send --rpc http://127.0.0.1:8899 [--gate <program id>] [--expires-days 30]
 //
 // Fetches GET /attestation and verifies, from the quote bytes alone:
@@ -44,6 +47,8 @@ async function main(): Promise<number> {
       "expect-rtmr0": { type: "string" },
       "expect-rtmr1": { type: "string" },
       "expect-rtmr2": { type: "string" },
+      "expect-rtmr3": { type: "string" },
+      "expect-compose-hash": { type: "string" },
     },
     strict: true,
   });
@@ -57,12 +62,20 @@ async function main(): Promise<number> {
 
   const qeSpec = values["qe-identity"] ?? process.env.ENCLAVE_QE_IDENTITIES?.trim();
   const qeIdentities = qeSpec ? parseQeIdentities(qeSpec) : undefined;
-  const mr = (flag: "expect-mrtd" | "expect-rtmr0" | "expect-rtmr1" | "expect-rtmr2") => {
-    const v = values[flag]?.trim().toLowerCase();
-    if (v !== undefined && !/^[0-9a-f]{96}$/.test(v)) throw new Error(`--${flag} must be 48 bytes of hex`);
+  const pinArg = (flag: "expect-mrtd" | "expect-rtmr0" | "expect-rtmr1" | "expect-rtmr2" | "expect-rtmr3" | "expect-compose-hash") => {
+    const v = values[flag]?.trim().toLowerCase().replace(/^0x/, "");
+    const bytes = flag === "expect-compose-hash" ? 32 : 48;
+    if (v !== undefined && !new RegExp(`^[0-9a-f]{${bytes * 2}}$`).test(v)) throw new Error(`--${flag} must be ${bytes} bytes of hex`);
     return v;
   };
-  const expect = { mrtd: mr("expect-mrtd"), rtmr0: mr("expect-rtmr0"), rtmr1: mr("expect-rtmr1"), rtmr2: mr("expect-rtmr2") };
+  const expect = {
+    mrtd: pinArg("expect-mrtd"),
+    rtmr0: pinArg("expect-rtmr0"),
+    rtmr1: pinArg("expect-rtmr1"),
+    rtmr2: pinArg("expect-rtmr2"),
+    rtmr3: pinArg("expect-rtmr3"),
+    composeHash: pinArg("expect-compose-hash"),
+  };
 
   const res = await fetch(joinUrl(values.url, "/attestation"), { redirect: "error" });
   if (!res.ok) throw new Error(`GET /attestation returned ${res.status}`);
@@ -80,7 +93,8 @@ async function main(): Promise<number> {
     console.log(`  trust root: none of the ${trustRoots.length} configured root(s)`);
   }
   for (const r of v.registers ?? []) {
-    const pin = r.name === "RTMR3" ? "gate measurement" : r.expected === undefined ? "not pinned" : r.expected === r.hex ? "pinned ✓" : "pinned ✗";
+    const state = r.expected === undefined ? "not pinned" : r.expected === r.hex ? "pinned ✓" : "pinned ✗";
+    const pin = r.name === "RTMR3" ? `gate measurement, ${state}` : state;
     console.log(`  ${r.name.padEnd(5)}  ${r.hex}  (${pin})`);
   }
   console.log("  scope: chain, QE identity, signatures and binding; TCB status and CRLs are not checked here");
@@ -88,7 +102,22 @@ async function main(): Promise<number> {
     console.log("RESULT: FAIL");
     return 1;
   }
-  console.log("RESULT: PASS");
+  if (v.composeHash) {
+    const state = expect.composeHash === undefined ? "not pinned" : "pinned ✓";
+    console.log(`  compose-hash  ${v.composeHash}  (${state})`);
+  }
+  if (!v.codePinned) {
+    console.log("RESULT: PASS (cryptographic checks only; code measurement NOT pinned)");
+    if (values.send) {
+      console.error(
+        "verify-enclave: refusing --send: the code measurement is not pinned. Pass --expect-rtmr3 <hex> and/or " +
+          "--expect-compose-hash <sha256 of the deployed compose> so the registered key is tied to the code you reviewed.",
+      );
+      return 3;
+    }
+  } else {
+    console.log("RESULT: PASS");
+  }
 
   const days = Number(values["expires-days"]);
   if (!Number.isInteger(days) || days < 1 || days > 365) throw new Error("--expires-days must be an integer 1..365");

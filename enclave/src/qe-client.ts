@@ -9,19 +9,42 @@ export interface QuoteSigner {
 }
 
 export const DEFAULT_QE_URL = "http://127.0.0.1:8091";
+export const DEFAULT_QE_TIMEOUT_MS = 10_000;
 
-export function httpQuoteSigner(baseUrl: string, fetchImpl: typeof fetch = fetch): QuoteSigner {
+export function httpQuoteSigner(
+  baseUrl: string,
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs: number = DEFAULT_QE_TIMEOUT_MS,
+): QuoteSigner {
   return {
     async sign(rawQuote) {
-      const res = await fetchImpl(joinUrl(baseUrl, "/quote"), {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ quote_hex: toHex(rawQuote) }),
-        redirect: "error",
-      });
-      const body = (await res.json()) as { quote_hex?: string; error?: string };
-      if (!res.ok || typeof body.quote_hex !== "string") {
-        throw new Error(`quoting service ${baseUrl} returned ${res.status}: ${body.error ?? "no quote"}`);
+      const where = `quoting service ${baseUrl}`;
+      let res: Response;
+      let text: string;
+      try {
+        res = await fetchImpl(joinUrl(baseUrl, "/quote"), {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ quote_hex: toHex(rawQuote) }),
+          redirect: "error",
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        text = await res.text();
+      } catch (e) {
+        const err = e as Error;
+        const timedOut = err.name === "TimeoutError" || err.name === "AbortError";
+        throw new Error(`${where} ${timedOut ? `timed out after ${timeoutMs} ms` : `unreachable: ${err.message}`}`, { cause: e });
+      }
+      // Read text first so a non-JSON error page still yields a useful message.
+      let body: { quote_hex?: unknown; error?: unknown } | undefined;
+      try {
+        body = JSON.parse(text) as typeof body;
+      } catch {
+        body = undefined;
+      }
+      if (!res.ok || typeof body?.quote_hex !== "string") {
+        const reason = typeof body?.error === "string" ? body.error : body ? "no quote_hex in response" : `non-JSON body: ${text.slice(0, 120)}`;
+        throw new Error(`${where} returned ${res.status}: ${reason}`);
       }
       return fromHex(body.quote_hex);
     },

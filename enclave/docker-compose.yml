@@ -19,6 +19,11 @@ services:
       - "8787:8787"
     volumes:
       - /var/run/dstack.sock:/var/run/dstack.sock
+    # The image runs as uid 1000 (node). If the enclave exits with "dstack socket
+    # ... is not readable/writable", the platform socket is root-only: uncomment
+    # ONE of these (group_add preferred), then re-render the compose.
+    # group_add: ["<gid of /var/run/dstack.sock>"]
+    # user: "0:0"
     environment:
       - EVIDENCE_API_URL
       - API_KEY

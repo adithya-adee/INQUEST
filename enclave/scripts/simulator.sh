@@ -108,12 +108,23 @@ qe_start() {
   echo "export ENCLAVE_TRUST_ROOTS=$PKI_DIR/root.cert.pem"
 }
 
-qe_stop() {
-  if [[ -f "$QE_DIR/pid" ]]; then
-    kill "$(cat "$QE_DIR/pid")" 2>/dev/null || true
-    for _ in $(seq 1 25); do kill -0 "$(cat "$QE_DIR/pid")" 2>/dev/null || break; sleep 0.2; done
-    rm -f "$QE_DIR/pid"
+# Kill the process in pid file $1 only if its command line contains $2
+# (a stale pid file may point at an unrelated process after a reboot).
+kill_ours() {
+  local file="$1" marker="$2" pid cmd
+  [[ -f "$file" ]] || return 0
+  pid="$(cat "$file")"
+  if [[ "$pid" =~ ^[0-9]+$ ]] && cmd="$(ps -p "$pid" -o command= 2>/dev/null)" && [[ "$cmd" == *"$marker"* ]]; then
+    kill "$pid" 2>/dev/null || true
+    for _ in $(seq 1 25); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+  elif [[ -n "${cmd:-}" ]]; then
+    echo "not killing pid $pid: not ours ($cmd)" >&2
   fi
+  rm -f "$file"
+}
+
+qe_stop() {
+  kill_ours "$QE_DIR/pid" "src/dev-qe/main.ts"
 }
 
 sim_up() {
@@ -161,8 +172,8 @@ start() {
 stop() {
   qe_stop
   if [[ "${DSTACK_SIM_NATIVE:-0}" == "1" ]]; then
-    [[ -f "$RUN/pid" ]] && kill "$(cat "$RUN/pid")" 2>/dev/null || true
-    rm -f "$RUN/pid" "$RUN/"*.sock
+    kill_ours "$RUN/pid" "dstack-simulator"
+    rm -f "$RUN/"*.sock
   else
     docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
   fi

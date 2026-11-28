@@ -4,10 +4,21 @@
 //      http://127.0.0.1:8091 with the simulator, "none" to disable), plus the publisher env for /publish:
 //      EVIDENCE_API_URL, API_KEY, RPC_URL, [RPC_WS_URL], SAS_CREDENTIAL, SAS_SCHEMA, [GATE_PROGRAM_ID].
 import { DstackClientV0 } from "@phala/dstack-sdk";
+import { DstackSocketError, preflightDstackSocket } from "../dstack-socket.js";
 import { createIdentity } from "../identity.js";
 import { httpQuoteSigner, qeUrlFromEnv } from "../qe-client.js";
 import { publisherFromEnv, type PublishFn } from "../publish.js";
 import { createEnclaveServer, portFromEnv, publishTokenFromEnv } from "../server.js";
+
+// Fail fast with a clear message if the dstack socket is missing or not
+// usable by this (non-root) user, before the SDK turns it into EACCES.
+try {
+  preflightDstackSocket();
+} catch (e) {
+  if (!(e instanceof DstackSocketError)) throw e;
+  console.error(`inquest-enclave: ${e.message}`);
+  process.exit(78); // EX_CONFIG
+}
 
 const codeHash = process.env.INQUEST_CODE_HASH?.trim() ?? "";
 const qeUrl = qeUrlFromEnv();
