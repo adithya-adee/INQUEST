@@ -291,5 +291,9 @@ All names in the collectible fixtures (cards, set, grading service, vault, insur
 - **Report shape unchanged**: same fields, check IDs, tiers, required flags, bitmap, NAV fields and record IDs.
   `fixtures/report.schema.json` is byte-identical. Check `name` values differ per asset type, so match on `id`
   and the bitmap, never on `name`.
+- Collectibles are priced in **USD** (`nav.currency` = `"USD"`, minor units = cents); real estate stays INR.
+  Your side only stores the currency string.
+- Collectible C04 (`price_fresh`) uses a **90-day** freshness window before `as_of` (real estate: 12 months).
+  It only changes which reports PASS; nothing on-chain depends on it.
 - New fixtures: `report_collectible_pass.json`, `report_collectible_fail_c03.json`, and packs under
   `fixtures/collectibles/`. Existing real-estate fixtures are byte-identical.
