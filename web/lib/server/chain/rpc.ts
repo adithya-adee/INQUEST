@@ -28,9 +28,31 @@ export interface ChainRpc {
 /** The RPC itself failed (unreachable, rate-limited, rejected the request). */
 export class RpcError extends Error {}
 
+/** The RPC's host only: provider URLs carry API keys in the path or query, and errors reach the browser. */
+export function rpcHost(rpcUrl: string): string {
+  try {
+    return new URL(rpcUrl).host;
+  } catch {
+    return "the configured RPC";
+  }
+}
+
+/** Drop query strings and userinfo from any URL inside an error message. */
+export function scrubUrls(text: string): string {
+  return text.replace(/\b(https?|wss?):\/\/[^\s"'<>)]+/g, (u) => {
+    try {
+      const p = new URL(u);
+      return `${p.protocol}//${p.host}${p.pathname === "/" ? "" : "/…"}`;
+    } catch {
+      return "<url>";
+    }
+  });
+}
+
 export function kitRpc(rpcUrl: string): ChainRpc {
   assertNotMainnet(rpcUrl);
   const rpc = createSolanaRpc(rpcUrl);
+  const host = rpcHost(rpcUrl);
 
   const named =
     <A extends unknown[], R>(fn: (...a: A) => Promise<R>) =>
@@ -38,8 +60,8 @@ export function kitRpc(rpcUrl: string): ChainRpc {
       try {
         return await fn(...a);
       } catch (e) {
-        const why = e instanceof Error ? e.message : String(e);
-        throw new RpcError(`The Solana RPC at ${rpcUrl} didn't answer (${why}). Check RPC_URL, then try again.`);
+        const why = scrubUrls(e instanceof Error ? e.message : String(e));
+        throw new RpcError(`The Solana RPC at ${host} didn't answer (${why}). Check RPC_URL, then try again.`);
       }
     };
 

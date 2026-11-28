@@ -124,7 +124,7 @@ export function clusterOf(rpcUrl: string): Cluster {
   try {
     host = new URL(rpcUrl).hostname;
   } catch {
-    throw new Error(`RPC_URL is not a valid URL: ${rpcUrl}`);
+    throw new Error("RPC_URL is not a valid URL. Check it in the env file.");
   }
   return LOCAL_HOSTS.has(host) ? "localnet" : "devnet";
 }

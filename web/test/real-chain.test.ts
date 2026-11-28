@@ -20,7 +20,7 @@ import {
 import { GATE_PROGRAM_ID, SAS_PROGRAM_ID, configPda, credentialAddress, schemaAddress } from "@inquest/publisher";
 import { REQUIRE_VERIFIED_DISCRIMINATOR } from "@inquest/cli";
 import { ConfirmTimeout, RealChainAdapter } from "@/lib/server/chain/real";
-import { RpcError, kitRpc, type ChainRpc, type SignatureStatus } from "@/lib/server/chain/rpc";
+import { RpcError, kitRpc, rpcHost, scrubUrls, type ChainRpc, type SignatureStatus } from "@/lib/server/chain/rpc";
 import { GateFailure, simulateRequireVerified } from "@/lib/server/chain/simulated";
 import { SimulatedSas } from "@/lib/server/chain/sim-sas";
 import {
@@ -390,6 +390,25 @@ describe("chain configuration", () => {
     expect(() => chainSettings(base)).toThrow(/CHAIN_MODE=chain needs RPC_URL/);
   });
 
+  it("RPC errors name the host only, never a provider API key", async () => {
+    const key = "0000aaaa-secret-key";
+    expect(() => clusterOf(`not a url ${key}`)).toThrow(/RPC_URL is not a valid URL/);
+    expect(() => clusterOf(`not a url ${key}`)).not.toThrow(new RegExp(key));
+    expect(rpcHost(`https://devnet.example-rpc.com/?api-key=${key}`)).toBe("devnet.example-rpc.com");
+    expect(scrubUrls(`request to https://devnet.example-rpc.com/v1/${key}?api-key=${key} failed`)).toBe(
+      "request to https://devnet.example-rpc.com/… failed",
+    );
+    // Real client against an unroutable URL with a key: the thrown message must not carry the key.
+    const rpc = kitRpc(`http://127.0.0.1:9/?api-key=${key}`);
+    const err = await rpc.latestBlockhash().then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(RpcError);
+    expect((err as Error).message).toMatch(/The Solana RPC at 127\.0\.0\.1:9 didn't answer/);
+    expect((err as Error).message).not.toContain(key);
+  });
+
   it("INQUEST_ENV_FILE (pnpm local:up's .localnet/env) overrides the process env", () => {
     const file = [
       "# INQUEST local stack (pnpm local:up).",
@@ -424,7 +443,7 @@ describe("chain configuration", () => {
     const rpc = kitRpc("http://127.0.0.1:1");
     const err = await rpc.latestBlockhash().catch((e: unknown) => e);
     expect(err).toBeInstanceOf(RpcError);
-    expect((err as Error).message).toContain("The Solana RPC at http://127.0.0.1:1 didn't answer");
+    expect((err as Error).message).toContain("The Solana RPC at 127.0.0.1:1 didn't answer");
   });
 
   it("explorer links use devnet, or the custom-cluster URL for a local validator", () => {
