@@ -235,7 +235,7 @@ export function decodeVerifiedEvent(bytes: Uint8Array, idl: GateIdl = loadGateId
     evidence_root: toHex(r.bytes(32)),
     inputs_hash: toHex(r.bytes(32)),
   };
-  r.end();
+  // No r.end(): the event is APPEND-ONLY (events.rs), so newer fields may follow.
   return ev;
 }
 

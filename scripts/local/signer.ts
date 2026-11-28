@@ -91,7 +91,10 @@ export class LocalPublisherSigner implements Signer {
 export function enclaveUrl(base: string, path: string): string {
   const u = new URL(base);
   if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error(`unsupported ENCLAVE_URL ${base}`);
-  return `${u.toString().replace(/\/+$/, "")}${path}`;
+  if (u.search || u.hash) throw new Error(`ENCLAVE_URL must not have a query or fragment: ${base}`);
+  // Keep any base path (e.g. a gateway prefix): join relative to a trailing-slash base.
+  if (!u.pathname.endsWith("/")) u.pathname += "/";
+  return new URL(path.replace(/^\/+/, ""), u).toString();
 }
 
 export class EnclaveSigner implements Signer {

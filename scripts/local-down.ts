@@ -2,14 +2,19 @@
 // delete the ephemeral keys, env and demo state. Logs and the ledger are kept
 // for debugging (the next local:up resets the ledger).
 import { PATHS } from "./local/paths.js";
-import { isAlive, readPids, removeIfExists, stopGroup } from "./local/runtime.js";
+import { isAlive, isOurProcess, readPids, removeIfExists, stopGroup, type Pids } from "./local/runtime.js";
 
 const pids = readPids();
 let stopped = 0;
-for (const [name, pid] of Object.entries(pids)) {
+for (const [name, pid] of Object.entries(pids) as [keyof Pids, number | undefined][]) {
   if (pid === undefined) continue;
   if (!isAlive(pid)) {
     process.stdout.write(`==> ${name} (pid ${pid}) already stopped\n`);
+    continue;
+  }
+  if (!isOurProcess(name, pid)) {
+    // The pid was reused by another program (crash or reboot since local:up): never signal it.
+    process.stdout.write(`==> ${name}: pid ${pid} is now a different process; not touching it\n`);
     continue;
   }
   await stopGroup(pid);

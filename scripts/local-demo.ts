@@ -142,7 +142,7 @@ class Demo {
     expect(report.overall === "PASS", `clean pack: expected PASS, got ${report.overall}`);
     expect(report.checks_bitmap === 127, `clean pack: expected checks_bitmap 127, got ${report.checks_bitmap}`);
     const log = await this.publish(pack_id);
-    expect(["create", "refresh", "unchanged"].includes(log.action), `PASS publish: expected create/refresh, got ${log.action}`);
+    expect(["create", "refresh", "unchanged"].includes(log.action), `PASS publish: expected create/refresh/unchanged, got ${log.action}`);
     const g = await this.gate(DEMO_ASSET_ID);
     expect(g.ok, `require_verified(${DEMO_ASSET_ID}) failed: ${!g.ok ? `${g.name ?? "?"} (${g.code ?? "?"}) ${g.message}` : ""}`);
     const ev = g.event;

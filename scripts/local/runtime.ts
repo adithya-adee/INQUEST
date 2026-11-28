@@ -1,5 +1,5 @@
 // Process, key and RPC helpers for the local stack (side effects live here).
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -44,13 +44,39 @@ export function writePids(p: Pids): void {
   writeFileSync(PATHS.pids, JSON.stringify(p) + "\n");
 }
 
+/** True only for a live process we may signal (EPERM means it isn't ours). */
 export function isAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === "EPERM";
+  } catch {
+    return false;
   }
+}
+
+/** Substring that identifies each process local:up starts (checked against `ps` before signalling). */
+export const PROCESS_MARKERS: Record<keyof Pids, string> = {
+  validator: "solana-test-validator",
+  api: "src/server.ts",
+};
+
+/** The process's command line, or null if it can't be read. */
+export function processCommand(pid: number): string | null {
+  try {
+    return execFileSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8" }).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A saved pid is only ours if it is alive AND still runs the program we started.
+ * After a crash or reboot the OS may have reused the pid for something else.
+ */
+export function isOurProcess(name: keyof Pids, pid: number, command: (p: number) => string | null = processCommand): boolean {
+  if (!isAlive(pid)) return false;
+  const cmd = command(pid);
+  return cmd !== null && cmd.includes(PROCESS_MARKERS[name]);
 }
 
 /** Start a detached process group, stdout+stderr to `logFile`. Returns its pid. */

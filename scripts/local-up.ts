@@ -17,7 +17,7 @@ import {
   toHex,
 } from "@inquest/publisher";
 import { UP_USAGE, UsageError, parseUpArgs } from "./local/args.js";
-import { formatEnvFile, type EnvMap } from "./local/env-file.js";
+import { assertEnvValue, formatEnvFile, type EnvMap } from "./local/env-file.js";
 import {
   ENCLAVE_MODE_RECORD,
   enclavePda,
@@ -29,6 +29,7 @@ import { KEY_ROLES, LOCAL_HOST, LOCALNET_DIR, PATHS, REPO_ROOT, RPC_URL, keyPath
 import {
   airdrop,
   isAlive,
+  isOurProcess,
   isExecutable,
   portFree,
   readPids,
@@ -67,7 +68,9 @@ function gitDirty(): string[] {
 
 async function stopExisting(): Promise<void> {
   const pids = readPids();
-  const live = Object.entries(pids).filter(([, pid]) => pid !== undefined && isAlive(pid));
+  const live = (Object.entries(pids) as [keyof Pids, number | undefined][]).filter(
+    ([name, pid]) => pid !== undefined && isOurProcess(name, pid),
+  );
   if (live.length === 0) return;
   step(`stopping the previous local stack (${live.map(([k]) => k).join(", ")})`);
   for (const [, pid] of live) await stopGroup(pid!);
@@ -86,6 +89,9 @@ async function main(): Promise<number> {
     return 0;
   }
   const apiUrl = `http://${LOCAL_HOST}:${args.apiPort}`;
+  // Fail before starting anything if a path or URL can't be written to .localnet/env.
+  assertEnvValue("ADMIN_KEYPAIR", PATHS.keys);
+  if (args.enclaveUrl) assertEnvValue("ENCLAVE_URL", args.enclaveUrl);
 
   if (!existsSync(PATHS.sasSo)) throw new Error(`SAS binary missing at ${PATHS.sasSo}`);
   ensureGateBinary();

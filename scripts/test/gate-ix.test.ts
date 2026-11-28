@@ -208,7 +208,8 @@ describe("Verified event", () => {
   });
 
   it("rejects trailing bytes and a wrong discriminator", () => {
-    expect(() => decodeVerifiedEvent(concatBytes([body, u8(0)]))).toThrow(/trailing/);
+    // APPEND-ONLY event: bytes after the known fields (a newer gate) are ignored.
+    expect(decodeVerifiedEvent(concatBytes([body, u8(0)]))).toEqual(decodeVerifiedEvent(body));
     expect(() => decodeVerifiedEvent(concatBytes([new Uint8Array(8), body.subarray(8)]))).toThrow(/not a Verified event/);
   });
 });

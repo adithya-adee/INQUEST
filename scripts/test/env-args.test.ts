@@ -17,10 +17,13 @@ describe("env file", () => {
     expect(parseEnvFile(text)).toEqual(vars);
   });
 
-  it("refuses values that would need quoting (spaces, quotes, newlines, $)", () => {
-    for (const bad of ["a b", 'a"b', "a\nb", "$HOME", "a;b"]) {
-      expect(() => formatEnvFile({ X: bad })).toThrow(/unsafe/);
+  it("single-quotes values sh would interpret, so they are read literally", () => {
+    for (const v of ["a b", 'a"b', "$HOME", "a;b", "`x`"]) {
+      const text = formatEnvFile({ X: v });
+      expect(text).toBe(`X='${v}'\n`);
+      expect(parseEnvFile(text)).toEqual({ X: v });
     }
+    expect(() => formatEnvFile({ X: "a\nb" })).toThrow(/quote or newline/);
     expect(() => formatEnvFile({ "bad-key": "v" })).toThrow(/invalid env key/);
   });
 
