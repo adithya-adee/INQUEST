@@ -6,7 +6,11 @@ settings:
 
 importers:
 
-  .: {}
+  .:
+    devDependencies:
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
 
   evidence-api:
     dependencies:

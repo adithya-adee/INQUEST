@@ -9,7 +9,11 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "fixtures": "pnpm --filter @inquest/core gen && pnpm --filter @inquest/evidence-api make-packs",
-    "hooks": "git config core.hooksPath scripts/git-hooks"
+    "hooks": "git config core.hooksPath scripts/git-hooks",
+    "inquest": "tsx evidence-api/src/cli.ts"
   },
-  "packageManager": "pnpm@9.15.0"
+  "packageManager": "pnpm@9.15.0",
+  "devDependencies": {
+    "tsx": "4.23.15"
+  }
 }
