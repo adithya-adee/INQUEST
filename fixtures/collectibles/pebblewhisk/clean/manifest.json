@@ -1,0 +1,49 @@
+{
+  "asset_id": "INQ-CL-2026-0002",
+  "asset_type": "collectible",
+  "currency": "USD",
+  "as_of": 1795824000,
+  "fx_rate_e8": 100000000,
+  "declared": {
+    "owner": "Fen Row Trading LLC",
+    "liabilities_minor": 0,
+    "units": 100
+  },
+  "files": [
+    {
+      "name": "purchase_invoice.pdf",
+      "doc_type": "purchase_invoice",
+      "sha256": "a7b119ae01116fc66422aea78773abe6a3cbf758be1a76e00e423b5c0e8fffda"
+    },
+    {
+      "name": "grading_certificate.pdf",
+      "doc_type": "grading_certificate",
+      "sha256": "1f0628b8f47ab3789c371b224ef60eaa1d3b1066a0d28a1235d35c2d602d6ee5"
+    },
+    {
+      "name": "vault_receipt.pdf",
+      "doc_type": "vault_receipt",
+      "sha256": "0c6989e0df330a51b120dc7521ea2c43f44b920918147685bf0441b7d6979908"
+    },
+    {
+      "name": "price_appraisal.pdf",
+      "doc_type": "price_appraisal",
+      "sha256": "2214a523e69e7a34dc1c94404a79a9144369743e5dea739654afb4d4db6dc673"
+    },
+    {
+      "name": "vault_insurance.pdf",
+      "doc_type": "vault_insurance",
+      "sha256": "348cb173423f0b11efd8d5f60f1e19f7852b5878b307b37eafbb8f19f0266700"
+    },
+    {
+      "name": "lien_statement.pdf",
+      "doc_type": "lien_statement",
+      "sha256": "39949187c58519e10dd24d40deac719b6213f9e1a728fd8be48d73fd0877a642"
+    },
+    {
+      "name": "share_register.pdf",
+      "doc_type": "share_register",
+      "sha256": "c7c62a67175f20d088f8e599eed2fd160e7cbd3af0ca9c777fa9432e85438d3a"
+    }
+  ]
+}
