@@ -1,6 +1,7 @@
 // Cross-team contract: the publisher must accept Engineer A's committed report
 // fixtures (fixtures/report_*.json, produced by evidence-api).
 import { readFileSync } from "node:fs";
+import { Report } from "../src/core.js";
 import { describe, expect, it } from "vitest";
 import { parseReport, reportToFields, type PassReport } from "../src/report.js";
 
@@ -9,11 +10,14 @@ const load = (name: string): unknown =>
 
 describe("evidence-api report fixtures", () => {
   it("parses report_pass.json and maps it to attestation fields", () => {
-    const r = parseReport(load("report_pass.json"));
+    const raw = load("report_pass.json");
+    const r = parseReport(raw);
+    expect(r).toEqual(Report.parse(raw));
     expect(r.overall).toBe("PASS");
     const { fields, expiry } = reportToFields(r as PassReport);
     expect(fields.tier).toBe(3);
     expect(fields.nav_total_minor).toBe(1_250_000_000n);
+    expect(fields.code_hash).toBe("bd8e8f51fe1ec51689120973243395cb18ca53bf");
     expect(expiry).toBe(1_803_600_000n);
   });
 
