@@ -159,7 +159,7 @@ Captured from `/run` on the clean pack (the same values as `fixtures/report_pass
 {
   "schema_version": "inquest-report-v1",
   "asset_id": "INQ-IN-2026-0001",
-  "asset_hash": "2e7780d23840f3e1ffe062fd19857532e6c8dc415834c936d95823b4a0986874",
+  "asset_hash": "f171c6e8814c82f413cbcfa78d319043a5f33b3fa1f99d409c4f114edd258c2e",
   "pack_id": "pk_5b8655b9198690bc640c123bd8d66f40",
   "overall": "PASS",
   "tier": 3,
@@ -175,7 +175,7 @@ Captured from `/run` on the clean pack (the same values as `fixtures/report_pass
   "method_version": "nav-v0.1",
   "evidence_root": "1a52602b2a9a0c64825c4d9fabd8a330b62666f54f6ae35b04efc879625997f2",
   "inputs_hash": "2478490b12997e310c221f740b25fc3ad6f1aff600941eb82e0ac169131fcadc",
-  "code_hash": "bd8e8f51fe1ec51689120973243395cb18ca53bf",
+  "code_hash": "d82c49355acf2c8b64952f81c84b3e73b29ccec4",
   "unresolved": []
 }
 ```
@@ -198,7 +198,7 @@ Map to the SAS schema `inquest-asset-v1` (plan §3.7):
 | 9 | `nav_currency` | string | `nav.currency` | ISO 4217, 3 letters |
 | 9 | `method_version` | string | `method_version` | `nav-v0.1` |
 | | SAS expiry | | `expires_at` | `as_of` + 90 days |
-| | PDA seed | | `asset_hash` | SHA-256(utf8 `asset_id`), hex. Recompute it; don't trust it blindly. |
+| | PDA seed | | `asset_hash` | SHA-256("inquest:asset:v1" ‖ utf8 `asset_id`), hex: the gate's asset PDA seed `["asset", asset_hash]`. Recompute it; don't trust it blindly. |
 
 Before encoding, the publisher should:
 
@@ -311,7 +311,7 @@ unchanged. There is no FX conversion.
 | `fixtures/trust/` | synthetic TEST ONLY PKI for C08: `roots.pem` (default trust list), issuer certs (signing keys are gitignored) |
 
 Both report fixtures were generated with `pack_secret` = 32 bytes of `0x07`, `pack_id` = `pk_fixture`, and
-`code_hash` = `bd8e8f51fe1ec51689120973243395cb18ca53bf` (the freeze v2 commit). At that commit,
+`code_hash` = `d82c49355acf2c8b64952f81c84b3e73b29ccec4` (regenerated for the domain-tagged asset_hash). At that commit,
 
 ```sh
 pnpm inquest replay --pack fixtures/packs/clean \

@@ -233,7 +233,7 @@ Contains: program IDs, test keys (pubkeys only, fixed seeds), schema, full deriv
 
 ## 13. Open for freeze 🟡
 
-1. Domain-tagged `asset_hash` (report's `asset_hash` must use the same formula).
+1. ✅ Decided: domain-tagged `asset_hash` everywhere. `packages/core` `assetHash` is the single implementation; the report field equals the on-chain seed.
 2. Schema name `inquest-asset` (SAS version 1) instead of `inquest-asset-v1`.
 3. `asset_id` charset `^[A-Z0-9]([A-Z0-9-]{0,62}[A-Z0-9])?$` enforced in the zod schema too.
 4. **Tier of a clean PASS is 4**, because C01 (transit integrity) is T4 and tier = weakest required check. Either set `max_tier = 4` for the demo or exclude C01 from the tier calculation. Plan example shows `tier: 2`, which can't occur with the current check table.

@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import {
   canonicalString, buildTree, proofFor, verifyProof, hex, inputsHash,
-  overallOf, tierOf, checksBitmap, assetHash, type EvidenceRecord, type CheckResult,
+  overallOf, tierOf, checksBitmap, assetHash, ASSET_HASH_DOMAIN, sha256, type EvidenceRecord, type CheckResult,
   Manifest,
 } from "../src/index.js";
 
@@ -127,5 +128,11 @@ describe("binding + aggregation", () => {
   });
   it("asset_hash is 32 bytes", () => {
     expect(assetHash("INQ-IN-2026-0001").length).toBe(32);
+  });
+  it("asset_hash is the domain-tagged on-chain seed (matches the gate's attestation vector)", () => {
+    const vector = JSON.parse(readFileSync(new URL("../../../fixtures/vectors/attestation.json", import.meta.url), "utf8"));
+    expect(ASSET_HASH_DOMAIN).toBe(vector.derivation.asset_hash_domain);
+    expect(hex(assetHash(vector.derivation.asset_id))).toBe(vector.derivation.asset_hash_hex);
+    expect(hex(assetHash("INQ-IN-2026-0001"))).not.toBe(hex(sha256(Buffer.from("INQ-IN-2026-0001", "utf8"))));
   });
 });
