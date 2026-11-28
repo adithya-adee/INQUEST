@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { address, createKeyPairSignerFromPrivateKeyBytes, type Address, type KeyPairSigner } from "@solana/kit";
@@ -60,26 +61,46 @@ export function fixtureFields(): AttestationFields {
   };
 }
 
-/** A PASS report equivalent to the fixture fields. */
+/** NAV block with the fixture currency and the given total (units fixed at 1000). */
+export function fixtureNav(total: number = Number(V.fields.nav_total_minor)): Record<string, unknown> {
+  return {
+    currency: V.fields.nav_currency,
+    total_minor: total,
+    units: 1000,
+    per_unit_minor: Math.trunc(total / 1000),
+    remainder_minor: Math.abs(total % 1000),
+    fx_rate_e8: 100_000_000,
+  };
+}
+
+/** A core-valid PASS report equivalent to the fixture fields. */
 export function fixtureReport(): Record<string, unknown> {
   const f = V.fields;
   return {
     schema_version: "inquest-report-v1",
     asset_id: f.asset_id,
+    asset_hash: createHash("sha256").update(f.asset_id, "utf8").digest("hex"),
+    pack_id: "pk_fixture",
     overall: "PASS",
     tier: f.tier,
     checks_bitmap: f.checks_bitmap,
-    nav: { currency: f.nav_currency, total_minor: f.nav_total_minor },
+    checks: [],
+    nav: fixtureNav(),
     as_of: f.as_of,
     expires_at: V.expiry,
     method_version: f.method_version,
     evidence_root: f.evidence_root_hex,
     inputs_hash: f.inputs_hash_hex,
     code_hash: f.code_hash,
+    unresolved: [],
     // fields the publisher ignores must be tolerated
-    checks: [],
     extra: { anything: true },
   };
+}
+
+/** A core-valid FAIL / REVIEW report for the fixture asset. */
+export function fixtureVerdict(overall: "FAIL" | "REVIEW"): Record<string, unknown> {
+  return { ...fixtureReport(), overall };
 }
 
 /** Test-only keys from fixed seeds (never funded). */

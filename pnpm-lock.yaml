@@ -141,6 +141,9 @@ importers:
 
   publisher:
     dependencies:
+      '@inquest/core':
+        specifier: workspace:*
+        version: link:../packages/core
       '@solana/kit':
         specifier: 8.6.0
         version: 8.6.0(typescript@6.0.3)
