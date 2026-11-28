@@ -9,8 +9,17 @@ export const sha256 = (...parts: (Buffer | Uint8Array)[]): Buffer => {
 export const hmacSha256 = (key: Buffer | Uint8Array, msg: Buffer | Uint8Array): Buffer =>
   createHmac("sha256", key).update(msg).digest();
 
-/** asset_hash = SHA-256(utf8(asset_id)), used as the PDA seed (gap 9). */
-export const assetHash = (assetId: string): Buffer => sha256(Buffer.from(assetId, "utf8"));
+/** Domain tag for asset_hash (on-chain contract v1, docs/contract/onchain-v1.md §3). */
+export const ASSET_HASH_DOMAIN = "inquest:asset:v1";
+
+/**
+ * asset_hash = SHA-256("inquest:asset:v1" || utf8(asset_id)): the 32-byte seed of the
+ * gate's asset PDA ["asset", asset_hash], i.e. the SAS attestation nonce. This is the
+ * single implementation: the report field and the publisher's address derivation both
+ * use it, and the gate's Rust copy is pinned to it by fixtures/vectors/attestation.json.
+ */
+export const assetHash = (assetId: string): Buffer =>
+  sha256(Buffer.from(ASSET_HASH_DOMAIN, "utf8"), Buffer.from(assetId, "utf8"));
 
 /** Per-record salt = HMAC-SHA256(pack_secret, record_id) (gap 1, 19). */
 export const recordSalt = (packSecret: Buffer, recordId: string): Buffer =>

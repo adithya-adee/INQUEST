@@ -159,7 +159,7 @@ Captured from `/run` on the clean pack (the same values as `fixtures/report_pass
 {
   "schema_version": "inquest-report-v1",
   "asset_id": "INQ-IN-2026-0001",
-  "asset_hash": "2e7780d23840f3e1ffe062fd19857532e6c8dc415834c936d95823b4a0986874",
+  "asset_hash": "f171c6e8814c82f413cbcfa78d319043a5f33b3fa1f99d409c4f114edd258c2e",
   "pack_id": "pk_5b8655b9198690bc640c123bd8d66f40",
   "overall": "PASS",
   "tier": 3,
@@ -198,7 +198,7 @@ Map to the SAS schema `inquest-asset-v1` (plan §3.7):
 | 9 | `nav_currency` | string | `nav.currency` | ISO 4217, 3 letters |
 | 9 | `method_version` | string | `method_version` | `nav-v0.1` |
 | | SAS expiry | | `expires_at` | `as_of` + 90 days |
-| | PDA seed | | `asset_hash` | SHA-256(utf8 `asset_id`), hex. Recompute it; don't trust it blindly. |
+| | PDA seed | | `asset_hash` | SHA-256("inquest:asset:v1" ‖ utf8 `asset_id`), hex: the gate's asset PDA seed `["asset", asset_hash]`. Recompute it; don't trust it blindly. |
 
 Before encoding, the publisher should:
 

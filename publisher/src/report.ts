@@ -1,12 +1,12 @@
 // `inquest-report-v1` as the publisher consumes it. Shape and types come from
 // the zod `Report` in `@inquest/core` (single source of truth); on top of that
 // the publisher applies its own stricter rules before anything reaches the chain.
-import { createHash } from "node:crypto";
 import { Report, type CoreReport } from "./core.js";
 import { z } from "zod";
 import { ASSET_ID_RE, OVERALL_FAIL, OVERALL_PASS, OVERALL_REVIEW } from "./constants.js";
-import { fromHex, U64_MAX } from "./bytes.js";
+import { fromHex, toHex, U64_MAX } from "./bytes.js";
 import type { AttestationFields } from "./encoder.js";
+import { assetHash } from "./derive.js";
 
 export const REPORT_SCHEMA_VERSION = "inquest-report-v1";
 
@@ -65,8 +65,9 @@ export function parseReport(input: unknown): PublisherReport {
   if (r.overall !== "PASS") throw new ReportError(`unexpected overall ${JSON.stringify(r.overall)}`);
 
   if (!ASSET_ID_RE.test(r.asset_id)) throw new ReportError(`asset_id fails charset rule: ${JSON.stringify(r.asset_id)}`);
-  if (r.asset_hash !== createHash("sha256").update(r.asset_id, "utf8").digest("hex")) {
-    throw new ReportError("asset_hash does not match SHA-256(asset_id)");
+  // The report field must be the exact seed the attestation address is derived from.
+  if (r.asset_hash !== toHex(assetHash(r.asset_id))) {
+    throw new ReportError('asset_hash does not match SHA-256("inquest:asset:v1" || asset_id)');
   }
 
   const total = BigInt(r.nav.total_minor);
