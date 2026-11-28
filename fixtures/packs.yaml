@@ -63,3 +63,9 @@ variants:
   expired_insurance: { 'docs.insurance\.pdf.fields.Valid To': "2026-11-27" }
   undisclosed_lien:  { 'docs.liabilities\.pdf.fields.Total Outstanding': "INR 4,000,000.00" }
   unit_mismatch:     { 'docs.unit_register\.pdf.fields.Total Units': "1200" }
+
+  # C08 (PDF signatures). Signed with the TEST ONLY PKI in fixtures/trust/ (see sign-packs.ts).
+  signed_clean:                  { "$sign": &issuers { title.pdf: land_registry, appraisal.pdf: valuer, insurance.pdf: insurer } }
+  signed_modified_after_signing: { "$sign": *issuers, "$append_after_signing": insurance.pdf }
+  signed_untrusted:              { "$sign": { title.pdf: land_registry, appraisal.pdf: untrusted_valuer, insurance.pdf: insurer } }
+  signed_wrong_digest:           { "$sign": *issuers, "$contents_from": { appraisal.pdf: title.pdf } }

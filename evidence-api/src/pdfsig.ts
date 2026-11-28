@@ -168,7 +168,7 @@ function sigDictText(buf: Buffer, at: number, b: number, c: number): string {
   return head + tail;
 }
 
-interface Located { ranges: [Buffer, Buffer]; cms: Buffer; subFilter: string }
+interface Located { ranges: [Buffer, Buffer]; cms: Buffer; subFilter: string; appended: number }
 
 function locate(buf: Buffer, at: number, br: number[] | null): Located {
   if (!br) fail("/ByteRange is not four integers");
@@ -176,7 +176,6 @@ function locate(buf: Buffer, at: number, br: number[] | null): Located {
   if (a !== 0) fail(`ByteRange starts at ${a}, not 0`);
   if (!(b > 0 && c > b + 1 && c <= buf.length)) fail("ByteRange is not two ordered ranges inside the file");
   if (c + d > buf.length) fail("ByteRange extends past end of file");
-  if (c + d < buf.length) fail(`modified after signing: ${buf.length - (c + d)} bytes after the signed ranges`);
   if (buf[b] !== 0x3c || buf[c - 1] !== 0x3e) fail("ByteRange gap is not exactly the /Contents hex string");
   if (c - b - 2 > 2 * MAX_CMS_BYTES) fail(`/Contents larger than ${MAX_CMS_BYTES} bytes`);
   if ((c - b - 2) % 2 !== 0) fail("/Contents has an odd number of hex digits");
@@ -193,6 +192,7 @@ function locate(buf: Buffer, at: number, br: number[] | null): Located {
     ranges: [buf.subarray(0, b), buf.subarray(c, c + d)],
     cms: Buffer.from(buf.toString("latin1", b + 1, c - 1), "hex"),
     subFilter: subFilter!,
+    appended: buf.length - (c + d),
   };
 }
 
@@ -360,6 +360,14 @@ export function verifyPdfSignatures(bytes: Uint8Array, trust: TrustList, asOf: n
       try {
         const loc = locate(buf, at, parseByteRange(buf, at + NEEDLE.length));
         subFilter = loc.subFilter;
+        if (loc.appended > 0) {
+          // Report the signer anyway, but bytes after the signed ranges always invalidate.
+          let cn: string | null = null;
+          try { cn = verifyCms(loc, trust, asOf); } catch (e) { cn = e instanceof Invalid ? e.cn : null; }
+          const err = new Invalid(`modified after signing: ${loc.appended} bytes after the signed ranges`);
+          err.cn = cn;
+          throw err;
+        }
         const cn = verifyCms(loc, trust, asOf);
         out.push({ valid: true, reason: "ok", signer_cn: cn, sub_filter: subFilter });
       } catch (e) {

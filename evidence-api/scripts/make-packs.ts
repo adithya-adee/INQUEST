@@ -4,6 +4,7 @@ import { parse } from "yaml";
 import { sha256, hex } from "@inquest/core";
 import { renderPdf } from "../src/pdf.js";
 import { parseDate } from "../src/util.js";
+import { packSigner } from "./sign-packs.js";
 
 const FIX = new URL("../../fixtures/", import.meta.url);
 const spec = parse(await readFile(new URL("packs.yaml", FIX), "utf8"));
@@ -23,12 +24,13 @@ await rm(new URL("packs/", FIX), { recursive: true, force: true });
 for (const [variant, overrides] of Object.entries<Record<string, any>>(spec.variants)) {
   const p = structuredClone(spec.base);
   const corrupt = overrides.$corrupt as string | undefined;
-  for (const [path, v] of Object.entries(overrides)) if (path !== "$corrupt") setPath(p, path, v);
+  for (const [path, v] of Object.entries(overrides)) if (!path.startsWith("$")) setPath(p, path, v);
+  const sign = packSigner(overrides); // C08: $sign, $contents_from, $append_after_signing
   const dir = new URL(`packs/${variant}/`, FIX);
   await mkdir(dir, { recursive: true });
   const files = [];
   for (const [name, d] of Object.entries<any>(p.docs)) {
-    const bytes = await renderPdf(d.heading, Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, String(v)])));
+    const bytes = await sign(name, await renderPdf(d.heading, Object.fromEntries(Object.entries(d.fields).map(([k, v]) => [k, String(v)]))));
     files.push({ name, doc_type: d.doc_type, sha256: hex(sha256(bytes)) });
     // corrupt_file: bytes change in transit after the manifest hash was taken
     const out = name === corrupt ? Buffer.concat([Buffer.from(bytes), Buffer.from("\n%corrupted\n")]) : bytes;
