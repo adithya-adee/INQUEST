@@ -26,5 +26,10 @@ export async function fetchReport(packId: string, cfg: ApiConfig): Promise<Publi
     redirect: "error",
   });
   if (!res.ok) throw new Error(`evidence API returned ${res.status} for pack ${packId}`);
-  return parseReport(await res.json());
+  const report = parseReport(await res.json());
+  // Never act on a report for a different pack (misrouted or cached response).
+  if (report.pack_id !== packId) {
+    throw new Error(`evidence API returned the report for pack ${report.pack_id}, not ${packId}`);
+  }
+  return report;
 }

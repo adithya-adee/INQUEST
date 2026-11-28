@@ -121,6 +121,12 @@ export class DevnetSource implements AttestationSource {
       throw new SourceError(`attestation ${d.attestation} has nonce ${parsed.nonce}, expected asset PDA ${d.asset_pda}`);
     }
 
+    // code_hash is compared with git HEAD and printed inside a suggested
+    // `git checkout` command, so it must be a plain hex commit id.
+    if (!/^[0-9a-f]{7,40}$/.test(fields.code_hash)) {
+      throw new SourceError(`attestation ${d.attestation} has an invalid code_hash ${JSON.stringify(fields.code_hash)}`);
+    }
+
     // asset_id is returned as found; replay compares it with --asset and the pack.
     return {
       asset_id: fields.asset_id,
