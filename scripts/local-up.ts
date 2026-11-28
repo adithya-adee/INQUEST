@@ -44,6 +44,7 @@ import {
   type Pids,
 } from "./local/runtime.js";
 import { changeAuthorizedSignersIx } from "./local/sas-signers.js";
+import { checkUpgradeAuthority, programDataPda, type LoaderAccount } from "./local/upgradeable.js";
 import { enclaveHealthy, fetchEnclaveAttestation, type EnclaveAttestation } from "./local/signer.js";
 import { health } from "./local/evidence.js";
 import { codePathsFor, stackEnv } from "./local/stack-env.js";
@@ -152,7 +153,9 @@ async function main(): Promise<number> {
       "--gossip-port", GOSSIP_PORT,
       "--dynamic-port-range", DYNAMIC_PORT_RANGE,
       "--bpf-program", SAS_PROGRAM_ID, PATHS.sasSo,
-      "--bpf-program", GATE_PROGRAM_ID, PATHS.gateSo,
+      // Upgradeable, with the local admin as upgrade authority: init_config only accepts
+      // the gate's upgrade authority (contract §7); --bpf-program would load it non-upgradeable.
+      "--upgradeable-program", GATE_PROGRAM_ID, PATHS.gateSo, admin.address,
       "--quiet",
     ],
     { cwd: REPO_ROOT, env: process.env, logFile: join(PATHS.logs, "validator.log") },
@@ -167,6 +170,9 @@ async function main(): Promise<number> {
     if (!(await isExecutable(RPC_URL, id))) throw new Error(`${name} program ${id} is not deployed on the validator`);
   }
   say(`    RPC ${RPC_URL} healthy; SAS ${SAS_PROGRAM_ID} and gate ${GATE_PROGRAM_ID} loaded`);
+  const authProblems = await checkUpgradeAuthority(await loaderAccount(GATE_PROGRAM_ID), await loaderAccount(await programDataPda(GATE_PROGRAM_ID)), admin.address);
+  if (authProblems.length) throw new Error(authProblems.join("\n"));
+  say(`    gate upgrade authority = admin ${admin.address}`);
 
   step("airdropping SOL");
   const funded: [string, Address, bigint][] = [
@@ -201,7 +207,7 @@ async function main(): Promise<number> {
   const config = await configPda();
   step(`gate init_config (expected_signer = ${enclave ? "enclave" : "publisher"}, max_tier ${GATE_POLICY.maxTier}, required_bitmap ${GATE_POLICY.requiredBitmap}, max_age 90 days)`);
   await send(`config ${config}`, [
-    initConfigIx({
+    await initConfigIx({
       admin: admin.address,
       config,
       credential: sas.credential,
@@ -293,6 +299,12 @@ async function main(): Promise<number> {
   say(`  logs:  ${PATHS.logs}`);
   say("  next:  pnpm local:demo all      stop: pnpm local:down");
   return 0;
+}
+
+/** Account owner + data over RPC (null if missing). */
+async function loaderAccount(a: Address): Promise<LoaderAccount | null> {
+  const { value } = await createSolanaRpc(RPC_URL).getAccountInfo(a, { encoding: "base64", commitment: "confirmed" }).send();
+  return value ? { owner: value.owner, data: new Uint8Array(Buffer.from(value.data[0], "base64")) } : null;
 }
 
 /** Read Config back (contract §6 offsets) and check the fields we just set. */

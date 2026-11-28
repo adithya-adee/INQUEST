@@ -50,6 +50,7 @@ import { DEMO_ASSET_ID, PATHS } from "./local/paths.js";
 import { GATE_POLICY } from "./local/policy.js";
 import { isAlive, portFree, removeIfExists, startBackground, stopGroup, tailFile, waitFor } from "./local/runtime.js";
 import { changeAuthorizedSignersIx } from "./local/sas-signers.js";
+import { checkUpgradeAuthority, programDataPda } from "./local/upgradeable.js";
 import { health, runPack, uploadPack, type RunReport } from "./local/evidence.js";
 
 const LOCAL_HOST = "127.0.0.1";
@@ -123,7 +124,8 @@ function deployHint(): string {
     "  solana program deploy target/deploy/inquest_gate.so \\",
     "    --program-id <PATH-TO-inquest_gate program keypair whose pubkey is J2hZ…GtVG> \\",
     "    --keypair <PATH-TO-admin.json> --url devnet",
-    "  (see docs/devnet.md)",
+    "  The --keypair (= ADMIN_KEYPAIR) becomes the upgrade authority, which is the only key init_config accepts;",
+    "  keep the program upgradeable (no --final). See docs/devnet.md.",
   ].join("\n");
 }
 
@@ -140,7 +142,17 @@ async function setup(ctx: Ctx): Promise<void> {
   const problems: string[] = [];
   const gate = await ctx.pool.getAccount(GATE_PROGRAM_ID);
   if (!gate?.executable) problems.push(deployHint());
-  else say(`    gate ${GATE_PROGRAM_ID} deployed  ${ctx.addr(GATE_PROGRAM_ID)}`);
+  else {
+    say(`    gate ${GATE_PROGRAM_ID} deployed  ${ctx.addr(GATE_PROGRAM_ID)}`);
+    // init_config only accepts the gate's upgrade authority (contract §7); check before sending.
+    const config = await configPda();
+    if (!(await ctx.pool.getAccount(config))) {
+      const pd = await programDataPda(GATE_PROGRAM_ID);
+      const authProblems = await checkUpgradeAuthority(gate, await ctx.pool.getAccount(pd), keys.admin.address);
+      if (authProblems.length) problems.push(...authProblems);
+      else say(`    gate upgrade authority = ADMIN_KEYPAIR ${keys.admin.address} (can init_config)`);
+    } else say(`    gate config ${config} exists (init_config not needed)`);
+  }
   const sas = await ctx.pool.getAccount(SAS_PROGRAM_ID);
   if (!sas?.executable) problems.push(`SAS program ${SAS_PROGRAM_ID} is not on this cluster`);
   else say(`    SAS  ${SAS_PROGRAM_ID} present`);
@@ -199,7 +211,7 @@ async function setup(ctx: Ctx): Promise<void> {
   step(`gate config ${config} (expected_signer = publisher, max_tier ${want.maxTier}, required_bitmap ${want.requiredBitmap}, max_age 90 days)`);
   const cfg = decideConfig(await ctx.pool.getAccount(config), want);
   if (cfg.action === "create") {
-    await send("gate `init_config`", [initConfigIx({ ...want, config })]);
+    await send("gate `init_config`", [await initConfigIx({ ...want, config })]);
   } else if (cfg.action === "exists") {
     say("    exists, matches (skipped)");
   } else {

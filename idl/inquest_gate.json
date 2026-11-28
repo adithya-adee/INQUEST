@@ -45,6 +45,13 @@
           }
         },
         {
+          "name": "program",
+          "address": "J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG"
+        },
+        {
+          "name": "program_data"
+        },
+        {
           "name": "system_program",
           "address": "11111111111111111111111111111111"
         }

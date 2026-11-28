@@ -35,6 +35,7 @@ import {
   setEnclavePolicyIx,
 } from "../local/gate-ix.js";
 import { changeAuthorizedSignersIx } from "../local/sas-signers.js";
+import { setUpgradeAuthority } from "./upgradeable-svm.js";
 import { PATHS } from "../local/paths.js";
 import { GATE_POLICY } from "../local/policy.js";
 
@@ -78,6 +79,7 @@ async function boot(): Promise<{ svm: LiteSVM; admin: KeyPairSigner; publisher: 
   svm.setClock(clock);
   const [admin, publisher, enclave, caller] = await Promise.all([key(0x11), key(0x22), key(0x33), key(0x44)]);
   for (const k of [admin, publisher, enclave, caller]) svm.airdrop(k.address, lamports(10_000_000_000n));
+  await setUpgradeAuthority(svm, GATE_PROGRAM_ID, admin.address);
   return { svm, admin, publisher, enclave, caller, now };
 }
 
@@ -95,7 +97,7 @@ describe.skipIf(!haveBinaries)("local-up sequence in LiteSVM (real SAS + gate bi
       config = await configPda();
       await sendOk(ctx.svm, [sas.credentialIx], ctx.admin);
       await sendOk(ctx.svm, [sas.schemaIx], ctx.admin);
-      await sendOk(ctx.svm, [initConfigIx({ admin: ctx.admin.address, config, credential: sas.credential, schema: sas.schema, expectedSigner: ctx.publisher.address, ...GATE_POLICY })], ctx.admin);
+      await sendOk(ctx.svm, [await initConfigIx({ admin: ctx.admin.address, config, credential: sas.credential, schema: sas.schema, expectedSigner: ctx.publisher.address, ...GATE_POLICY })], ctx.admin);
     });
 
     it("init_config writes the documented Config layout (§6)", () => {
@@ -142,7 +144,7 @@ describe.skipIf(!haveBinaries)("local-up sequence in LiteSVM (real SAS + gate bi
       await sendOk(ctx.svm, [sas.credentialIx], ctx.admin);
       await sendOk(ctx.svm, [sas.schemaIx], ctx.admin);
       await sendOk(ctx.svm, [changeAuthorizedSignersIx({ payer: ctx.admin.address, authority: ctx.admin.address, credential: sas.credential, signers: [ctx.publisher.address, ctx.enclave.address] })], ctx.admin);
-      await sendOk(ctx.svm, [initConfigIx({ admin: ctx.admin.address, config, credential: sas.credential, schema: sas.schema, expectedSigner: ctx.enclave.address, ...GATE_POLICY })], ctx.admin);
+      await sendOk(ctx.svm, [await initConfigIx({ admin: ctx.admin.address, config, credential: sas.credential, schema: sas.schema, expectedSigner: ctx.enclave.address, ...GATE_POLICY })], ctx.admin);
       await sendOk(ctx.svm, [
         registerEnclaveIx({ admin: ctx.admin.address, config, enclave: record, pubkey: ctx.enclave.address, platform: 5, measurement: MEASUREMENT, docHash: DOC_HASH, expiresAt: ctx.now + 86_400n }),
         setEnclavePolicyIx({ admin: ctx.admin.address, config, mode: ENCLAVE_MODE_RECORD, measurement: MEASUREMENT }),

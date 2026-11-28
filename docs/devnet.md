@@ -47,8 +47,15 @@ solana program deploy target/deploy/inquest_gate.so \
   --keypair ~/.config/inquest/admin.json --url devnet
 ```
 
-The admin key pays for the deploy and becomes the upgrade authority. If the deploy stops halfway (devnet
-throttling), re-run the same command, or recover the buffer with `solana program show --buffers --url devnet`.
+The admin key pays for the deploy and becomes the upgrade authority. **Deploy with the same admin key that then
+runs `devnet:setup`**: `init_config` only accepts the gate's upgrade authority (contract §7), so nobody else can
+initialise the Config before you. Keep the program upgradeable: do **not** pass `--final` (a final program has
+no upgrade authority, so `init_config` can never succeed). If another key deployed it, transfer the authority
+to the admin key before setup:
+`solana program set-upgrade-authority J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG --upgrade-authority <deployer key file> --new-upgrade-authority <ADMIN_KEYPAIR file> --url devnet`.
+
+If the deploy stops halfway (devnet throttling), re-run the same command, or recover the buffer with
+`solana program show --buffers --url devnet`.
 
 ## 4. Setup
 
@@ -65,10 +72,12 @@ pnpm devnet:setup
 
 1. Cluster guard on `RPC_URL` (default `https://api.devnet.solana.com`) and `RPC_URL_FALLBACK`.
 2. Preflight: the gate is deployed and executable (otherwise it prints the deploy command above), SAS is
-   present, balances.
+   present, balances. If the Config does not exist yet, it also reads the gate's ProgramData and checks that
+   its upgrade authority is `ADMIN_KEYPAIR`; if not (another deployer, or `--final`), it stops with the fix
+   before sending anything.
 3. SAS credential `inquest` (authority = admin, authorized signers = [publisher]) and schema `inquest-asset` v1,
    skipping whatever already exists and matches.
-4. Gate `init_config`: credential, schema, `expected_signer` = publisher, `max_tier` 3, `required_bitmap` 127,
+4. Gate `init_config` (signed by the admin = upgrade authority): credential, schema, `expected_signer` = publisher, `max_tier` 3, `required_bitmap` 127,
    `max_age_secs` 90 days. Skipped if the Config exists and matches.
    If it exists but differs (another publisher, another policy, enclave mode on), setup stops and lists the
    differences. `pnpm devnet:setup --update` then sends `update_config` (and `set_enclave_policy(0)`, and
@@ -132,12 +141,16 @@ links" table. Replace the two placeholder sections at the end of `README.md` wit
 The same scripts run against a local validator with throwaway keys, which is how they are tested:
 
 ```sh
+mkdir -p /tmp/inquest-keys
+for r in admin publisher caller; do solana-keygen new --no-bip39-passphrase -s -o /tmp/inquest-keys/$r.json; done
+# The gate is loaded upgradeable with the throwaway admin as upgrade authority (init_config requires it).
 solana-test-validator --reset --ledger /tmp/inquest-ledger --bind-address 127.0.0.1 \
   --gossip-port 8901 --dynamic-port-range 8902-9100 \
   --bpf-program 22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG programs/gate/tests/fixtures/sas.so \
-  --bpf-program J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG target/deploy/inquest_gate.so --quiet &
+  --upgradeable-program J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG target/deploy/inquest_gate.so \
+    $(solana-keygen pubkey /tmp/inquest-keys/admin.json) --quiet &
 G=$(solana genesis-hash --url http://127.0.0.1:8899)
-for r in admin publisher caller; do solana-keygen new --no-bip39-passphrase -s -o /tmp/inquest-keys/$r.json; \
+for r in admin publisher caller; do \
   solana airdrop 5 $(solana-keygen pubkey /tmp/inquest-keys/$r.json) --url http://127.0.0.1:8899; done
 export RPC_URL=http://127.0.0.1:8899 ADMIN_KEYPAIR=/tmp/inquest-keys/admin.json \
   PUBLISHER_KEYPAIR=/tmp/inquest-keys/publisher.json CALLER_KEYPAIR=/tmp/inquest-keys/caller.json

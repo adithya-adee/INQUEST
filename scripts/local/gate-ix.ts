@@ -13,6 +13,7 @@ import {
 } from "@solana/kit";
 import { GATE_PROGRAM_ID, Reader, SYSTEM_PROGRAM_ID, concatBytes, i64, toHex, u32, u8, utf8 } from "@inquest/publisher";
 import { PATHS } from "./paths.js";
+import { programDataPda } from "./upgradeable.js";
 
 type IdlType = string | { array: [string, number] };
 
@@ -134,10 +135,15 @@ export interface InitConfigArgs {
   gate?: Address;
 }
 
-export function initConfigIx(p: InitConfigArgs): Instruction {
+/**
+ * init_config. Only the gate's upgrade authority may send it (§7): it also passes
+ * the gate Program account and its ProgramData PDA, whose upgrade authority must be `admin`.
+ */
+export async function initConfigIx(p: InitConfigArgs): Promise<Instruction> {
+  const gate = p.gate ?? GATE_PROGRAM_ID;
   return gateIx(
     "init_config",
-    { admin: p.admin, config: p.config, system_program: SYSTEM_PROGRAM },
+    { admin: p.admin, config: p.config, program: gate, program_data: await programDataPda(gate), system_program: SYSTEM_PROGRAM },
     {
       credential: p.credential,
       schema: p.schema,

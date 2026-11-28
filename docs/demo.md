@@ -52,16 +52,19 @@ pnpm local:down               # stop everything, delete the ephemeral keys and e
 
 1. Builds the gate if `target/deploy/inquest_gate.so` is missing, and stops a previous local stack.
 2. Starts `solana-test-validator --reset --ledger .localnet/ledger --bind-address 127.0.0.1
-   --gossip-port 8901 --dynamic-port-range 8902-9100 --bpf-program <SAS> sas.so --bpf-program <GATE>
-   inquest_gate.so --quiet` in the background and waits for `getHealth` = ok and both programs to be
-   executable. The gossip port and dynamic port range are moved because the validator's default range starts at
-   8000, which is the evidence API's port. The test validator always binds its RPC (8899/8900) and faucet (9900)
-   to all interfaces and has no flag to change that. Every INQUEST client uses `127.0.0.1` only.
+   --gossip-port 8901 --dynamic-port-range 8902-9100 --bpf-program <SAS> sas.so --upgradeable-program
+   <GATE> inquest_gate.so <admin pubkey> --quiet` in the background (the gate is loaded upgradeable with the
+   local admin key as upgrade authority, because `init_config` only accepts the upgrade authority) and waits
+   for `getHealth` = ok, both programs to be executable and the gate's upgrade authority to be the admin.
+   The gossip port and dynamic port range are moved because the validator's default range starts at 8000,
+   which is the evidence API's port. The test validator always binds its RPC (8899/8900) and faucet (9900) to all
+   interfaces and has no flag to change that. Every INQUEST client uses `127.0.0.1` only.
 3. Generates fresh `admin`, `publisher` and `caller` keys in `.localnet/keys/{admin,publisher,caller}.json`
    (Solana CLI JSON, mode 0600, git-ignored) and airdrops SOL to them.
 4. SAS setup with the same builders as `pnpm setup-sas`: credential `inquest` (authority = admin,
    authorized signers = [publisher]) and schema `inquest-asset` v1.
-5. Gate `init_config` (encoded from `idl/inquest_gate.json`): credential, schema,
+5. Gate `init_config` (encoded from `idl/inquest_gate.json`, signed by the admin = upgrade authority, passing the
+   gate program and its ProgramData): credential, schema,
    `expected_signer` = publisher, `max_tier` 3, `required_bitmap` 127, `max_age_secs` 90 days. It reads
    the Config account back and checks the fields.
 6. Writes `.localnet/env` (`RPC_URL`, `SAS_CREDENTIAL`, `SAS_SCHEMA`, `GATE_PROGRAM_ID`, `GATE_CONFIG`,
@@ -102,6 +105,7 @@ signatures change on every run. The verdicts, NAV, tier, bitmap, `inputs_hash` a
     caller    DiDvQ9xosi7rmbkDGi7Dv8dB1evtjLByaXZgVyzZZZUC
 ==> starting solana-test-validator (SAS + gate preloaded)
     RPC http://127.0.0.1:8899 healthy; SAS 22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG and gate J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG loaded
+    gate upgrade authority = admin F8si87c2U7rnkakC7yGcknNSsTWLyqMMGQt3ky3PBvK4
 ==> airdropping SOL
     admin +100 SOL
     publisher +100 SOL

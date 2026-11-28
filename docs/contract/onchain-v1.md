@@ -133,7 +133,7 @@ C08 already makes the report FAIL, and FAIL is never published. No layout change
 
 | Instruction | Accounts | Args | Notes |
 |---|---|---|---|
-| `init_config` | admin (signer, payer), config (init), system | credential, schema, expected_signer, max_tier, required_bitmap, max_age_secs | twice → "already in use" |
+| `init_config` | admin (signer, payer), config (init), program (= gate), program_data (gate ProgramData), system | credential, schema, expected_signer, max_tier, required_bitmap, max_age_secs | **only the gate's upgrade authority**; otherwise → `Unauthorized`. Twice → "already in use" |
 | `update_config` | admin (signer), config (mut, `has_one = admin`) | same fields | non-admin → `Unauthorized` |
 | `require_verified` | config, attestation (unchecked, read-only) | `asset_id: String` | no signer, no writes, CPI-able; the transaction fee payer is the caller (the integrating app; `CALLER_KEYPAIR` in the demo CLI) |
 
@@ -155,6 +155,11 @@ C08 already makes the report FAIL, and FAIL is never published. No layout change
     bitmap & required == required ────────────────────────✘→ ChecksNotPassed
  ✔  emit Verified
 ```
+
+`init_config` is restricted to the program's upgrade authority, so nobody can front-run the deployer and own the singleton Config:
+- `program` must be the gate itself (else Anchor `InvalidProgramId`, 3008) and `program_data` its ProgramData account, PDA(`BPFLoaderUpgradeab1e11111111111111111111111`, [gate id]) (another program's ProgramData → `Unauthorized`; not a ProgramData account → Anchor 3007/3013).
+- `program_data.upgrade_authority_address` must be `Some(admin)`; a different signer, or a gate deployed `--final` (no authority), → `Unauthorized` (6007). The signer becomes `Config.admin`.
+- So the gate must be deployed **upgradeable** (no `--final`) by the key that then runs init_config (or the authority transferred to it first). `update_config` and the enclave instructions keep `has_one = admin` and do not look at the upgrade authority.
 
 Notes for integrators:
 - **A foreign credential or schema fails as `WrongAddress`, not `UntrustedIssuer`.** A real SAS attestation under another credential lives at a different address, so check 2 rejects it first. `UntrustedIssuer` is reached in practice by a signer that is not `expected_signer` (credential/schema comparison is defence in depth).
@@ -247,6 +252,7 @@ Contains: program IDs, test keys (pubkeys only, fixed seeds), schema, full deriv
 - `asset_id` may not start or end with `-`.
 - Check order and the foreign-credential → `WrongAddress` behaviour documented in §7.
 - Schema description string pinned in §4.
+- `init_config` takes `program` + `program_data` and only accepts the upgrade authority (front-running fix; IDL changed, no new error).
 
 ## 15. Enclave mode (trust ladder Level 3)
 
