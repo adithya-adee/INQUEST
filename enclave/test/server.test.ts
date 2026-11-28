@@ -10,7 +10,7 @@ import {
   portFromEnv,
   type EnclaveIdentity,
 } from "../src/index.js";
-import { CODE_HASH, RecordingChain, mockDstack, repoJson } from "./helpers.js";
+import { CODE_HASH, DEV_ROOTS, RecordingChain, memoryQe, mockDstack, repoJson } from "./helpers.js";
 
 const PASS_JSON = repoJson("fixtures/report_pass.json");
 const PASS = parseReport(PASS_JSON);
@@ -30,7 +30,7 @@ const fetchReport = vi.fn(async (packId: string) => {
 });
 
 beforeAll(async () => {
-  id = await createIdentity(mockDstack().client, CODE_HASH);
+  id = await createIdentity(mockDstack().client, CODE_HASH, { qe: memoryQe });
   const server = createEnclaveServer({
     attestation: id.attestation,
     publish: (packId) =>
@@ -64,11 +64,22 @@ describe("enclave HTTP API", () => {
     expect(r.status).toBe(200);
     const a = (await r.json()) as Record<string, unknown>;
     expect(Object.keys(a).sort()).toEqual(
-      ["code_hash", "doc_hash_hex", "event_log", "measurement_hex", "platform", "pubkey", "quote_hex", "report_data_hex"].sort(),
+      [
+        "code_hash",
+        "doc_hash_hex",
+        "event_log",
+        "measurement_hex",
+        "platform",
+        "pubkey",
+        "quote_hex",
+        "report_data_hex",
+        "trust_root_fingerprint",
+      ].sort(),
     );
     expect(a).toEqual(id.attestation);
     expect(a.platform).toBe(5);
     expect(a.pubkey).toBe(id.signer.address);
+    expect(a.trust_root_fingerprint).toBe(DEV_ROOTS[0]!.fingerprint);
   });
 
   it("POST /publish (PASS, no attestation) creates with the ENCLAVE key as signer and payer", async () => {

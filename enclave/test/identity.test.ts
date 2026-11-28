@@ -12,7 +12,7 @@ import {
   pubkeyBytes,
   signerFromSeed,
 } from "../src/index.js";
-import { CODE_HASH, SIM, mockDstack, testSeed } from "./helpers.js";
+import { CODE_HASH, DEV_ROOTS, SIM, memoryQe, mockDstack, testSeed } from "./helpers.js";
 
 const PUB = new Uint8Array(32).fill(9);
 
@@ -80,6 +80,24 @@ describe("createIdentity", () => {
     expect(a.measurement_hex).toBe(SIM.measurement_hex); // RTMR3 unchanged by report_data
     expect(a.event_log).toBe(SIM.event_log);
     expect(a.doc_hash_hex).toBe(createHash("sha256").update(Buffer.from(a.quote_hex, "hex")).digest("hex"));
+  });
+
+  it("with a Quoting Service, serves its signed quote and names the chain root", async () => {
+    const id = await createIdentity(mockDstack().client, CODE_HASH, { qe: memoryQe });
+    expect(id.attestation.trust_root_fingerprint).toBe(DEV_ROOTS[0]!.fingerprint);
+    expect(id.attestation.measurement_hex).toBe(SIM.measurement_hex);
+    expect(id.quote.padding).toBe(0);
+  });
+
+  it("refuses a Quoting Service that alters the TD report body", async () => {
+    const evil = {
+      sign: async (q: Uint8Array) => {
+        const out = await memoryQe.sign(q);
+        out[200] = (out[200] ?? 0) ^ 1;
+        return out;
+      },
+    };
+    await expect(createIdentity(mockDstack().client, CODE_HASH, { qe: evil })).rejects.toThrow(/changed the quote/);
   });
 
   it("refuses a quote whose report_data is not the binding", async () => {

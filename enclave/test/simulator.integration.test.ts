@@ -1,24 +1,30 @@
-// Real dstack simulator round trip. Runs only when DSTACK_SIMULATOR_ENDPOINT
-// is set (enclave/scripts/simulator.sh start prints the export line).
+// Live local TEE environment: dstack simulator + local Quoting Service.
+// Runs only when DSTACK_SIMULATOR_ENDPOINT is set (enclave/scripts/simulator.sh
+// start brings both up and prints the export line).
 import { describe, expect, it } from "vitest";
 import { DstackClientV0 } from "@phala/dstack-sdk";
-import { createIdentity, verifyAttestation } from "../src/index.js";
+import { createIdentity, httpQuoteSigner, loadTrustRoots, qeUrlFromEnv, verifyAttestation } from "../src/index.js";
 import { CODE_HASH } from "./helpers.js";
 
-describe.skipIf(!process.env.DSTACK_SIMULATOR_ENDPOINT)("dstack simulator (live)", () => {
-  it("derives a stable key, binds it in a quote, and the auditor check passes", async () => {
+describe.skipIf(!process.env.DSTACK_SIMULATOR_ENDPOINT)("local TEE environment (live)", () => {
+  it("derives a stable key, gets a QE-signed quote, and every check passes against the dev root", async () => {
+    const qeUrl = qeUrlFromEnv()!;
+    const root = (await (await fetch(new URL("/root", qeUrl))).json()) as { pem: string; fingerprint: string };
+    const trustRoots = loadTrustRoots(root.pem);
+
     const client = new DstackClientV0();
     expect(await client.isReachable()).toBe(true);
-    const a = await createIdentity(client, CODE_HASH);
-    const b = await createIdentity(client, CODE_HASH);
+    const qe = httpQuoteSigner(qeUrl);
+    const a = await createIdentity(client, CODE_HASH, { qe });
+    const b = await createIdentity(client, CODE_HASH, { qe });
     expect(a.signer.address).toBe(b.signer.address);
+    expect(a.attestation.trust_root_fingerprint).toBe(root.fingerprint);
 
-    const v = verifyAttestation(a.attestation);
-    expect(v.pubkey).toBe(a.signer.address);
-    expect(v.measurement).toHaveLength(48);
-    expect(v.signatureValid).toBe(false); // simulator: not hardware-signed
+    const v = verifyAttestation(a.attestation, { trustRoots });
+    expect(v.checks.filter((c) => !c.ok)).toEqual([]);
+    expect(v.trustRoot?.fingerprint).toBe(root.fingerprint);
 
-    const other = await createIdentity(client, "0".repeat(40));
+    const other = await createIdentity(client, "0".repeat(40), { qe });
     expect(other.attestation.report_data_hex).not.toBe(a.attestation.report_data_hex);
   });
 });

@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# Local dstack guest-agent simulator for the INQUEST enclave.
+# Local TEE environment for the INQUEST enclave:
+#   dstack guest-agent simulator (upstream, 127.0.0.1:${DSTACK_SIM_PORT:-8090})
+#   + local Quoting Service with a dev root of trust (enclave/src/dev-qe, 127.0.0.1:${ENCLAVE_QE_PORT:-8091})
 #
 #   enclave/scripts/simulator.sh build    clone upstream dstack at a pinned rev and build the simulator
-#   enclave/scripts/simulator.sh start    run it, listening on 127.0.0.1:${DSTACK_SIM_PORT:-8090}
+#   enclave/scripts/simulator.sh start    start both; prints the env to export
 #   enclave/scripts/simulator.sh stop
 #   enclave/scripts/simulator.sh status
 #
 # Then: export DSTACK_SIMULATOR_ENDPOINT=http://127.0.0.1:8090
+#       export ENCLAVE_QE_URL=http://127.0.0.1:8091
+#       export ENCLAVE_TRUST_ROOTS=<repo>/.dstack/dev-pki/root.cert.pem
 #
 # Upstream (https://github.com/Dstack-TEE/dstack, sdk/simulator) builds with
 # `./build.sh` and listens on ./dstack.sock. Its guest-agent links
@@ -16,8 +20,9 @@
 # it directly (socket at .dstack/run/dstack.sock).
 #
 # Everything lives in <repo>/.dstack/ (gitignored). Nothing is committed.
-# The simulator replays a captured TDX quote with report_data patched in, so
-# its quotes are NOT hardware-signed.
+# The simulator replays a captured TDX quote with report_data patched in; the
+# Quoting Service re-signs it under the dev PKI in .dstack/dev-pki/ (created
+# on first start), so quotes verify against the INQUEST local dev root.
 set -euo pipefail
 
 DSTACK_REPO="https://github.com/Dstack-TEE/dstack.git"
@@ -31,6 +36,9 @@ DIR="$ROOT/.dstack"
 SRC="$DIR/src"
 BIN="$DIR/bin"
 RUN="$DIR/run"
+QE_DIR="$DIR/qe"
+QE_PORT="${ENCLAVE_QE_PORT:-8091}"
+PKI_DIR="${ENCLAVE_DEV_PKI_DIR:-$DIR/dev-pki}"
 
 fetch() {
   mkdir -p "$DIR"
@@ -77,6 +85,37 @@ prepare_run() {
   fi
 }
 
+qe_start() {
+  qe_stop
+  if curl -fsS -o /dev/null "http://127.0.0.1:$QE_PORT/health" 2>/dev/null; then
+    echo "port $QE_PORT already serves a quoting service not started by this script; stop it first" >&2
+    exit 1
+  fi
+  mkdir -p "$QE_DIR"
+  (cd "$ROOT/enclave" || exit 1
+    ENCLAVE_QE_PORT="$QE_PORT" ENCLAVE_DEV_PKI_DIR="$PKI_DIR" \
+    nohup node --import tsx src/dev-qe/main.ts >"$QE_DIR/dev-qe.log" 2>&1 & echo $! >"$QE_DIR/pid")
+  for _ in $(seq 1 50); do
+    curl -fsS -o /dev/null "http://127.0.0.1:$QE_PORT/health" 2>/dev/null && break
+    sleep 0.2
+  done
+  if ! curl -fsS -o /dev/null "http://127.0.0.1:$QE_PORT/health"; then
+    echo "quoting service failed to start:" >&2
+    cat "$QE_DIR/dev-qe.log" >&2
+    exit 1
+  fi
+  echo "export ENCLAVE_QE_URL=http://127.0.0.1:$QE_PORT"
+  echo "export ENCLAVE_TRUST_ROOTS=$PKI_DIR/root.cert.pem"
+}
+
+qe_stop() {
+  if [[ -f "$QE_DIR/pid" ]]; then
+    kill "$(cat "$QE_DIR/pid")" 2>/dev/null || true
+    for _ in $(seq 1 25); do kill -0 "$(cat "$QE_DIR/pid")" 2>/dev/null || break; sleep 0.2; done
+    rm -f "$QE_DIR/pid"
+  fi
+}
+
 start() {
   prepare_run
   if [[ "${DSTACK_SIM_NATIVE:-0}" == "1" ]]; then
@@ -95,9 +134,11 @@ start() {
     done
     echo "export DSTACK_SIMULATOR_ENDPOINT=http://127.0.0.1:$PORT"
   fi
+  qe_start
 }
 
 stop() {
+  qe_stop
   if [[ "${DSTACK_SIM_NATIVE:-0}" == "1" ]]; then
     [[ -f "$RUN/pid" ]] && kill "$(cat "$RUN/pid")" 2>/dev/null || true
     rm -f "$RUN/pid" "$RUN/"*.sock
@@ -107,7 +148,18 @@ stop() {
 }
 
 status() {
-  curl -fsS -X POST -H 'content-type: application/json' -d '{}' "http://127.0.0.1:$PORT/Version" && echo
+  local rc=0
+  printf "dstack simulator: "
+  if ! curl -fsS -X POST -H 'content-type: application/json' -d '{}' "http://127.0.0.1:$PORT/Version"; then
+    printf "down"
+    rc=1
+  fi
+  printf "\nquoting service:  "
+  if ! curl -fsS "http://127.0.0.1:$QE_PORT/root" | grep -o '"fingerprint":"[^"]*"'; then
+    echo "down"
+    rc=1
+  fi
+  return $rc
 }
 
 case "${1:-}" in

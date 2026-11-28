@@ -166,3 +166,66 @@ export function quoteSignatureValid(q: TdxQuote): boolean {
     return false;
   }
 }
+
+// ---- Certification data (DCAP v4, type 6) -----------------------------------
+//   signature data:
+//     0    64B  quote signature (ECDSA P-256 r||s over header||body)
+//     64   64B  attestation public key (P-256 x||y)
+//     128  u16  certification data type = 6 (QE report certification data)
+//     130  u32  size, then:
+//            384B  QE report (SGX REPORT body; report_data at 320)
+//            64B   QE report signature (ECDSA P-256 r||s by the PCK key)
+//            u16   QE auth data length, then QE auth data
+//            u16   certification data type = 5 (PCK cert chain, PEM)
+//            u32   size, then the PEM chain: PCK leaf, intermediate CA(s), root
+// QE report report_data = SHA-256(attestation key || QE auth data) || 32 zero bytes.
+
+export const CERT_TYPE_PCK_CHAIN = 5;
+export const CERT_TYPE_QE_REPORT = 6;
+export const QE_REPORT_LEN = 384;
+export const QE_REPORT_DATA_OFFSET = 320;
+
+export interface QeCertData {
+  quoteSignature: Uint8Array;
+  attestationKey: Uint8Array;
+  qeReport: Uint8Array;
+  qeReportSignature: Uint8Array;
+  qeAuthData: Uint8Array;
+  pckCertType: number;
+  pckChainPem: string;
+}
+
+export function parseQeCertData(q: TdxQuote): QeCertData {
+  const s = q.signatureData;
+  if (q.certDataType !== CERT_TYPE_QE_REPORT) {
+    throw new QuoteError(`certification data type ${q.certDataType}, expected 6 (QE report)`);
+  }
+  const inner = s.subarray(MIN_SIG_DATA_LEN);
+  let o = 0;
+  const need = (n: number, what: string) => {
+    if (o + n > inner.length) throw new QuoteError(`QE certification data truncated at ${what}`);
+  };
+  need(QE_REPORT_LEN + 64 + 2, "QE report");
+  const qeReport = inner.slice(o, (o += QE_REPORT_LEN));
+  const qeReportSignature = inner.slice(o, (o += 64));
+  const authLen = u16(inner, o);
+  o += 2;
+  need(authLen, "QE auth data");
+  const qeAuthData = inner.slice(o, (o += authLen));
+  need(6, "PCK cert data header");
+  const pckCertType = u16(inner, o);
+  const pckLen = u32(inner, o + 2);
+  o += 6;
+  if (pckCertType !== CERT_TYPE_PCK_CHAIN) throw new QuoteError(`PCK cert data type ${pckCertType}, expected 5 (PEM chain)`);
+  if (o + pckLen !== inner.length) throw new QuoteError("PCK cert chain length does not fill the certification data");
+  const pckChainPem = Buffer.from(inner.subarray(o, o + pckLen)).toString("utf8").replace(/\0+$/, "");
+  return {
+    quoteSignature: s.slice(0, 64),
+    attestationKey: s.slice(64, 128),
+    qeReport,
+    qeReportSignature,
+    qeAuthData,
+    pckCertType,
+    pckChainPem,
+  };
+}

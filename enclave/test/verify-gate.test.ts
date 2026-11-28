@@ -1,53 +1,80 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { AccountRole, address } from "@solana/kit";
 import { GATE_PROGRAM_ID, SYSTEM_PROGRAM_ID, configPda, fromHex, toHex } from "@inquest/publisher";
 import {
   REGISTER_ENCLAVE_DISCRIMINATOR,
   SET_ENCLAVE_POLICY_DISCRIMINATOR,
-  VerifyError,
   assertIdlDiscriminators,
   createIdentity,
   enclavePda,
+  generateDevPki,
+  loadTrustRoots,
   registerEnclaveIx,
   setEnclavePolicyIx,
+  toPem,
   verifyAttestation,
   type Attestation,
+  type VerifyReport,
 } from "../src/index.js";
-import { CODE_HASH, SIM, mockDstack, repoJson } from "./helpers.js";
+import { CODE_HASH, DEV_ROOTS, SIM, memoryQe, mockDstack, repoJson } from "./helpers.js";
+
+const failed = (r: VerifyReport) => r.checks.filter((c) => !c.ok).map((c) => c.name);
 
 describe("verifyAttestation", () => {
-  it("accepts the simulator fixture and flags it as not signature-valid", () => {
-    const v = verifyAttestation(SIM);
-    expect(v.pubkey).toBe(SIM.pubkey);
-    expect(toHex(v.measurement)).toBe(SIM.measurement_hex);
-    expect(v.signatureValid).toBe(false);
+  let A: Attestation;
+  beforeAll(async () => {
+    A = (await createIdentity(mockDstack().client, CODE_HASH, { qe: memoryQe })).attestation;
   });
 
-  it("accepts a freshly created identity", async () => {
-    const id = await createIdentity(mockDstack().client, CODE_HASH);
-    expect(verifyAttestation(id.attestation).pubkey).toBe(id.signer.address);
+  it("passes every check for a QE-signed attestation against the dev root", () => {
+    const v = verifyAttestation(A, { trustRoots: DEV_ROOTS });
+    expect(failed(v)).toEqual([]);
+    expect(v.ok).toBe(true);
+    expect(v.trustRoot?.name).toBe("INQUEST local dev root");
+    expect(toHex(v.measurement!)).toBe(SIM.measurement_hex);
+    expect(A.trust_root_fingerprint).toBe(DEV_ROOTS[0]!.fingerprint);
+  });
+
+  it("fails against a root the verifier does not trust", () => {
+    const v = verifyAttestation(A, { trustRoots: loadTrustRoots(toPem(generateDevPki().root.cert.raw)) });
+    expect(v.ok).toBe(false);
+    expect(failed(v)).toEqual(["chain ends at a trusted root"]);
+  });
+
+  it("fails for the unsigned simulator quote", () => {
+    const v = verifyAttestation({ ...SIM, trust_root_fingerprint: null }, { trustRoots: DEV_ROOTS });
+    expect(v.ok).toBe(false);
+    expect(failed(v)).toContain("quote signed by the attestation key");
   });
 
   const other = "11111111111111111111111111111111";
-  const tamper: [string, (a: Attestation) => Attestation, RegExp][] = [
-    ["pubkey swapped", (a) => ({ ...a, pubkey: other }), /not bound/],
-    ["code_hash swapped", (a) => ({ ...a, code_hash: "0".repeat(40) }), /not bound/],
-    ["bad code_hash", (a) => ({ ...a, code_hash: "abc" }), /INQUEST_CODE_HASH/],
-    ["bad pubkey", (a) => ({ ...a, pubkey: "not-base58!" }), /not a base58/],
-    ["measurement claimed wrong", (a) => ({ ...a, measurement_hex: "00".repeat(48) }), /RTMR3/],
-    ["doc_hash claimed wrong", (a) => ({ ...a, doc_hash_hex: "00".repeat(32) }), /SHA-256/],
-    ["report_data claimed wrong", (a) => ({ ...a, report_data_hex: "00".repeat(64) }), /report_data_hex/],
-    ["platform not TDX", (a) => ({ ...a, platform: 1 as unknown as 5 }), /Intel TDX/],
+  const tamper: [string, (a: Attestation) => Attestation, string[]][] = [
+    ["pubkey swapped", (a) => ({ ...a, pubkey: other }), ["report_data = SHA-512(domain || pubkey || code_hash)"]],
+    ["code_hash swapped", (a) => ({ ...a, code_hash: "0".repeat(40) }), ["report_data = SHA-512(domain || pubkey || code_hash)"]],
+    ["bad code_hash", (a) => ({ ...a, code_hash: "abc" }), ["code_hash is a 40-hex commit", "report_data = SHA-512(domain || pubkey || code_hash)"]],
+    ["bad pubkey", (a) => ({ ...a, pubkey: "not-base58!" }), ["pubkey is a base58 Ed25519 key", "report_data = SHA-512(domain || pubkey || code_hash)"]],
+    ["measurement claimed wrong", (a) => ({ ...a, measurement_hex: "00".repeat(48) }), ["measurement_hex = RTMR3"]],
+    ["doc_hash claimed wrong", (a) => ({ ...a, doc_hash_hex: "00".repeat(32) }), ["doc_hash_hex = SHA-256(quote)"]],
+    ["report_data claimed wrong", (a) => ({ ...a, report_data_hex: "00".repeat(64) }), ["report_data_hex matches the quote"]],
+    ["platform not TDX", (a) => ({ ...a, platform: 1 as unknown as 5 }), ["platform is Intel TDX (5)"]],
+    ["root fingerprint claimed wrong", (a) => ({ ...a, trust_root_fingerprint: "sha256:00" }), ["trust_root_fingerprint matches the chain root"]],
+    ["quote not hex", (a) => ({ ...a, quote_hex: "zz" }), ["quote parses as TDX v4 (ECDSA P-256)"]],
   ];
-  it.each(tamper)("rejects %s", (_n, f, re) => {
-    expect(() => verifyAttestation(f(SIM))).toThrow(VerifyError);
-    expect(() => verifyAttestation(f(SIM))).toThrow(re);
+  it.each(tamper)("fails when %s", (_n, f, want) => {
+    const v = verifyAttestation(f(A), { trustRoots: DEV_ROOTS });
+    expect(v.ok).toBe(false);
+    expect(failed(v)).toEqual(want);
   });
 
-  it("rejects a quote whose report_data byte was flipped", () => {
-    const q = fromHex(SIM.quote_hex);
+  it("fails when a report_data byte in the signed quote is flipped", () => {
+    const q = fromHex(A.quote_hex);
     q[600] = (q[600] ?? 0) ^ 1;
-    expect(() => verifyAttestation({ ...SIM, quote_hex: toHex(q) })).toThrow(/not bound/);
+    expect(failed(verifyAttestation({ ...A, quote_hex: toHex(q) }, { trustRoots: DEV_ROOTS }))).toEqual([
+      "quote signed by the attestation key",
+      "report_data = SHA-512(domain || pubkey || code_hash)",
+      "report_data_hex matches the quote",
+      "doc_hash_hex = SHA-256(quote)",
+    ]);
   });
 });
 

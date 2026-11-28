@@ -1,9 +1,19 @@
 import { readFileSync } from "node:fs";
 import type { Instruction } from "@solana/kit";
 import { fromHex, type ChainClient } from "@inquest/publisher";
-import { OFFSETS, type Attestation, type DstackLike } from "../src/index.js";
+import {
+  OFFSETS,
+  generateDevPki,
+  loadTrustRoots,
+  signQuote,
+  toPem,
+  type Attestation,
+  type DstackLike,
+  type QuoteSigner,
+} from "../src/index.js";
 
-export type SimFixture = Attestation & { source: string };
+/** Raw dstack simulator response, as the enclave sees it before the Quoting Service signs it. */
+export type SimFixture = Omit<Attestation, "trust_root_fingerprint"> & { source: string };
 
 export const SIM: SimFixture = JSON.parse(
   readFileSync(new URL("./fixtures/sim-quote.json", import.meta.url), "utf8"),
@@ -50,3 +60,8 @@ export class RecordingChain implements ChainClient {
     return `sig${this.sent.length}`;
   }
 }
+
+/** In-memory dev PKI + Quoting Service for tests (keys never leave memory). */
+export const PKI = generateDevPki();
+export const DEV_ROOTS = loadTrustRoots(toPem(PKI.root.cert.raw));
+export const memoryQe: QuoteSigner = { sign: async (q) => signQuote(PKI, q) };

@@ -1,13 +1,15 @@
 // verify-enclave: auditor + admin tool for the INQUEST enclave.
 //
-//   tsx enclave/scripts/verify-enclave.ts [--url http://127.0.0.1:8787] [--expires-days 30]
-//   tsx enclave/scripts/verify-enclave.ts --send --rpc http://127.0.0.1:8899 [--gate <program id>]
+//   ENCLAVE_TRUST_ROOTS=<root.pem>[:<more.pem>] tsx enclave/scripts/verify-enclave.ts [--url http://127.0.0.1:8787]
+//   ... --send --rpc http://127.0.0.1:8899 [--gate <program id>] [--expires-days 30]
 //
-// Fetches GET /attestation, parses the TDX quote, checks report_data binds the
-// returned pubkey and code_hash, and prints the register_enclave arguments.
-// With --send, the admin (ADMIN_KEYPAIR = path to a Solana CLI key file, read
-// at runtime only) sends register_enclave + set_enclave_policy(1, measurement)
-// in one transaction. Refuses mainnet.
+// Fetches GET /attestation and verifies, from the quote bytes alone:
+//   quote signature (attestation key) → QE report (PCK leaf) → PCK chain → a
+//   root from ENCLAVE_TRUST_ROOTS (or --trust-roots), the pubkey/code_hash
+//   binding in report_data, measurement = RTMR3 and doc_hash = SHA-256(quote).
+// Any failed check exits non-zero. With --send, the admin (ADMIN_KEYPAIR =
+// path to a Solana CLI key file, read at runtime only) sends register_enclave +
+// set_enclave_policy(1, measurement) in one transaction. Refuses mainnet.
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { address, createSolanaRpc } from "@solana/kit";
@@ -17,6 +19,7 @@ import {
   enclavePda,
   registerEnclaveIx,
   setEnclavePolicyIx,
+  trustRootsFromPaths,
   verifyAttestation,
   type Attestation,
 } from "../src/index.js";
@@ -28,6 +31,7 @@ async function main(): Promise<number> {
   const { values } = parseArgs({
     options: {
       url: { type: "string", default: "http://127.0.0.1:8787" },
+      "trust-roots": { type: "string" },
       send: { type: "boolean", default: false },
       rpc: { type: "string" },
       gate: { type: "string" },
@@ -36,27 +40,37 @@ async function main(): Promise<number> {
     strict: true,
   });
 
+  const rootsSpec = values["trust-roots"] ?? process.env.ENCLAVE_TRUST_ROOTS?.trim();
+  if (!rootsSpec) {
+    console.error("verify-enclave: no trust roots; set ENCLAVE_TRUST_ROOTS (or --trust-roots) to PEM file path(s)");
+    return 2;
+  }
+  const trustRoots = trustRootsFromPaths(rootsSpec);
+
   const res = await fetch(new URL("/attestation", values.url), { redirect: "error" });
   if (!res.ok) throw new Error(`GET /attestation returned ${res.status}`);
   const att = (await res.json()) as Attestation;
-  const v = verifyAttestation(att);
+  const v = verifyAttestation(att, { trustRoots });
 
-  console.log("OK  quote parses as TDX v4 (ECDSA P-256)");
-  console.log("OK  report_data == SHA-512(\"inquest:enclave:v1\" || pubkey || code_hash)");
-  console.log("OK  measurement == RTMR3, doc_hash == SHA-256(quote)");
-  console.log(`    MRTD   ${toHex(v.quote.mrTd)}`);
-  v.quote.rtmr.forEach((r, i) => console.log(`    RTMR${i}  ${toHex(r)}`));
-  if (v.signatureValid) {
-    console.log("OK  quote ECDSA signature valid against its embedded attestation key");
-    console.log("!!  QE report and PCK chain to Intel root NOT checked here: verify the full quote at");
-    console.log("    Phala's trust center / https://proof.t16z.com (dcap-qvl) before registering.");
+  console.log(`enclave ${values.url}`);
+  console.log(`  pubkey     ${att.pubkey}`);
+  console.log(`  code_hash  ${att.code_hash}`);
+  for (const c of v.checks) console.log(`  ${c.ok ? "✓" : "✗"} ${c.name}${c.detail && (!c.ok || c.name.startsWith("PCK")) ? ` (${c.detail})` : ""}`);
+  if (v.trustRoot) {
+    console.log(`  trust root: ${v.trustRoot.name} (${v.trustRoot.fingerprint})`);
   } else {
-    console.log("");
-    console.log("!!!!!!!! SIMULATED QUOTE — not hardware-verified !!!!!!!!");
-    console.log("    The quote signature does not verify (simulator replays a fixture and patches report_data).");
-    console.log("    Real verification: Phala trust center / https://proof.t16z.com (full DCAP chain).");
-    console.log("");
+    console.log(`  trust root: none of the ${trustRoots.length} configured root(s)`);
   }
+  if (v.quote) {
+    console.log(`  MRTD   ${toHex(v.quote.mrTd)}`);
+    v.quote.rtmr.forEach((r, i) => console.log(`  RTMR${i}  ${toHex(r)}`));
+  }
+  console.log("  scope: chain, signatures and binding only; TCB status, CRLs and QE identity are not checked here");
+  if (!v.ok || !v.measurement || !v.docHash) {
+    console.log("RESULT: FAIL");
+    return 1;
+  }
+  console.log("RESULT: PASS");
 
   const days = Number(values["expires-days"]);
   if (!Number.isInteger(days) || days < 1 || days > 365) throw new Error("--expires-days must be an integer 1..365");
@@ -77,7 +91,7 @@ async function main(): Promise<number> {
         },
         set_enclave_policy: { mode: 1, measurement_hex: toHex(v.measurement) },
         code_hash: v.codeHash,
-        hardware_verified: false,
+        trust_root: { name: v.trustRoot!.name, fingerprint: v.trustRoot!.fingerprint },
       },
       null,
       2,
