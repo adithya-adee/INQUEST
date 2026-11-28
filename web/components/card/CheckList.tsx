@@ -1,6 +1,6 @@
 import type { Report } from "@inquest/core";
-import { checkCopy } from "@/lib/shared/checks";
-import { BlockedIcon, CheckIcon, PendingIcon } from "../icons";
+import { ROW_WORD, checkCopy, rowState } from "@/lib/shared/checks";
+import { BlockedIcon, CheckIcon, PendingIcon, ReviewIcon } from "../icons";
 import s from "./CheckList.module.css";
 
 const SLOTS = ["C01", "C02", "C03", "C04", "C05", "C06", "C07"];
@@ -14,10 +14,14 @@ const COLLECTIBLE_NAMES = [
   "share_register_match",
 ];
 
+const ROW_CLASS = { passed: s.ok, review: s.review, failed: s.bad };
+const ROW_ICON = { passed: CheckIcon, review: ReviewIcon, failed: BlockedIcon };
+
 /**
- * Seven rows. Before a run they list what will be checked; during the reveal each row
- * fills in, in order; a failed row says what went wrong, with the report's detail one
- * click away.
+ * Seven rows, plus one per optional check the report carries (C08 "Issuer signatures" when the
+ * pack is signed). Before a run they list what will be checked; during the reveal each row fills
+ * in, in order. A failed row says what went wrong; a manual_review row is neutral ("Needs
+ * review"). The report's detail is one click away.
  */
 export function CheckList({
   report,
@@ -58,17 +62,18 @@ export function CheckList({
               </li>
             );
           }
-          const ok = check.status === "verified";
+          const state = rowState(check.status);
+          const Icon = ROW_ICON[state];
           return (
-            <li key={id} className={`${s.row} ${ok ? s.ok : s.bad} ${s.arrive}`}>
+            <li key={id} className={`${s.row} ${ROW_CLASS[state]} ${s.arrive}`}>
               <details className={s.details}>
                 <summary className={s.summary}>
-                  {ok ? <CheckIcon className={s.icon} /> : <BlockedIcon className={s.icon} />}
+                  <Icon className={s.icon} />
                   <span className={s.label}>
                     {copy.label}
-                    {!ok && <span className={s.failedLine}>{copy.failed}</span>}
+                    {state === "failed" && <span className={s.failedLine}>{copy.failed}</span>}
                   </span>
-                  <span className={s.word}>{ok ? "Passed" : "Failed"}</span>
+                  <span className={s.word}>{ROW_WORD[state]}</span>
                 </summary>
                 <p className={s.detail}>
                   <span className={s.detailId}>{check.id}</span> {check.detail}

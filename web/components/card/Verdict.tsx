@@ -1,12 +1,13 @@
 import type { Report } from "@inquest/core";
-import { checkCopy } from "@/lib/shared/checks";
+import { checkCopy, rowState } from "@/lib/shared/checks";
 import { money } from "@/lib/shared/format";
 import { BlockedIcon, CheckIcon } from "../icons";
 import s from "./Verdict.module.css";
 
 export function Verdict({ report, unit = "share" }: { report: Report; unit?: "share" | "unit" }) {
   const pass = report.overall === "PASS";
-  const failed = report.checks.filter((c) => c.status !== "verified");
+  // Only real failures are reasons; a "Needs review" check (manual_review) is not one.
+  const failed = report.checks.filter((c) => rowState(c.status) === "failed");
   const { nav } = report;
   return (
     <div className={`${s.verdict} ${pass ? s.pass : s.fail}`}>

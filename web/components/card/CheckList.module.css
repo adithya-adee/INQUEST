@@ -172,6 +172,30 @@
   }
 }
 
+/* needs review: neutral. No flash, no colour that reads as pass or fail; the word says it. */
+.review {
+  background: rgba(251, 244, 255, 0.06);
+  box-shadow: inset 3px 0 0 var(--bloom);
+}
+
+.review .icon,
+.review .word {
+  color: var(--muted);
+}
+
+.review.arrive {
+  animation: settle 500ms ease-out both;
+}
+
+@keyframes settle {
+  0% {
+    background: rgba(176, 122, 203, 0.28);
+  }
+  100% {
+    background: rgba(251, 244, 255, 0.06);
+  }
+}
+
 .failedLine {
   display: block;
   font-weight: 600;
@@ -194,7 +218,8 @@
 @media (prefers-reduced-motion: reduce) {
   .ok.arrive,
   .ok.arrive .icon,
-  .bad.arrive {
+  .bad.arrive,
+  .review.arrive {
     animation: none;
   }
 }

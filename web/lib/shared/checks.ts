@@ -25,8 +25,30 @@ const COPY: Record<string, CheckCopy> = {
   nav_inputs: { label: "Units match the register", failed: "The unit register shows a different unit count." },
 };
 
+/**
+ * Optional checks, keyed by ID: they appear in a report only when they ran. C08 (PDF signatures) is
+ * left out of reports for unsigned packs, so the list shows it only when it is there.
+ */
+const BY_ID: Record<string, CheckCopy> = {
+  C08: {
+    label: "Issuer signatures",
+    failed: "An issuer's signature is invalid, untrusted, or the document changed after signing.",
+  },
+};
+
 export function checkCopy(name: string, id: string): CheckCopy {
-  return COPY[name] ?? { label: id, failed: `${id} failed.` };
+  return COPY[name] ?? BY_ID[id] ?? { label: id, failed: `${id} failed.` };
+}
+
+/** How a check row reads. `review` is neutral: neither passed nor failed. */
+export type RowState = "passed" | "review" | "failed";
+
+export const ROW_WORD: Record<RowState, string> = { passed: "Passed", review: "Needs review", failed: "Failed" };
+
+export function rowState(status: string): RowState {
+  if (status === "verified") return "passed";
+  if (status === "manual_review") return "review";
+  return "failed";
 }
 
 export interface CertMismatch {

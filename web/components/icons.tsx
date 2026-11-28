@@ -22,6 +22,16 @@ export function BlockedIcon({ size = 20, className, title }: P) {
   );
 }
 
+/** Needs review: neither passed nor failed. An outlined circle with an eye-level bar. */
+export function ReviewIcon({ size = 20, className, title }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" className={className} {...a11y(title)}>
+      <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <path d="M6 10h8" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function PendingIcon({ size = 20, className }: P) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" className={className} aria-hidden>
