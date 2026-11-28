@@ -153,7 +153,7 @@ class Demo {
   }
 
   async tamper(): Promise<void> {
-    say("[tamper] same asset, owner name tampered in the title -> FAIL C02 -> attestation revoked -> gate refuses");
+    say("[tamper] same asset, owner name changed in the appraisal -> FAIL C02 -> attestation revoked -> gate refuses");
     const before = await this.attestedRoot(DEMO_ASSET_ID);
     const { pack_id, report } = await this.uploadAndRun("tampered_owner");
     expect(report.overall === "FAIL", `tampered pack: expected FAIL, got ${report.overall}`);
