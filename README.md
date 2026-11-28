@@ -152,17 +152,23 @@ pick **Forged slab**, **Inspect card** and **Buy share** again.
 | ![Collection: two graded cards in their slabs](docs/images/collection.png) | ![Forged slab: C03 fails, attestation revoked, purchase blocked](docs/images/blocked.png) |
 | ![Verified: checks passed, seal on the slab, purchase allowed](docs/images/verified.png) | ![Auditor: Merkle proof built up to the on-chain root; replay matches all seven fields](docs/images/auditor.png) |
 
-### Devnet mode
+### Chain mode (local stack or devnet)
 
-Set `CHAIN_MODE=devnet` and the Solana variables in `web/.env.local` (see `web/.env.example`), then
-restart the web server. Publishing then sends real SAS transactions, and a refused purchase lands as a
-failed `require_verified` transaction linked on Solana Explorer. It needs the gate deployed and
-configured, the SAS credential and schema, and funded publisher and caller keypairs.
+Set `CHAIN_MODE=chain` in `web/.env.local` and restart the web server. Publishing then sends real SAS
+transactions, and a refused purchase lands as a failed `require_verified` transaction linked on Solana
+Explorer. `RPC_URL` picks the cluster: a localhost RPC is localnet, anything else devnet.
+
+- **Local stack:** `pnpm local:up`, then `INQUEST_ENV_FILE=../.localnet/env` in `web/.env.local`; the web
+  server reads the stack's settings from that file.
+- **Devnet:** set the Solana variables (see `web/.env.example`): the gate deployed and configured, the SAS
+  credential and schema, and funded publisher and caller keypairs.
+- **Enclave publish:** `PUBLISH_MODE=enclave` publishes through `POST {ENCLAVE_URL}/publish` with the
+  bearer token, server-side; `direct` (this server signs with `PUBLISHER_KEYPAIR`) is the default.
 
 Recording the video: **[docs/web-demo.md](docs/web-demo.md)** (start order, reset, click path, gotchas).
 
 ```sh
-pnpm --filter @inquest/web test       # chain adapters (simulated + fake devnet cluster), proof walk, reset
+pnpm --filter @inquest/web test       # chain adapters (simulated + fake cluster), enclave publish, check rows, proof walk, reset
 pnpm --filter @inquest/web lint
 ```
 
