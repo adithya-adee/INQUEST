@@ -10,6 +10,10 @@ subject="$(grep -v '^#' "$msg_file" | sed -n '/./{p;q;}')"
 if [ -z "$subject" ]; then
   echo "commit-msg: empty commit message." >&2; exit 1
 fi
+# Git-generated merge/revert subjects can exceed 72 chars with long branch names.
+case "$subject" in
+  "Merge "* | "Revert "*) exit 0 ;;
+esac
 if [ "${#subject}" -gt 72 ]; then
   echo "commit-msg: subject is ${#subject} chars; keep it <= 72." >&2; exit 1
 fi
