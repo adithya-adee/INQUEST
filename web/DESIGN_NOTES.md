@@ -136,3 +136,33 @@ Property: survey sheet recoloured for jamun; same sparkles, peel and sticker as 
 Reduced motion: every moment (fan-out, scanner, row light-up and flash, seal press and sparkles, invite
 glow, owned token, peel, slam, shake, proof link-up, root glow) has a still version with the same
 information.
+
+## 2026-11-28: chain mode, enclave publish, neutral check states
+
+- `CHAIN_MODE=devnet` became `chain`; the seal names the network (SIMULATED, LOCALNET, DEVNET).
+- Check rows: only `failed` is chili. `manual_review` (Needs review), `not_checked` (Not checked) and
+  `source_unavailable` (Source unavailable) share one muted style with a bloom bar and differ by icon
+  and word. C08 appears as "Issuer signatures" only when the report has it.
+- Empty rows before a run say "Waiting" (dashed placeholder icon), so "Not checked" only ever means a
+  real `not_checked` result.
+
+## 2026-11-28: v3 plan, verification layer (not built yet)
+
+Why: the app looked like a card marketplace, so INQUEST read as the shop. INQUEST is a verification
+layer, like a certificate authority: issuers submit evidence, INQUEST stamps the result on Solana,
+other apps call `require_verified`. The judge has to see that in seconds.
+
+Planned (DESIGN_PLAN.md §0 and §5):
+- Three labelled spaces: INQUEST Console (issuers), Partner marketplace (Tidemark, a third-party demo
+  app), Auditor. Home is one sentence and three doors.
+- The marketplace keeps the slabs and the blocked stamp but loses every inspect and upload control; a
+  cream partner bar and its own header make it clearly not INQUEST. A small note shows the one
+  `require_verified` call it makes.
+- The Console takes a zip (drop zone or sample), inspects it, and publishing becomes an explicit
+  "Publish to Solana" button that says what it will do (create, refresh, revoke).
+- Demo view: two iframes of the real pages side by side at 1440px; the marketplace badge updates live
+  over a BroadcastChannel when the Console publishes.
+
+Rejected while planning (see DESIGN_PLAN.md §8.2): a marketing hero with three identical feature cards,
+numbered upload/inspect/publish steps, "Powered by INQUEST" chrome on the marketplace, auto-publish
+after inspect, a re-implemented split screen, Console stat tiles, a cloud-upload drop zone.
