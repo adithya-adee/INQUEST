@@ -107,10 +107,12 @@ pnpm inquest replay --pack fixtures/packs/clean \
 A collectible pack replays the same way:
 
 ```sh
-pnpm inquest replay --pack fixtures/collectibles/cindermaw/clean \n  --secret 0707070707070707070707070707070707070707070707070707070707070707 \n  --asset INQ-CL-2026-0001 --source local --report fixtures/report_collectible_pass.json
+pnpm inquest replay --pack fixtures/collectibles/cindermaw/clean \
+  --secret 0707070707070707070707070707070707070707070707070707070707070707 \
+  --asset INQ-CL-2026-0001 --source local --report fixtures/report_collectible_pass.json
 ```
 
-`fixtures/report_pass.json` was generated at commit `d82c493`; the collectible report fixtures at `3028981`. Run the command above at that commit and
+`fixtures/report_pass.json` was generated at commit `d82c493`; the collectible report fixtures at `87d51ed`. Run the command above at that commit and
 every field matches; at a later commit only `code_hash` differs.
 
 ## Tests
