@@ -26,6 +26,11 @@ secretGroup = 1
 tags = ["inquest"]
 
 [allowlist]
-description = "Example values and fixtures"
+description = "Example values; public keys under known address fields"
+regexTarget = "line"
 paths = ['''\.env\.example$''', '''^doc/''']
-regexes = ['''change-me''']
+regexes = [
+  '''change-me''',
+  # Solana PUBLIC keys (32-44 base58) under known address fields in fixtures/vectors
+  '''"(sas|gate|admin|publisher|credential|schema|asset_pda|attestation)":\s*"[1-9A-HJ-NP-Za-km-z]{32,44}"''',
+]
