@@ -270,9 +270,10 @@ so every signature is untrusted (fail closed). The trust list is configuration, 
 different list can give a different C08.
 
 **Fixtures.** `fixtures/trust/` holds the synthetic PKI (made once by `pnpm --filter @inquest/evidence-api
-make-test-pki`; keys are random, so CI never re-runs it). The issuer keys in `fixtures/trust/test-keys/`
-are **public test keys**, committed on purpose. make-packs signs with RSA PKCS#1 v1.5 (deterministic) and a
-fixed signingTime, so signed packs regenerate byte-identically.
+make-test-pki`). Only the public certificates are committed. The TEST signing keys in
+`fixtures/trust/test-keys/` are gitignored and never committed, so the four `signed_*` packs are committed
+as built: `make-packs` keeps them when the keys are absent (CI, fresh clones) and re-signs them only when the
+keys are present locally (RSA PKCS#1 v1.5 + fixed signingTime, so re-signing is byte-identical).
 
 | Pack | C08 | overall | tier | bitmap |
 |---|---|---|---|---|
@@ -306,7 +307,7 @@ unchanged. There is no FX conversion.
 | `fixtures/vectors/merkle.json` | Merkle vectors for 1, 2, 3, 5, 8 leaves (shared with your TS verifier) |
 | `fixtures/report.schema.json` | JSON Schema exported from zod |
 | `fixtures/packs/<variant>/` | the clean pack, 7 failing variants and 4 signed C08 variants (synthetic data) |
-| `fixtures/trust/` | synthetic TEST ONLY PKI for C08: `roots.pem` (default trust list), issuer certs, public test keys |
+| `fixtures/trust/` | synthetic TEST ONLY PKI for C08: `roots.pem` (default trust list), issuer certs (signing keys are gitignored) |
 
 Both report fixtures were generated with `pack_secret` = 32 bytes of `0x07`, `pack_id` = `pk_fixture`, and
 `code_hash` = `bd8e8f51fe1ec51689120973243395cb18ca53bf` (the freeze v2 commit). At that commit,

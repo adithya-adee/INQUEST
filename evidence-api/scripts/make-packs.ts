@@ -1,10 +1,11 @@
 // packs.yaml -> fixtures/packs/<variant>/{*.pdf, manifest.json}. Deterministic.
-import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rm, readdir } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { parse } from "yaml";
 import { sha256, hex } from "@inquest/core";
 import { renderPdf } from "../src/pdf.js";
 import { parseDate } from "../src/util.js";
-import { packSigner } from "./sign-packs.js";
+import { packSigner, testKeysAvailable } from "./sign-packs.js";
 
 const FIX = new URL("../../fixtures/", import.meta.url);
 const spec = parse(await readFile(new URL("packs.yaml", FIX), "utf8"));
@@ -20,8 +21,23 @@ function setPath(obj: any, path: string, value: unknown) {
   o[keys.at(-1)!] = value;
 }
 
-await rm(new URL("packs/", FIX), { recursive: true, force: true });
+// C08 signed packs are committed. The TEST signing keys are not in the repo, so without them
+// (CI, fresh clones) the signed packs are kept as committed instead of being re-signed.
+const canSign = testKeysAvailable();
+const isSigned = (v: string) => Boolean((spec.variants[v] as Record<string, unknown> | undefined)?.$sign);
+const packsDir = new URL("packs/", FIX);
+if (existsSync(packsDir)) {
+  for (const d of await readdir(packsDir)) {
+    if (!canSign && isSigned(d)) continue;
+    await rm(new URL(`${d}/`, packsDir), { recursive: true, force: true });
+  }
+}
 for (const [variant, overrides] of Object.entries<Record<string, any>>(spec.variants)) {
+  if (overrides.$sign && !canSign) {
+    if (!existsSync(new URL(`packs/${variant}/manifest.json`, FIX))) throw new Error(`packs/${variant} is missing and the C08 test keys are not available to re-sign it`);
+    console.log(`packs/${variant} (kept as committed: C08 test keys not present)`);
+    continue;
+  }
   const p = structuredClone(spec.base);
   const corrupt = overrides.$corrupt as string | undefined;
   for (const [path, v] of Object.entries(overrides)) if (!path.startsWith("$")) setPath(p, path, v);

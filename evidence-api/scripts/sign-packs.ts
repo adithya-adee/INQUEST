@@ -5,7 +5,7 @@
 //   $append_after_signing: <file>                 append bytes after signing (modified after signing)
 // The manifest hash is taken after these, as a forger would submit the files.
 import { createPrivateKey } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { addPlaceholder, embed, prepare, signPdf, type Signer } from "../src/pdfsign.js";
 import { parseTrustRoots } from "../src/pdfsig.js";
 
@@ -17,6 +17,11 @@ function loadSigner(name: string): Signer {
   const cert = parseTrustRoots(readFileSync(new URL(`certs/${name}.pem`, T), "utf8")).roots[0];
   if (!cert) throw new Error(`no certificate for signer ${name}`);
   return { key: createPrivateKey(readFileSync(new URL(`test-keys/${name}.key.pem`, T), "utf8")), certs: [cert.der] };
+}
+
+/** True when the TEST signing keys are present locally (they are gitignored, never committed). */
+export function testKeysAvailable(): boolean {
+  return ["land_registry", "valuer", "insurer", "untrusted_valuer"].every((n) => existsSync(new URL(`test-keys/${n}.key.pem`, T)));
 }
 
 export type PackSigner = (name: string, bytes: Uint8Array) => Promise<Uint8Array>;
