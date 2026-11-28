@@ -35,3 +35,7 @@ evidence-api/storage/
 
 # local dstack simulator checkout/build (enclave/scripts/simulator.sh)
 .dstack/
+
+# next
+.next/
+next-env.d.ts
