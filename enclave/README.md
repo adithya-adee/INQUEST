@@ -62,6 +62,16 @@ sponsor ── POST /packs (manifest + PDFs) ──► enclave ─┬─ evidenc
   sealed packs unless the KMS policy allows key migration for that app. Plan
   data migration with that in mind.
 
+**Verdict inputs belong in the image.** Anything that changes verdicts must be
+measured, so it ships in the image and never comes from the sealed env. The PDF
+signature trust list from PR #12 (C08, `INQUEST_TRUST_ROOTS`) is one example:
+once #12 lands, the Dockerfile copies the bundle into the image and sets
+`INQUEST_TRUST_ROOTS` there (see the comment in `enclave/Dockerfile`).
+`INQUEST_TRUST_ROOTS` is not in the compose env allow-list, so the
+unmeasured env cannot swap the trust list. The in-process pipeline runs
+evidence-api's own `ingest`/`runPipeline`, so new `PackFile` fields and
+checks arrive with no enclave change.
+
 The enclave reuses `@inquest/publisher` for `reconcile` (contract §10) and
 the RPC chain client, with the enclave signer as payer and SAS signer.
 

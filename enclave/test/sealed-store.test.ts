@@ -151,3 +151,11 @@ describe("pipeline determinism inside sealed storage", () => {
     expect(JSON.stringify(await s.report("pk_fixture"), null, 2) + "\n").toBe(expected);
   });
 });
+
+describe("verdict inputs stay out of the sealed env", () => {
+  it("INQUEST_TRUST_ROOTS (C08 trust list) is not an allowed compose env name", async () => {
+    const { assertEnvironmentAllowed } = await import("../src/index.js");
+    expect(() => assertEnvironmentAllowed("    environment:\n      - INQUEST_TRUST_ROOTS\n")).toThrow(/not allow-listed/);
+    expect(() => assertEnvironmentAllowed("    environment:\n      - INQUEST_CODE_HASH\n")).toThrow(/not allow-listed/);
+  });
+});

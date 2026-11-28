@@ -36,6 +36,12 @@ COPY evidence-api/src evidence-api/src
 COPY publisher/src publisher/src
 COPY enclave/src enclave/src
 
+# PDF signature trust list (PR #12, C08): when it lands, ship the bundle IN the
+# image so it is covered by the measurement, never via the sealed env:
+#   COPY fixtures/trust/roots.pem /app/trust/roots.pem
+#   ENV INQUEST_TRUST_ROOTS=/app/trust/roots.pem
+# (INQUEST_TRUST_ROOTS is deliberately not in the compose env allow-list.)
+
 # Sealed pack storage (ciphertext only; the key never leaves the TEE). Mounted
 # as a persistent volume by the compose.
 RUN mkdir -p /data && chown node:node /data && chmod 700 /data
