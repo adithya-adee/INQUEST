@@ -1,0 +1,16 @@
+.reset {
+  background: none;
+  border: 0;
+  padding: 8px 4px;
+  font-size: var(--t-13);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.reset:disabled {
+  color: var(--steel);
+  cursor: default;
+}

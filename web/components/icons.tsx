@@ -1,0 +1,47 @@
+// Verified and blocked always pair colour with one of these shapes and a word.
+
+type P = { size?: number; className?: string; title?: string };
+
+const a11y = (title?: string) => (title ? { role: "img", "aria-label": title } : { "aria-hidden": true });
+
+export function CheckIcon({ size = 20, className, title }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" className={className} {...a11y(title)}>
+      <circle cx="10" cy="10" r="9" fill="currentColor" />
+      <path d="M5.8 10.4l2.7 2.7 5.7-6" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function BlockedIcon({ size = 20, className, title }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" className={className} {...a11y(title)}>
+      <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="2.4" />
+      <path d="M4.6 15.4L15.4 4.6" stroke="currentColor" strokeWidth="2.4" />
+    </svg>
+  );
+}
+
+export function PendingIcon({ size = 20, className }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" className={className} aria-hidden>
+      <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.5 2.5" />
+    </svg>
+  );
+}
+
+export function ChevronLeft({ size = 16, className }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" className={className} aria-hidden>
+      <path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function ExternalIcon({ size = 14, className }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 14 14" className={className} aria-hidden>
+      <path d="M5.5 2.5H2.5v9h9V8.5M8 2.5h3.5V6M11.3 2.7L6.5 7.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}

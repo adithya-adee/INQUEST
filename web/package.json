@@ -13,7 +13,8 @@
     "start": "next start --port 3100",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "shoot": "tsx scripts/shoot.ts"
   },
   "dependencies": {
     "@inquest/cli": "workspace:*",
@@ -32,6 +33,7 @@
     "@types/react-dom": "19.3.0",
     "eslint": "10.14.0",
     "eslint-config-next": "16.4.6",
+    "tsx": "4.23.15",
     "typescript": "6.0.3",
     "vite": "8.4.0",
     "vitest": "5.1.0"

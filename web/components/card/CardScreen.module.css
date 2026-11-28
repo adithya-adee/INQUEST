@@ -1,0 +1,145 @@
+.stage {
+  max-width: calc(var(--max) + 2 * var(--side));
+  margin: 0 auto;
+  padding: 24px var(--side) 64px;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+  align-items: start;
+}
+
+.caseCol {
+  grid-column: span 7;
+  position: sticky;
+  top: 24px;
+}
+
+.case {
+  background: var(--felt);
+  border-radius: 10px;
+  min-height: min(calc(100vh - 108px), 820px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 56px;
+}
+
+.slabWrap {
+  width: min(100%, 400px);
+}
+
+.panel {
+  grid-column: span 5;
+  display: grid;
+  gap: 20px;
+  padding-top: 4px;
+  min-width: 0;
+}
+
+.listing {
+  display: grid;
+  gap: 6px;
+}
+
+.title {
+  font-size: var(--t-31);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+
+.sub {
+  color: var(--steel);
+  max-width: 60ch;
+}
+
+.price {
+  font-size: var(--t-20);
+  font-weight: 600;
+}
+
+.inspect {
+  display: grid;
+  gap: 12px;
+}
+
+.primary {
+  justify-self: start;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  font-size: var(--t-16);
+  cursor: pointer;
+}
+
+.primary:hover:not(:disabled) {
+  background: #24323f;
+}
+
+.primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.primary:disabled {
+  background: #8995a0;
+  cursor: default;
+}
+
+.error {
+  color: var(--stamp);
+  font-weight: 600;
+  max-width: 60ch;
+}
+
+.chain {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 2px solid var(--ink);
+}
+
+.chainHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.h2 {
+  font-size: var(--t-16);
+  font-weight: 700;
+}
+
+@media (max-width: 960px) {
+  .stage {
+    grid-template-columns: 1fr;
+    row-gap: 24px;
+    padding-top: 16px;
+  }
+  .caseCol,
+  .panel {
+    grid-column: 1;
+  }
+  .caseCol {
+    position: static;
+  }
+  .case {
+    min-height: 0;
+    padding: 36px 24px 40px;
+  }
+  .slabWrap {
+    width: min(100%, 330px);
+  }
+}
+
+@media (max-width: 640px) {
+  .title {
+    font-size: var(--t-25);
+  }
+  .primary {
+    justify-self: stretch;
+  }
+}

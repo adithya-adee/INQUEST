@@ -1,0 +1,49 @@
+.verdict {
+  display: grid;
+  gap: 12px;
+}
+
+.word {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--t-49);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.icon {
+  flex: none;
+}
+
+.pass .word {
+  color: var(--verdigris);
+}
+
+.fail .word {
+  color: var(--stamp);
+  font-size: var(--t-39);
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 32px;
+}
+
+.figures dt {
+  font-size: var(--t-13);
+  color: var(--steel);
+}
+
+.figures dd {
+  font-size: var(--t-20);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.reason {
+  max-width: 52ch;
+}
+

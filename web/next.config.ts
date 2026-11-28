@@ -4,6 +4,7 @@ import type { NextConfig } from "next";
 // specifiers, so Next has to transpile them and map ".js" back to ".ts".
 // Turbopack has no extensionAlias, so dev and build run with --webpack.
 const config: NextConfig = {
+  devIndicators: false,
   transpilePackages: ["@inquest/core", "@inquest/publisher", "@inquest/cli"],
   webpack(cfg) {
     cfg.resolve.extensionAlias = {

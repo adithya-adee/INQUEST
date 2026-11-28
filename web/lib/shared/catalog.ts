@@ -7,6 +7,8 @@ export type AssetKind = "collectible" | "property";
 export interface Scenario {
   key: string;
   label: string;
+  /** What is different about this pack, in a few words. */
+  note: string;
   /** Repo-relative pack directory. */
   dir: string;
 }
@@ -26,14 +28,14 @@ export const ASSETS: readonly Asset[] = [
     slug: "cindermaw",
     name: "Cindermaw",
     scenarios: [
-      { key: "clean", label: "As listed", dir: "fixtures/collectibles/cindermaw/clean" },
-      { key: "forged_slab", label: "Forged slab", dir: "fixtures/collectibles/cindermaw/forged_slab" },
-      { key: "owner_mismatch", label: "Owner mismatch", dir: "fixtures/collectibles/cindermaw/owner_mismatch" },
-      { key: "stale_price", label: "Stale price", dir: "fixtures/collectibles/cindermaw/stale_price" },
-      { key: "expired_insurance", label: "Expired insurance", dir: "fixtures/collectibles/cindermaw/expired_insurance" },
-      { key: "undisclosed_lien", label: "Undisclosed lien", dir: "fixtures/collectibles/cindermaw/undisclosed_lien" },
-      { key: "share_mismatch", label: "Share count mismatch", dir: "fixtures/collectibles/cindermaw/share_mismatch" },
-      { key: "corrupt_file", label: "Corrupt file", dir: "fixtures/collectibles/cindermaw/corrupt_file" },
+      { key: "clean", label: "As listed", note: "7 documents from the seller", dir: "fixtures/collectibles/cindermaw/clean" },
+      { key: "forged_slab", label: "Forged slab", note: "Grading certificate swapped", dir: "fixtures/collectibles/cindermaw/forged_slab" },
+      { key: "owner_mismatch", label: "Owner mismatch", note: "Insurance names another owner", dir: "fixtures/collectibles/cindermaw/owner_mismatch" },
+      { key: "stale_price", label: "Stale price", note: "Appraisal from August", dir: "fixtures/collectibles/cindermaw/stale_price" },
+      { key: "expired_insurance", label: "Expired insurance", note: "Policy ended yesterday", dir: "fixtures/collectibles/cindermaw/expired_insurance" },
+      { key: "undisclosed_lien", label: "Undisclosed lien", note: "$12,000 lien not declared", dir: "fixtures/collectibles/cindermaw/undisclosed_lien" },
+      { key: "share_mismatch", label: "Share count mismatch", note: "Register shows 500 shares", dir: "fixtures/collectibles/cindermaw/share_mismatch" },
+      { key: "corrupt_file", label: "Corrupt file", note: "Certificate PDF altered", dir: "fixtures/collectibles/cindermaw/corrupt_file" },
     ],
   },
   {
@@ -41,7 +43,7 @@ export const ASSETS: readonly Asset[] = [
     kind: "collectible",
     slug: "pebblewhisk",
     name: "Pebblewhisk",
-    scenarios: [{ key: "clean", label: "As listed", dir: "fixtures/collectibles/pebblewhisk/clean" }],
+    scenarios: [{ key: "clean", label: "As listed", note: "7 documents from the seller", dir: "fixtures/collectibles/pebblewhisk/clean" }],
   },
   {
     id: "INQ-IN-2026-0001",
@@ -49,11 +51,11 @@ export const ASSETS: readonly Asset[] = [
     slug: "mumbai-plot",
     name: "Plot MND/112/4B",
     scenarios: [
-      { key: "clean", label: "As listed", dir: "fixtures/packs/clean" },
-      { key: "tampered_owner", label: "Tampered owner", dir: "fixtures/packs/tampered_owner" },
-      { key: "undisclosed_lien", label: "Undisclosed lien", dir: "fixtures/packs/undisclosed_lien" },
-      { key: "stale_appraisal", label: "Stale appraisal", dir: "fixtures/packs/stale_appraisal" },
-      { key: "expired_insurance", label: "Expired insurance", dir: "fixtures/packs/expired_insurance" },
+      { key: "clean", label: "As listed", note: "5 documents from the seller", dir: "fixtures/packs/clean" },
+      { key: "tampered_owner", label: "Tampered owner", note: "Valuation names another owner", dir: "fixtures/packs/tampered_owner" },
+      { key: "undisclosed_lien", label: "Undisclosed lien", note: "Liabilities understated", dir: "fixtures/packs/undisclosed_lien" },
+      { key: "stale_appraisal", label: "Stale appraisal", note: "Valuation over a year old", dir: "fixtures/packs/stale_appraisal" },
+      { key: "expired_insurance", label: "Expired insurance", note: "Policy has lapsed", dir: "fixtures/packs/expired_insurance" },
     ],
   },
 ];
