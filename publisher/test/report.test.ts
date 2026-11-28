@@ -126,3 +126,34 @@ describe("FAIL / REVIEW (revoke only)", () => {
 function sha256Hex(s: string): string {
   return createHash("sha256").update(s, "utf8").digest("hex");
 }
+
+describe("revocation is never blocked by report drift (review fix)", () => {
+  it.each(["FAIL", "REVIEW"] as const)("accepts a %s header with drifted or missing body fields", (overall) => {
+    const drifted = {
+      schema_version: "inquest-report-v1",
+      pack_id: "pk_fixture",
+      asset_id: V.derivation.asset_id,
+      overall,
+      method_version: "nav-v0.2", // core only allows nav-v0.1
+      // no nav, no checks, no tier, no hashes, no asset_hash
+    };
+    const r = parseReport(drifted);
+    expect(r.overall).toBe(overall);
+    expect(r.asset_id).toBe(V.derivation.asset_id);
+  });
+
+  it("accepts a FAIL whose asset_hash uses a different formula", () => {
+    expect(parseReport({ ...fixtureVerdict("FAIL"), asset_hash: "00".repeat(32) }).overall).toBe("FAIL");
+  });
+
+  it("still refuses a FAIL with an invalid asset_id or a missing pack_id", () => {
+    expect(() => parseReport({ ...fixtureVerdict("FAIL"), asset_id: "inq-1" })).toThrow(/charset/);
+    const noPack: Record<string, unknown> = { ...fixtureVerdict("FAIL") };
+    delete noPack.pack_id;
+    expect(() => parseReport(noPack)).toThrow(/invalid report header/);
+  });
+
+  it("still applies the full core schema to PASS", () => {
+    expect(() => parseReport({ ...fixtureReport(), method_version: "nav-v0.2" })).toThrow(/invalid report/);
+  });
+});

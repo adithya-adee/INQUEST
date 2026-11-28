@@ -11,7 +11,19 @@ import type { AttestationFields } from "./encoder.js";
 export const REPORT_SCHEMA_VERSION = "inquest-report-v1";
 
 export type PassReport = CoreReport & { overall: "PASS" };
-export type NonPassReport = CoreReport & { overall: "FAIL" | "REVIEW" };
+
+/**
+ * FAIL / REVIEW only revoke, so they are validated by a minimal header: nothing
+ * else in the report may block a revocation (a stale PASS must never stay on
+ * chain because, say, method_version or nav changed shape upstream).
+ */
+const NonPassHeader = z.object({
+  schema_version: z.literal(REPORT_SCHEMA_VERSION),
+  pack_id: z.string().min(1),
+  asset_id: z.string(),
+  overall: z.enum(["FAIL", "REVIEW"]),
+});
+export type NonPassReport = z.infer<typeof NonPassHeader>;
 export type PublisherReport = PassReport | NonPassReport;
 
 export class ReportError extends Error {
@@ -35,16 +47,27 @@ export function parseReport(input: unknown): PublisherReport {
     const v = (input as { schema_version: unknown }).schema_version;
     if (v !== REPORT_SCHEMA_VERSION) throw new ReportError(`unknown schema_version ${JSON.stringify(v)}`);
   }
+  // Revocation path: minimal header only (see NonPassHeader).
+  const overall = typeof input === "object" && input !== null ? (input as { overall?: unknown }).overall : undefined;
+  if (overall === "FAIL" || overall === "REVIEW") {
+    const h = NonPassHeader.safeParse(input);
+    if (!h.success) throw new ReportError(`invalid report header: ${z.prettifyError(h.error)}`);
+    // asset_id drives the attestation address, so the charset rule still applies.
+    if (!ASSET_ID_RE.test(h.data.asset_id)) {
+      throw new ReportError(`asset_id fails charset rule: ${JSON.stringify(h.data.asset_id)}`);
+    }
+    return h.data;
+  }
+
   const parsed = Report.safeParse(input);
   if (!parsed.success) throw new ReportError(`invalid report: ${z.prettifyError(parsed.error)}`);
   const r = parsed.data;
+  if (r.overall !== "PASS") throw new ReportError(`unexpected overall ${JSON.stringify(r.overall)}`);
 
-  // Every report drives a chain action (create or revoke) keyed by asset_id.
   if (!ASSET_ID_RE.test(r.asset_id)) throw new ReportError(`asset_id fails charset rule: ${JSON.stringify(r.asset_id)}`);
   if (r.asset_hash !== createHash("sha256").update(r.asset_id, "utf8").digest("hex")) {
     throw new ReportError("asset_hash does not match SHA-256(asset_id)");
   }
-  if (r.overall !== "PASS") return r as NonPassReport;
 
   const total = BigInt(r.nav.total_minor);
   if (total < 0n) throw new ReportError(`nav.total_minor is negative (${total}); refusing to encode it as u64`);
