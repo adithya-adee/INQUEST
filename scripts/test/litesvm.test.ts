@@ -120,7 +120,7 @@ describe.skipIf(!haveBinaries)("local-up sequence in LiteSVM (real SAS + gate bi
       expect(ev?.evidence_root).toBe(REPORT.overall === "PASS" ? REPORT.evidence_root : "");
       expect(ev?.tier).toBe(3);
 
-      const fail = parseReport({ schema_version: "inquest-report-v1", asset_id: ASSET, overall: "FAIL" });
+      const fail = parseReport({ schema_version: "inquest-report-v1", pack_id: "pk_fixture", asset_id: ASSET, overall: "FAIL" });
       expect((await reconcile(fail, { credential: sas.credential, schema: sas.schema, publisher: ctx.publisher.address }, svmChain(ctx.svm, ctx.publisher))).action).toBe("revoke");
       const res = await send(ctx.svm, [ix], ctx.caller);
       expect(res).toBeInstanceOf(FailedTransactionMetadata);
@@ -171,7 +171,7 @@ describe.skipIf(!haveBinaries)("local-up sequence in LiteSVM (real SAS + gate bi
     });
 
     it("an attestation from the plain publisher key is refused as UntrustedIssuer", async () => {
-      const fail = parseReport({ schema_version: "inquest-report-v1", asset_id: ASSET, overall: "FAIL" });
+      const fail = parseReport({ schema_version: "inquest-report-v1", pack_id: "pk_fixture", asset_id: ASSET, overall: "FAIL" });
       await reconcile(fail, { credential: sas.credential, schema: sas.schema, publisher: ctx.enclave.address }, svmChain(ctx.svm, ctx.enclave));
       await reconcile(REPORT, { credential: sas.credential, schema: sas.schema, publisher: ctx.publisher.address }, svmChain(ctx.svm, ctx.publisher));
       const d = await deriveWith(ASSET, sas.credential, sas.schema);
