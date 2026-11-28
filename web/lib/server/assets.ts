@@ -4,6 +4,7 @@ import "server-only";
 import type { Overall } from "@inquest/core";
 import { ASSETS, assetById } from "@/lib/shared/catalog";
 import type { AssetRow } from "@/lib/shared/chain-types";
+import { nowSecs, stampState } from "@/lib/shared/stamp";
 import type { ChainAdapter } from "./chain/adapter";
 import { sourceLabel, type CurrentPack, type LastPublish } from "./state";
 
@@ -19,7 +20,7 @@ export async function assetRows(
       const pack = packs.get(assetId);
       const last = publishes.get(assetId);
       const stamp: AssetRow["stamp"] = att
-        ? { kind: att.overall === "PASS" ? "verified" : "other", tier: att.tier, expiry: att.expiry, address: att.address }
+        ? { kind: stampState(att, false, nowSecs()) === "verified" ? "verified" : "other", tier: att.tier, expiry: att.expiry, address: att.address }
         : last?.action === "revoke"
           ? { kind: "revoked" }
           : { kind: "none" };

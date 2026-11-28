@@ -1,7 +1,12 @@
-// The stamp for an asset as read from the chain (the marketplace badge polls this).
+// The stamp for an asset as read from the chain on every request (the marketplace badge polls this).
+// `attestation` is the stamp a buyer can rely on: it is null unless the account exists at the derived
+// PDA, is SAS-owned, has not expired and passed. `onChain` is the raw account view, and `stamp` says why.
 import { isValidAssetId } from "@inquest/publisher";
 import { chain } from "@/lib/server/chain";
+import { explorerQuery } from "@/lib/server/config";
 import { BadRequest, handle } from "@/lib/server/http";
+import { publishes } from "@/lib/server/state";
+import { liveStamp, nowSecs, stampState } from "@/lib/shared/stamp";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,6 +15,16 @@ export async function GET(_req: Request, { params }: { params: Promise<{ assetId
   return handle(async () => {
     const { assetId } = await params;
     if (!isValidAssetId(assetId)) throw new BadRequest(`invalid asset ID ${assetId}`);
-    return { mode: chain().mode, attestation: await chain().getAttestation(assetId) };
+    const adapter = chain();
+    const onChain = await adapter.getAttestation(assetId);
+    const now = nowSecs();
+    return {
+      mode: adapter.mode,
+      network: adapter.network,
+      attestation: liveStamp(onChain, now),
+      onChain,
+      stamp: { state: stampState(onChain, publishes().get(assetId)?.action === "revoke", now), checkedAt: now },
+      explorer: adapter.mode === "chain" ? explorerQuery() : null,
+    };
   });
 }
