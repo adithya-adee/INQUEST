@@ -11,7 +11,8 @@
 //    components/console/ or contains "/api/console".
 //
 // Each check runs on the Console page as well, as a positive control: it must find the drop zone,
-// the file input and the /api/console call there, so the assertions can fail.
+// the file input and the /api/console call there (the intake sits in its "Inspect a pack" dialog),
+// so the assertions can fail.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -70,6 +71,9 @@ describe("partner marketplace pages render no intake controls", () => {
     const { default: ConsolePage } = await import("@/app/console/page");
     const html = await render(ConsolePage as Page, search());
     expect(intakeIn(html)).toEqual(expect.arrayContaining(["a file input", "the drop zone", "an Inspect control", "Use a sample", "a sample download"]));
+    // The intake is in the "Inspect a pack" dialog (closed until opened, but in the markup).
+    const dialog = /<dialog[^>]*>([\s\S]*)<\/dialog>/.exec(html)?.[1] ?? "";
+    expect(intakeIn(dialog)).toEqual(expect.arrayContaining(["a file input", "the drop zone", "Use a sample", "a sample download"]));
   });
 });
 
