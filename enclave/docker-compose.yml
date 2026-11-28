@@ -1,0 +1,26 @@
+# Phala Cloud (dstack) deployment of the INQUEST enclave:
+#   phala deploy -n inquest-enclave -c enclave/docker-compose.yml -e .env --wait
+# The compose file is measured into RTMR3 (compose-hash event), so pin the
+# image by digest: a different image means a different measurement.
+# Runtime env comes from the encrypted -e file; nothing secret lives here.
+services:
+  inquest-enclave:
+    image: ${INQUEST_ENCLAVE_IMAGE:?set INQUEST_ENCLAVE_IMAGE to a pushed image@sha256 digest}
+    build:
+      context: ..
+      dockerfile: enclave/Dockerfile
+      args:
+        INQUEST_CODE_HASH: ${INQUEST_CODE_HASH:?set INQUEST_CODE_HASH to the git commit}
+    ports:
+      - "8787:8787"
+    volumes:
+      - /var/run/dstack.sock:/var/run/dstack.sock
+    environment:
+      - EVIDENCE_API_URL
+      - API_KEY
+      - RPC_URL
+      - RPC_WS_URL
+      - SAS_CREDENTIAL
+      - SAS_SCHEMA
+      - GATE_PROGRAM_ID
+    restart: unless-stopped

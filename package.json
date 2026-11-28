@@ -14,7 +14,7 @@
     "fixtures:check": "pnpm --filter @inquest/evidence-api validate-fixtures",
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "secrets": "gitleaks git --redact -v",
-    "lint": "eslint publisher cli scripts",
+    "lint": "eslint publisher cli enclave scripts",
     "setup-sas": "pnpm --filter @inquest/publisher setup-sas"
   },
   "packageManager": "pnpm@9.15.0",

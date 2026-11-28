@@ -1,0 +1,11 @@
+# Build context is the repo root; only what the Dockerfile COPYs is needed.
+**/.env
+**/.env.*
+**/*-keypair.json
+**/*.keypair.json
+**/id.json
+**/node_modules
+.git
+.dstack
+target
+programs

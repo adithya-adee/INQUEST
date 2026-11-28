@@ -1,0 +1,29 @@
+// inquest-enclave: derive the TEE key, fetch the quote, serve the HTTP API.
+// Env: INQUEST_CODE_HASH (required), [DSTACK_SIMULATOR_ENDPOINT], [ENCLAVE_PORT=8787],
+//      [ENCLAVE_HOST=127.0.0.1], plus the publisher env for /publish:
+//      EVIDENCE_API_URL, API_KEY, RPC_URL, [RPC_WS_URL], SAS_CREDENTIAL, SAS_SCHEMA, [GATE_PROGRAM_ID].
+import { DstackClientV0 } from "@phala/dstack-sdk";
+import { createIdentity } from "../identity.js";
+import { publisherFromEnv, type PublishFn } from "../publish.js";
+import { createEnclaveServer, portFromEnv } from "../server.js";
+
+const codeHash = process.env.INQUEST_CODE_HASH?.trim() ?? "";
+const identity = await createIdentity(new DstackClientV0(), codeHash);
+
+let publish: PublishFn;
+try {
+  publish = publisherFromEnv(identity.signer);
+} catch (e) {
+  const msg = `publisher not configured: ${(e as Error).message}`;
+  console.error(`inquest-enclave: ${msg}`);
+  publish = async (pack_id) => ({ pack_id, action: "error", signatures: [], error: msg });
+}
+
+const port = portFromEnv();
+const host = process.env.ENCLAVE_HOST?.trim() || "127.0.0.1";
+createEnclaveServer({ attestation: identity.attestation, publish }).listen(port, host, () => {
+  const a = identity.attestation;
+  console.log(
+    JSON.stringify({ msg: "inquest-enclave ready", host, port, pubkey: a.pubkey, code_hash: a.code_hash, measurement_hex: a.measurement_hex }),
+  );
+});
