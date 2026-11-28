@@ -57,6 +57,9 @@ importers:
       '@inquest/core':
         specifier: workspace:*
         version: link:../packages/core
+      '@inquest/publisher':
+        specifier: workspace:*
+        version: link:../publisher
       fastify:
         specifier: 5.12.8
         version: 5.12.8

@@ -21,6 +21,8 @@ export interface ReplayResult {
   source: string;
   fields: FieldResult[];
   ok: boolean;
+  /** Attestation expiry (unix seconds, decimal) when the source reports one. Not compared. */
+  expires_at?: string;
   /** Set when the attested code is not what is checked out. Never run automatically. */
   checkout?: string;
 }
@@ -70,5 +72,9 @@ export async function replay(i: ReplayInput): Promise<ReplayResult> {
     add("code_hash", att.code_hash, head, true);
   }
 
-  return { asset_id: i.assetId, source: i.source.description, fields, ok: fields.every((f) => f.match), ...(checkout ? { checkout } : {}) };
+  return {
+    asset_id: i.assetId, source: i.source.description, fields, ok: fields.every((f) => f.match),
+    ...(att.expires_at !== undefined ? { expires_at: att.expires_at.toString() } : {}),
+    ...(checkout ? { checkout } : {}),
+  };
 }

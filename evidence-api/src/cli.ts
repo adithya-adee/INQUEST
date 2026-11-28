@@ -8,7 +8,7 @@ import { realGit, type GitProbe } from "./config.js";
 import { ManifestError } from "./ingest.js";
 import { replay, type ReplayResult } from "./replay/replay.js";
 import { LocalReportSource } from "./replay/local.js";
-import { DevnetSource } from "./replay/devnet.js";
+import { DevnetSource, type DevnetOptions } from "./replay/devnet.js";
 import { SourceError, type AttestationSource } from "./replay/source.js";
 
 export const USAGE = `Usage: inquest replay --pack <dir> --secret <hex> --asset <asset_id> [--source local --report <file>] [--json]
@@ -20,9 +20,12 @@ tier, nav_total_minor, plus asset_id and code_hash.
   --pack <dir>       pack folder (manifest.json + documents)
   --secret <hex>     pack_secret returned at upload (64 hex chars)
   --asset <id>       asset ID the attestation is for
-  --source <name>    devnet (default; not implemented yet) | local
+  --source <name>    devnet (default) | local
   --report <file>    report JSON to compare against (with --source local)
   --json             machine-readable output
+
+The devnet source reads RPC_URL (RPC_URL_FALLBACK if it fails), SAS_CREDENTIAL and
+SAS_SCHEMA from the environment. Mainnet endpoints are refused.
 
 Exit codes: 0 all match, 1 mismatch, 2 could not replay.`;
 
@@ -32,6 +35,8 @@ export interface CliDeps {
   err: (s: string) => void;
   /** Base for relative paths. pnpm runs root scripts from the root; INIT_CWD is where the user was. */
   cwd: string;
+  /** Env and RPC for --source devnet; defaults to process.env and JSON-RPC. Tests inject both. */
+  devnet?: DevnetOptions;
 }
 
 const defaultDeps = (): CliDeps => ({
@@ -45,7 +50,9 @@ class UsageError extends Error {}
 
 export function formatText(r: ReplayResult): string {
   const w = Math.max(...r.fields.map((f) => f.field.length));
-  const lines = [`INQUEST replay  asset ${r.asset_id}  source ${r.source}`, ""];
+  const lines = [`INQUEST replay  asset ${r.asset_id}  source ${r.source}`];
+  if (r.expires_at !== undefined) lines.push(`attestation expires_at ${r.expires_at}`);
+  lines.push("");
   for (const f of r.fields) {
     const name = f.field.padEnd(w);
     if (f.match) lines.push(`  ${name}  match     ${f.local}`);
@@ -65,7 +72,7 @@ export function formatText(r: ReplayResult): string {
   return lines.join("\n") + "\n";
 }
 
-function parse(argv: string[], cwd: string) {
+function parse(argv: string[], cwd: string, devnet?: DevnetOptions) {
   let parsed;
   try {
     parsed = parseArgs({
@@ -99,7 +106,7 @@ function parse(argv: string[], cwd: string) {
     source = new LocalReportSource(resolve(cwd, v.report));
   } else if (v.source === "devnet") {
     if (v.report) throw new UsageError("--report only applies to --source local");
-    source = new DevnetSource();
+    source = new DevnetSource(devnet);
   } else {
     throw new UsageError(`unknown --source "${v.source}" (expected local or devnet)`);
   }
@@ -113,7 +120,7 @@ function parse(argv: string[], cwd: string) {
 export async function main(argv: string[], deps: CliDeps = defaultDeps()): Promise<number> {
   let args;
   try {
-    args = parse(argv, deps.cwd);
+    args = parse(argv, deps.cwd, deps.devnet);
   } catch (e) {
     if (!(e instanceof UsageError)) throw e;
     deps.err(`inquest: ${e.message}\n\n${USAGE}\n`);
