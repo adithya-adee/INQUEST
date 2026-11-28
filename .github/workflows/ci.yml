@@ -1,0 +1,70 @@
+# CI (plan §6.4). Runs on every push and pull request. Merge to main only when green.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Engineer A: evidence + NAV service, packages/core, fixtures.
+  evidence:
+    name: TypeScript, Node ${{ matrix.node }} (lint, typecheck, tests, fixtures)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 26: what both developers run (the tested version).
+        # 22: the minimum promised by "engines": {"node": ">=22"}.
+        node: [22, 26]
+    steps:
+      - uses: actions/checkout@v4
+
+      # pnpm version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # No linter is configured yet; this runs "lint" in any package that defines it.
+      - name: Lint (if configured)
+        run: pnpm -r --if-present run lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Tests
+        run: pnpm test
+
+      # Packs, PDFs, report.schema.json and Merkle vectors are deterministic:
+      # regenerate them and fail if anything differs from what is committed.
+      - name: Fixtures are reproducible
+        run: |
+          pnpm --filter @inquest/core gen
+          pnpm --filter @inquest/evidence-api exec tsx scripts/make-packs.ts
+          git diff --exit-code -- fixtures
+          test -z "$(git status --porcelain -- fixtures)"
+
+      # Report fixtures are pinned to the commit that made them, so they are checked
+      # by re-running the pipeline at their own code_hash rather than regenerated.
+      - name: Fixtures are valid and current
+        run: pnpm fixtures:check
+
+  # ---------------------------------------------------------------------------
+  # PLACEHOLDER: Engineer B (Adii) - Solana layer job.
+  # anchor build, plus anchor test if it runs in under ten minutes (plan §6.4),
+  # and the publisher/cli tests if they need a separate toolchain.
+  # Not written by Engineer A; add it here as a second job.
+  # ---------------------------------------------------------------------------

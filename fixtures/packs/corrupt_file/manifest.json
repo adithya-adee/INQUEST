@@ -1,0 +1,39 @@
+{
+  "asset_id": "INQ-IN-2026-0001",
+  "asset_type": "real_estate",
+  "currency": "INR",
+  "as_of": 1795824000,
+  "fx_rate_e8": 100000000,
+  "declared": {
+    "owner": "Shakti Holdings Pvt Ltd",
+    "liabilities_minor": 250000000,
+    "units": 1000
+  },
+  "files": [
+    {
+      "name": "title.pdf",
+      "doc_type": "title",
+      "sha256": "f74c9a71694d65369385ad6d19e183843958f93d3afe524b437c6d8ee37f816d"
+    },
+    {
+      "name": "appraisal.pdf",
+      "doc_type": "appraisal",
+      "sha256": "040440d033d011e0ba21e52279b7b00d30e34b0897274568336647ec8a1bd6d3"
+    },
+    {
+      "name": "insurance.pdf",
+      "doc_type": "insurance",
+      "sha256": "ad3eb92490b4600c334534ee9564973cdd6a75f43facdd3d2dc8c81900748e69"
+    },
+    {
+      "name": "liabilities.pdf",
+      "doc_type": "liabilities",
+      "sha256": "54cf5f5243930204b8cb39b2786a274d5d408d8e33d5238f3cc8853c0e466982"
+    },
+    {
+      "name": "unit_register.pdf",
+      "doc_type": "unit_register",
+      "sha256": "33bae4ed9354becb39b2337beb2f55680b12db1a3233efa9be453682f14abc33"
+    }
+  ]
+}

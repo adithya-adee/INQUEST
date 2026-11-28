@@ -1,0 +1,86 @@
+{
+  "schema_version": "inquest-report-v1",
+  "asset_id": "INQ-IN-2026-0001",
+  "asset_hash": "2e7780d23840f3e1ffe062fd19857532e6c8dc415834c936d95823b4a0986874",
+  "pack_id": "pk_fixture",
+  "overall": "FAIL",
+  "tier": 3,
+  "checks_bitmap": 125,
+  "checks": [
+    {
+      "id": "C01",
+      "name": "transit_integrity",
+      "status": "verified",
+      "tier": 4,
+      "required": true,
+      "detail": "All 5 files match manifest hashes; no duplicates"
+    },
+    {
+      "id": "C02",
+      "name": "owner_match",
+      "status": "failed",
+      "tier": 3,
+      "required": true,
+      "detail": "Owner mismatch: declared=\"SHAKTI HOLDINGS PVT LTD\", title=\"SHAKTI HOLDINGS PVT LTD\", appraisal=\"SHAKTI VENTURES PVT LTD\", insurance=\"SHAKTI HOLDINGS PVT LTD\""
+    },
+    {
+      "id": "C03",
+      "name": "asset_id_match",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "Survey MND/112/4B and asset ID consistent across documents"
+    },
+    {
+      "id": "C04",
+      "name": "appraisal_fresh",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "Valuation dated 2026-09-15, within 12 months of as_of"
+    },
+    {
+      "id": "C05",
+      "name": "insurance_valid",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "Policy 2026-04-01 to 2027-03-31 covers as_of"
+    },
+    {
+      "id": "C06",
+      "name": "liabilities_match",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "Statement 250000000 within 0.5% of declared 250000000 paise"
+    },
+    {
+      "id": "C07",
+      "name": "nav_inputs",
+      "status": "verified",
+      "tier": 3,
+      "required": true,
+      "detail": "NAV inputs complete; 1000 units match register"
+    }
+  ],
+  "nav": {
+    "currency": "INR",
+    "total_minor": 1250000000,
+    "units": 1000,
+    "per_unit_minor": 1250000,
+    "remainder_minor": 0,
+    "fx_rate_e8": 100000000
+  },
+  "as_of": 1795824000,
+  "expires_at": 1803600000,
+  "method_version": "nav-v0.1",
+  "evidence_root": "d52b3173bb0dad5f45e953886e200da587a12a5ac550ead09a72a5c0f81c5e3a",
+  "inputs_hash": "be5c11ff2667510ace967817bc0a589213f0e6c1434d166f91671f3edece9e28",
+  "code_hash": "bd8e8f51fe1ec51689120973243395cb18ca53bf",
+  "unresolved": [
+    "N:appraised_value_minor",
+    "N:liabilities_minor",
+    "N:units"
+  ]
+}
