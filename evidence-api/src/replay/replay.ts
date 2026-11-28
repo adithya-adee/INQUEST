@@ -6,7 +6,8 @@ import { loadPackDir } from "../ingest.js";
 import type { GitProbe } from "../config.js";
 import type { AttestationSource } from "./source.js";
 
-export type ReplayField = "asset_id" | "inputs_hash" | "evidence_root" | "overall" | "tier" | "nav_total_minor" | "code_hash";
+export type ReplayField =
+  | "asset_id" | "inputs_hash" | "evidence_root" | "overall" | "tier" | "nav_total_minor" | "code_hash" | "expiry";
 
 export interface FieldResult {
   field: ReplayField;
@@ -21,6 +22,8 @@ export interface ReplayResult {
   source: string;
   fields: FieldResult[];
   ok: boolean;
+  /** Attestation expiry (unix seconds, decimal) when the source reports one; checked as the "expiry" field. */
+  expires_at?: string;
   /** Set when the attested code is not what is checked out. Never run automatically. */
   checkout?: string;
 }
@@ -31,6 +34,8 @@ export interface ReplayInput {
   assetId: string;
   source: AttestationSource;
   git: GitProbe;
+  /** Current unix time in seconds; injectable for tests. Defaults to the wall clock. */
+  now?: bigint;
 }
 
 export async function replay(i: ReplayInput): Promise<ReplayResult> {
@@ -70,5 +75,18 @@ export async function replay(i: ReplayInput): Promise<ReplayResult> {
     add("code_hash", att.code_hash, head, true);
   }
 
-  return { asset_id: i.assetId, source: i.source.description, fields, ok: fields.every((f) => f.match), ...(checkout ? { checkout } : {}) };
+  // An expired attestation is rejected by the gate (Expired), so replay must not
+  // report it as a match. 0 means "never expires" in SAS; the gate rejects it too.
+  if (att.expires_at !== undefined) {
+    const now = i.now ?? BigInt(Math.floor(Date.now() / 1000));
+    const live = att.expires_at !== 0n && now <= att.expires_at;
+    add("expiry", att.expires_at.toString(), `now ${now}`, live,
+      live ? undefined : "attestation has expired; the gate rejects it (Expired)");
+  }
+
+  return {
+    asset_id: i.assetId, source: i.source.description, fields, ok: fields.every((f) => f.match),
+    ...(att.expires_at !== undefined ? { expires_at: att.expires_at.toString() } : {}),
+    ...(checkout ? { checkout } : {}),
+  };
 }

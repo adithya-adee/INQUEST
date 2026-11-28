@@ -75,8 +75,10 @@ pnpm inquest replay --pack fixtures/packs/clean \
   file, or source unavailable).
 - `code_hash` is compared with your local `HEAD`. If they differ, replay prints the `git checkout` command
   to run; it never checks anything out itself. Uncommitted changes to report code count as a mismatch.
-- `--source local --report <file>` compares against a report JSON. The default source, `devnet`, will read
-  the attestation from Solana and is **not implemented yet** (it depends on the attestation encoding).
+- `--source local --report <file>` compares against a report JSON. The default source, `devnet`, reads the
+  SAS attestation from Solana: set `RPC_URL` (optional `RPC_URL_FALLBACK`), `SAS_CREDENTIAL` and `SAS_SCHEMA`
+  (from `pnpm setup-sas`). It derives the address from `--asset` exactly as the gate does, checks the SAS owner,
+  credential and schema, and exits `2` if the attestation is missing or revoked. Mainnet RPCs are refused.
 - `--json` gives machine-readable output.
 
 `fixtures/report_pass.json` was generated at commit `bd8e8f5`. Run the command above at that commit and
