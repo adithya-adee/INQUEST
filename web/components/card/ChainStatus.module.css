@@ -1,0 +1,53 @@
+.box {
+  display: grid;
+  gap: 4px;
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.4;
+}
+
+.icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.ok .icon,
+.ok strong {
+  color: var(--ok);
+}
+
+.bad .icon,
+.bad strong {
+  color: var(--bad);
+}
+
+.proof {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding-left: 30px;
+  font-size: var(--t-13);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--mint);
+  text-underline-offset: 3px;
+}
+
+.error {
+  color: var(--bad);
+  font-weight: 700;
+}

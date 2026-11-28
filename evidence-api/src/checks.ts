@@ -1,5 +1,7 @@
 // Checks C01-C07 (plan §3.4). Pure functions over an ingested pack.
+// The functions below are the real-estate checks; runChecks dispatches on asset_type.
 import type { CheckResult, CheckStatus } from "@inquest/core";
+import { runCollectibleChecks } from "./collectible.js";
 import type { Pack, PackFile } from "./ingest.js";
 import { monthsBefore, normaliseId, normaliseName, parseDate, parseInrMinor, toDateStr } from "./util.js";
 
@@ -117,4 +119,12 @@ export function c07(p: Pack): CheckResult {
   return mk("C07", N, 3, "verified", `NAV inputs complete; ${units} units match register`);
 }
 
-export const runChecks = (p: Pack): CheckResult[] => [c01(p), c02(p), c03(p), c04(p), c05(p), c06(p), c07(p)];
+export const runRealEstateChecks = (p: Pack): CheckResult[] => [c01(p), c02(p), c03(p), c04(p), c05(p), c06(p), c07(p)];
+
+/** Same seven slots (IDs, tiers, required flags) for every asset type. */
+export function runChecks(p: Pack): CheckResult[] {
+  switch (p.manifest.asset_type) {
+    case "real_estate": return runRealEstateChecks(p);
+    case "collectible": return runCollectibleChecks(p);
+  }
+}

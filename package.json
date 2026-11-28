@@ -8,7 +8,7 @@
   "scripts": {
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "fixtures": "pnpm --filter @inquest/core gen && pnpm --filter @inquest/evidence-api make-packs",
+    "fixtures": "pnpm --filter @inquest/core gen && pnpm --filter @inquest/evidence-api make-packs && pnpm --filter @inquest/evidence-api make-vectors",
     "hooks": "git config core.hooksPath .githooks",
     "inquest": "tsx evidence-api/src/cli.ts",
     "fixtures:check": "pnpm --filter @inquest/evidence-api validate-fixtures",

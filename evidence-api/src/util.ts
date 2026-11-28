@@ -12,6 +12,8 @@ export function parseDate(s: string | undefined): number | null {
 
 export const toDateStr = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 10);
 
+export const daysBefore = (unix: number, days: number) => unix - days * 86_400;
+
 /** Same calendar day N months earlier (clamped to month end). */
 export function monthsBefore(unix: number, months: number): number {
   const d = new Date(unix * 1000);
@@ -21,8 +23,12 @@ export function monthsBefore(unix: number, months: number): number {
 }
 
 /** "INR 15,000,000.00" -> 1500000000 paise. */
-export function parseInrMinor(s: string | undefined): number | null {
-  const m = s?.trim().match(/^INR\s+([\d,]+)(?:\.(\d{2}))?$/);
+export const parseInrMinor = (s: string | undefined): number | null => parseMinor(s, "INR");
+
+/** "<CUR> 1,234.56" -> integer minor units (2 decimals). The currency code must match. */
+export function parseMinor(s: string | undefined, currency: string): number | null {
+  if (!/^[A-Z]{3}$/.test(currency)) return null;
+  const m = s?.trim().match(new RegExp(`^${currency}\\s+([\\d,]+)(?:\\.(\\d{2}))?$`));
   if (!m) return null;
   const rupees = m[1].replace(/,/g, "");
   if (!/^\d+$/.test(rupees)) return null;
