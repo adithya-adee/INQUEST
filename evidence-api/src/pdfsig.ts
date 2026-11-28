@@ -106,7 +106,13 @@ export function parseTrustRoots(pem: string, source = "inline"): TrustList {
 }
 
 export const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
-/** Synthetic test PKI. Production deployments point INQUEST_TRUST_ROOTS at the real issuers' CAs. */
+/**
+ * The trust list is part of the code: it is COMMITTED and loaded only from this path, so code_hash
+ * covers it and "same pack + secret + code_hash => identical report" holds. There is deliberately no
+ * env override (it would change verdicts without changing code_hash). Changing trusted issuers means
+ * committing a new roots.pem. Today it is the synthetic TEST ONLY root; production commits the real
+ * issuers' CAs. Tests inject their own list through ingest()'s `trust` parameter.
+ */
 export const DEFAULT_TRUST_ROOTS = "fixtures/trust/roots.pem";
 
 /** Load the PEM bundle at `path` (relative paths resolve against the repo root). Throws if unreadable. */
@@ -117,25 +123,23 @@ export function loadTrustList(path: string): TrustList {
   return parseTrustRoots(raw.toString("utf8"), path);
 }
 
-let cached: { key: string; list: TrustList } | undefined;
+let cached: TrustList | undefined;
 /**
- * Trust list from INQUEST_TRUST_ROOTS (must load, or this throws), else fixtures/trust/roots.pem.
- * A missing default file gives an empty list (fail closed: every signature is untrusted).
- * Loaded once per path.
+ * The committed trust list (DEFAULT_TRUST_ROOTS), loaded once. Throws if it is missing or unreadable:
+ * silently trusting nothing would also change verdicts without changing code_hash.
  */
-export function defaultTrustList(env: Record<string, string | undefined> = process.env): TrustList {
-  const explicit = env.INQUEST_TRUST_ROOTS?.trim();
-  const path = explicit || DEFAULT_TRUST_ROOTS;
-  if (cached?.key !== path) {
-    let list: TrustList;
-    try { list = loadTrustList(path); }
-    catch (e) {
-      if (explicit || (e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-      list = { source: `${path} (not found)`, roots: [] };
+export function defaultTrustList(): TrustList {
+  if (!cached) {
+    try {
+      cached = loadTrustList(DEFAULT_TRUST_ROOTS);
+    } catch (e) {
+      throw new Error(
+        `committed C08 trust list ${DEFAULT_TRUST_ROOTS} could not be loaded; it is part of the code (code_hash): ${(e as Error).message}`,
+        { cause: e },
+      );
     }
-    cached = { key: path, list };
   }
-  return cached.list;
+  return cached;
 }
 
 // ---- PDF structure ----------------------------------------------------------------------------

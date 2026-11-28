@@ -80,7 +80,7 @@ prints a warning and must never be used for the demo, publishing or replay.
 
 C08 is not required, but a **failed** C08 (a present signature that is invalid, untrusted, expired at
 `as_of`, or broken by edits after signing) forces `overall = FAIL`. Unsigned packs omit C08. The trust list
-is `INQUEST_TRUST_ROOTS` (PEM bundle); the default `fixtures/trust/roots.pem` is a synthetic TEST ONLY root,
+is the committed `fixtures/trust/roots.pem` (covered by `code_hash`; no env override), a synthetic TEST ONLY root,
 and the signed test packs are committed as built (their TEST signing keys are never committed).
 Production must trust the real issuers' CAs instead.
 

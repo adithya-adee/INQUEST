@@ -271,19 +271,30 @@ describe("trust list", () => {
     expect(() => parseTrustRoots("-----BEGIN CERTIFICATE-----\n!!\n-----END CERTIFICATE-----\n", "bad")).toThrow(/bad base64/);
     expect(() => parseTrustRoots("-----BEGIN CERTIFICATE-----\nAAAA\n", "bad")).toThrow(/unterminated/);
   });
-  it("loads a file; the default is the synthetic fixtures/trust/roots.pem", () => {
+  it("loads a file; the committed default is the synthetic fixtures/trust/roots.pem", () => {
     const dir = mkdtempSync(join(tmpdir(), "inquest-trust-"));
     const f = join(dir, "roots.pem");
     writeFileSync(f, toPem(otherRoot.der));
     expect(loadTrustList(f).roots.map((r) => r.cn)).toEqual(["Other Root CA"]);
-    expect(defaultTrustList({ INQUEST_TRUST_ROOTS: f }).roots.map((r) => r.cn)).toEqual(["Other Root CA"]);
-    expect(defaultTrustList({}).roots.map((r) => r.cn)).toEqual(["Synthetic Test Root CA"]);
+    expect(defaultTrustList().roots.map((r) => r.cn)).toEqual(["Synthetic Test Root CA"]);
     expect(() => loadTrustList(join(dir, "missing.pem"))).toThrow();
-    expect(() => defaultTrustList({ INQUEST_TRUST_ROOTS: join(dir, "missing.pem") })).toThrow();
+  });
+  it("the runtime trust list is the committed file only: INQUEST_TRUST_ROOTS is ignored (code_hash covers it)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "inquest-trust-"));
+    const f = join(dir, "roots.pem");
+    writeFileSync(f, toPem(otherRoot.der));
+    const before = process.env.INQUEST_TRUST_ROOTS;
+    process.env.INQUEST_TRUST_ROOTS = f;
+    try {
+      expect(defaultTrustList().roots.map((r) => r.cn)).toEqual(["Synthetic Test Root CA"]);
+    } finally {
+      if (before === undefined) delete process.env.INQUEST_TRUST_ROOTS;
+      else process.env.INQUEST_TRUST_ROOTS = before;
+    }
   });
   it("the committed test issuers chain to the committed root", () => {
     const certs = loadTrustList("fixtures/trust/certs/valuer.pem").roots;
     expect(certs[0].cn).toBe("Synthetic Valuer");
-    expect(certs[0].x509.verify(defaultTrustList({}).roots[0].x509.publicKey)).toBe(true);
+    expect(certs[0].x509.verify(defaultTrustList().roots[0].x509.publicKey)).toBe(true);
   });
 });

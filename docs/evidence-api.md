@@ -262,13 +262,13 @@ issuer signature is evidence of tampering); optional checks can never block PASS
 **Documents per asset type** (`SIGNED_DOCS` in `c08.ts`): `real_estate` = title, appraisal, insurance.
 An asset type without an entry gets `not_checked`.
 
-**Trust list.** `INQUEST_TRUST_ROOTS` = path to a PEM bundle of trusted root certificates (relative paths
-resolve against the repo root). Default: `fixtures/trust/roots.pem`, the synthetic **TEST ONLY** root
-that signs the fixture packs. In production this must be the real issuers' CAs (land registry, licensed
-valuers, insurers); the test root must never be trusted there. An unreadable or invalid `INQUEST_TRUST_ROOTS` bundle stops the
-pipeline with an error; if the default file is absent (e.g. an image without `fixtures/`) the list is empty,
-so every signature is untrusted (fail closed). The trust list is configuration, like `code_hash`: the same pack verified against a
-different list can give a different C08.
+**Trust list.** The committed `fixtures/trust/roots.pem` is the only trust list the pipeline uses, so
+`code_hash` covers it and the same pack + secret + code_hash still gives a byte-identical report. There is
+deliberately **no env override**: changing trusted issuers means committing a new `roots.pem` (a new
+`code_hash`). Today it holds the synthetic **TEST ONLY** root that signs the fixture packs; a production
+deployment commits the real issuers' CAs (land registry, licensed valuers, insurers) instead. A missing or
+invalid file stops the pipeline with an error (it never silently trusts nothing). Tests inject their own
+list through `ingest()`'s `trust` parameter. Images that run the pipeline (the enclave) must include the file.
 
 **Fixtures.** `fixtures/trust/` holds the synthetic PKI (made once by `pnpm --filter @inquest/evidence-api
 make-test-pki`). Only the public certificates are committed. The TEST signing keys in
