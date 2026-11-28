@@ -1,13 +1,14 @@
 // Devnet attestation source (contract §3-5), with an injected RPC. No network.
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { encodeAttestationData, fromHex, toHex, vec, concatBytes, type AttestationFields } from "@inquest/publisher";
-import { DevnetSource, type GetAccountInfo, type RpcAccount } from "../src/replay/devnet.js";
+import { DevnetSource, jsonRpcGetAccountInfo, type GetAccountInfo, type RpcAccount } from "../src/replay/devnet.js";
 import { SourceError } from "../src/replay/source.js";
 import { main, type CliDeps } from "../src/cli.js";
 import type { GitProbe } from "../src/config.js";
-import type { ReplayResult } from "../src/replay/replay.js";
+import { replay, type ReplayResult } from "../src/replay/replay.js";
+import type { Attestation, AttestationSource } from "../src/replay/source.js";
 
 const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const vector = JSON.parse(readFileSync(`${REPO}fixtures/vectors/attestation.json`, "utf8"));
@@ -221,5 +222,67 @@ describe("inquest replay --source devnet", () => {
     expect(out).toBe("");
     expect(err).toMatch(/could not replay/);
     expect(err).toMatch(re);
+  });
+});
+
+describe("review fixes", () => {
+  it.each(["", "abc; curl x|sh", "XYZ", "a".repeat(41)])("rejects on-chain code_hash %j", async (code_hash) => {
+    const data = encodeAttestationData({ ...fixtureFields(), code_hash });
+    const msg = await sourceError(source(rpc({ owner: SAS, data: accountWith(data) }).fn).fetch(ASSET));
+    expect(msg).toMatch(/invalid code_hash/);
+  });
+
+  describe("expiry", () => {
+    const att = (expires_at: bigint): Attestation => ({
+      asset_id: ASSET, overall: reportPass.overall, tier: reportPass.tier,
+      nav_total_minor: BigInt(reportPass.nav.total_minor), inputs_hash: reportPass.inputs_hash,
+      evidence_root: reportPass.evidence_root, code_hash: reportPass.code_hash, expires_at,
+    });
+    const src = (a: Attestation): AttestationSource => ({ description: "test", fetch: async () => a });
+    const run = (expires_at: bigint, now: bigint) =>
+      replay({
+        packDir: `${REPO}fixtures/packs/clean`, secret: Buffer.from("07".repeat(32), "hex"), assetId: ASSET,
+        source: src(att(expires_at)), git: { head: () => reportPass.code_hash, dirty: () => [] }, now,
+      });
+
+    it("live attestation: expiry check passes and the result matches", async () => {
+      const r = await run(100n, 100n);
+      expect(r.fields.find((f) => f.field === "expiry")?.match).toBe(true);
+      expect(r.ok).toBe(true);
+    });
+
+    it.each([[100n, 101n], [0n, 1n]])("expires_at %s at now %s fails the result", async (exp, now) => {
+      const r = await run(exp, now);
+      const f = r.fields.find((x) => x.field === "expiry");
+      expect(f?.match).toBe(false);
+      expect(f?.note).toMatch(/expired/);
+      expect(r.ok).toBe(false);
+    });
+  });
+
+  describe("jsonRpcGetAccountInfo (default RPC)", () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const stub = (status: number, body: unknown) =>
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status })));
+
+    it("decodes a base64 account", async () => {
+      stub(200, { result: { value: { owner: SAS, data: [Buffer.from(ACCOUNT).toString("base64"), "base64"] } } });
+      const a = await jsonRpcGetAccountInfo("http://127.0.0.1:8899", vector.derivation.attestation);
+      expect(a?.owner).toBe(SAS);
+      expect(toHex(a!.data)).toBe(vector.account_hex);
+    });
+    it("returns null for a missing account", async () => {
+      stub(200, { result: { value: null } });
+      expect(await jsonRpcGetAccountInfo("http://127.0.0.1:8899", "x")).toBeNull();
+    });
+    it.each([
+      [500, {}, /HTTP 500/],
+      [200, { error: { code: -32602, message: "bad" } }, /RPC error -32602/],
+      [200, {}, /no result/],
+      [200, { result: { value: { owner: SAS, data: ["AA==", "base58"] } } }, /unexpected account encoding/],
+    ])("throws on HTTP %s / body %j", async (status, body, re) => {
+      stub(status, body);
+      await expect(jsonRpcGetAccountInfo("http://127.0.0.1:8899", "x")).rejects.toThrow(re);
+    });
   });
 });
