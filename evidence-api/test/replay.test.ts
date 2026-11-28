@@ -1,6 +1,6 @@
 // Replay tests (plan §6.1 "Replay"), against the local attestation source.
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -122,9 +122,14 @@ describe("replay against a local report", () => {
     expect(code).toBe(1);
   });
 
-  it("the committed report_pass.json fixture replays (only its placeholder code_hash differs)", async () => {
-    const { out } = await cli(replayArgs({ secret: "07".repeat(32), report: "fixtures/report_pass.json" }));
-    expect(mismatched(JSON.parse(out))).toEqual(["code_hash"]);
+  it("the committed report_pass.json fixture fully matches at its own code_hash", async () => {
+    // The fixture names the commit that generated it, so a clone checked out there
+    // matches on every field. (HEAD moves on, so the checkout is simulated here.)
+    const fixture = JSON.parse(await readFile(join(REPO, "fixtures/report_pass.json"), "utf8"));
+    expect(fixture.code_hash).toMatch(/^[0-9a-f]{40}$/);
+    const { code, out } = await cli(replayArgs({ secret: "07".repeat(32), report: "fixtures/report_pass.json" }), git(fixture.code_hash));
+    expect(mismatched(JSON.parse(out))).toEqual([]);
+    expect(code).toBe(0);
   });
 });
 
