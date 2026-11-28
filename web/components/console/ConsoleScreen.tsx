@@ -1,7 +1,8 @@
 "use client";
 
-// INQUEST Console, for issuers: upload a pack (zip) or use a sample, watch the inspection, read the
-// report, then Publish to Solana. Publishing is the issuer's explicit decision: a PASS creates or
+// INQUEST Console, for issuers: choose a pack in the "Inspect a pack" dialog (a zip or a sample),
+// watch the inspection, read the report, then Publish to Solana. Choosing closes the dialog and starts
+// the inspection; the page itself is only the inspection, so Publish is in view without scrolling. Publishing is the issuer's explicit decision: a PASS creates or
 // refreshes the stamp, a FAIL revokes it (the publisher's reconcile decides; we show its action).
 // The reveal is presentation only: the evidence API returns the whole report at once (its real time
 // is shown), and the rows are then revealed in order at a fixed cadence.
@@ -22,8 +23,8 @@ import { Plot } from "../plot/Plot";
 import { Slab, type ScanState, type SealState } from "../slab/Slab";
 import { AssetTable } from "./AssetTable";
 import { DocStack } from "./DocStack";
-import { DropZone } from "./DropZone";
-import { SampleList, type SampleRow } from "./SampleList";
+import { PackDialog } from "./PackDialog";
+import type { SampleRow } from "./SampleList";
 import st from "../card/Stage.module.css";
 import s from "./Console.module.css";
 
@@ -106,7 +107,10 @@ export function ConsoleScreen({
 }) {
   const simulated = mode === "simulated";
   const [rows, setRows] = useState(initialRows);
-  const [file, setFile] = useState<File | null>(null);
+  /** The pack being read, by file name, until its report arrives. */
+  const [pending, setPending] = useState<string | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState<Phase>(initial ? "done" : "idle");
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -152,10 +156,19 @@ export function ConsoleScreen({
     setPublished(false);
   };
 
-  const inspectUpload = useCallback(async () => {
-    if (!file) return;
+  /** A server-side problem: back to the dialog, with the message where the pack is chosen. */
+  const failed = (message: string) => {
+    setError(message);
+    setPending(null);
+    setPhase("idle");
+    setDialogOpen(true);
+  };
+
+  const inspectUpload = useCallback(async (file: File) => {
     const run = ++runId.current;
     clear();
+    setDialogOpen(false);
+    setPending(file.name);
     setProgress(0);
     setPhase("uploading");
     const res = await uploadZip(file, (p) => {
@@ -164,28 +177,29 @@ export function ConsoleScreen({
     });
     if (run !== runId.current) return;
     if (!res.ok) {
-      setError(res.message);
-      setPhase("idle");
+      failed(res.message);
       return;
     }
+    setPending(null);
     setSeal(sealFor(res.data.assetId));
     await reveal(res.data, run);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file, reveal, rows]);
+  }, [reveal, rows]);
 
   const inspectSample = useCallback(
     async (sample: string) => {
       const run = ++runId.current;
       clear();
-      setFile(null);
+      setDialogOpen(false);
+      setPending(sample);
       setPhase("running");
       const res = await postJson<Inspected>("/api/console/inspect", { sample });
       if (run !== runId.current) return;
       if (!res.ok) {
-        setError(res.message);
-        setPhase("idle");
+        failed(res.message);
         return;
       }
+      setPending(null);
       setSeal(sealFor(res.data.assetId));
       await reveal(res.data, run);
     },
@@ -239,65 +253,54 @@ export function ConsoleScreen({
   const canPublish = phase === "done" && !!result && !published && !publishing;
   const marketHref = asset ? `/market/${asset.id}` : null;
 
+  const empty = !result && !pending;
+  const openDialog = () => {
+    setError(null);
+    setDialogOpen(true);
+  };
+  const status =
+    phase === "uploading" ? `Uploading ${pending ?? ""}… ${Math.round(progress * 100)}%` : phase === "running" ? "Reading documents…" : "";
+
   return (
-    <div className={s.console}>
-      <div className={s.intake}>
-        {!embed && <h1 className={`display ${s.title}`}>Console</h1>}
-        <section className={s.panel} aria-labelledby="pack-title">
-          <h2 id="pack-title" className={s.h3}>
-            Evidence pack
-          </h2>
-          <DropZone
-            file={file}
-            disabled={busy}
-            onFile={(f) => {
-              setFile(f);
-              setError(null);
-            }}
-            onReject={(m) => {
-              setFile(null);
-              setError(m);
-            }}
-          />
-          {phase === "uploading" && (
-            <div className={s.progress} role="progressbar" aria-label="Uploading" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
-              <span className={s.progressBar} style={{ width: `${Math.round(progress * 100)}%` }} />
-            </div>
-          )}
-          <p className={s.status} aria-live="polite">
-            {phase === "uploading" ? `Uploading ${file?.name ?? ""}… ${Math.round(progress * 100)}%` : phase === "running" ? "Reading documents…" : ""}
-          </p>
-          <button type="button" className={`btn ${!result || busy ? "btnMint" : ""} ${s.action}`} disabled={!file || busy} onClick={() => void inspectUpload()}>
-            {busy ? "Inspecting…" : "Inspect pack"}
-          </button>
-          {error && (
-            <p className={s.error} role="alert">
-              {error}
-            </p>
-          )}
-        </section>
-        <SampleList samples={samples} disabled={busy} onUse={(f) => void inspectSample(f)} />
-      </div>
+    <div className={`${s.console} ${embed ? s.embedded : ""}`}>
+      {!embed && <h1 className={`display ${s.title}`}>Console</h1>}
 
       <div className={s.inspection} aria-live="polite">
-        {!result && phase !== "running" && phase !== "uploading" ? (
+        {empty ? (
           <div className={s.empty}>
             <p className={s.emptyHead}>No pack inspected yet.</p>
-            <p className={s.muted}>Drop a zip or use a sample. The report appears here, then you decide whether to publish it to Solana.</p>
+            <p className={s.muted}>Choose an evidence pack: drop a zip or use a sample. The report appears here, then you decide whether to publish it to Solana.</p>
+            <button ref={trigger} type="button" className={`btn btnMint ${s.action}`} onClick={openDialog} aria-haspopup="dialog">
+              Inspect a pack
+            </button>
           </div>
         ) : (
           <>
             <header className={s.subjectHead}>
-              <h2 className={`display ${s.subjectTitle}`}>{asset ? asset.name : result ? "Uploaded asset" : "Reading the pack…"}</h2>
-              {result && (
-                <p className={s.muted}>
-                  <code>{result.assetId}</code> from {result.source.kind === "sample" ? result.source.file : result.source.name}
-                  {!result.known && ". Not listed on the partner marketplace."}
-                </p>
-              )}
+              <div className={s.subjectText}>
+                <h2 className={`display ${s.subjectTitle}`}>{asset ? asset.name : result ? "Uploaded asset" : "Reading the pack…"}</h2>
+                {result ? (
+                  <p className={s.muted}>
+                    <code>{result.assetId}</code> from {result.source.kind === "sample" ? result.source.file : result.source.name}
+                    {!result.known && ". Not listed on the partner marketplace."}
+                  </p>
+                ) : (
+                  <p className={s.muted}>
+                    {pending} <span className={s.status}>{status}</span>
+                  </p>
+                )}
+              </div>
+              <button ref={trigger} type="button" className={`btn ${s.again}`} disabled={busy} onClick={openDialog} aria-haspopup="dialog">
+                Inspect another pack
+              </button>
             </header>
-            <div className={s.subjectRow}>
-              <div className={`${st.case} ${s.miniCase}`}>
+            {phase === "uploading" && (
+              <div className={s.progress} role="progressbar" aria-label="Uploading" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+                <span className={s.progressBar} style={{ width: `${Math.round(progress * 100)}%` }} />
+              </div>
+            )}
+            <div className={s.stage}>
+              <div className={`${st.case} ${s.miniCase} ${!result ? s.caseWaiting : ""}`}>
                 {card ? (
                   <div className={s.miniSlab}>
                     <Slab card={card} seal={seal} scan={scan} mismatch={mismatch} />
@@ -320,15 +323,20 @@ export function ConsoleScreen({
                 />
                 {phase === "done" && report && <Verdict report={report} unit={plot ? "unit" : "share"} />}
               </div>
-            </div>
-
-            {phase === "done" && report && (
               <section className={`${st.chain} ${s.publish}`} aria-labelledby="publish-title">
-                <h2 id="publish-title" className={st.h2}>
+                <h2 id="publish-title" className={`${st.h2} ${s.publishTitle}`}>
                   On Solana
                 </h2>
-                {!published && !publishing && chainState.kind !== "error" && <p>{publishIntent(report, stampOf(result?.assetId)?.kind)}</p>}
-                <ChainStatus state={chainState} simulated={simulated} explorer={explorer} enclave={enclave} />
+                <div className={s.publishBody}>
+                  {phase !== "done" || !report ? (
+                    <p className={s.muted}>Waiting for the checks. Then you decide whether to publish.</p>
+                  ) : (
+                    <>
+                      {!published && !publishing && chainState.kind !== "error" && <p>{publishIntent(report, stampOf(result?.assetId)?.kind)}</p>}
+                      <ChainStatus state={chainState} simulated={simulated} explorer={explorer} enclave={enclave} />
+                    </>
+                  )}
+                </div>
                 <div className={s.publishRow}>
                   <button type="button" className={`btn ${canPublish ? "btnMint" : ""} ${st.action}`} disabled={!canPublish} onClick={() => void publish()}>
                     {publishing ? "Publishing…" : published ? "Published" : "Publish to Solana"}
@@ -338,14 +346,14 @@ export function ConsoleScreen({
                       See it on the partner marketplace
                     </Link>
                   )}
-                  {published && (
-                    <Link href={`/audit/${encodeURIComponent(result!.assetId)}`} className={s.textLink} target={embed ? "_top" : undefined}>
+                  {published && result && (
+                    <Link href={`/audit/${encodeURIComponent(result.assetId)}`} className={s.textLink} target={embed ? "_top" : undefined}>
                       Check the evidence
                     </Link>
                   )}
                 </div>
               </section>
-            )}
+            </div>
           </>
         )}
       </div>
@@ -353,6 +361,17 @@ export function ConsoleScreen({
       <div className={s.assetsCol}>
         <AssetTable rows={rows} embed={embed} />
       </div>
+
+      <PackDialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        returnFocus={trigger}
+        samples={samples}
+        error={error}
+        onFile={(f) => void inspectUpload(f)}
+        onReject={setError}
+        onSample={(f) => void inspectSample(f)}
+      />
     </div>
   );
 }

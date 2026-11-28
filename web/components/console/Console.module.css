@@ -1,32 +1,35 @@
-/* INQUEST Console: intake on the left (4 of 12 columns), the inspection on the right (8), the
-   asset table full width below. One column under 960px, which is also the Demo view pane. */
+/* INQUEST Console: the inspection full width (intake lives in the "Inspect a pack" dialog), the
+   asset table below it. The inspection's columns follow its own width (container queries), because
+   in the Demo view the Console is an iframe about 700px wide. */
 .console {
   max-width: calc(var(--max) + 2 * var(--side));
   margin: 0 auto;
-  padding: 24px var(--side) 72px;
+  padding: 20px var(--side) 72px;
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 32px var(--gutter);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
   align-items: start;
 }
 
-.intake {
-  grid-column: span 4;
-  display: grid;
-  gap: 24px;
-  min-width: 0;
+.embedded {
+  padding-top: 12px;
+  gap: 16px;
+}
+
+.embedded .inspection {
+  gap: 12px;
 }
 
 .inspection {
-  grid-column: span 8;
+  container-type: inline-size;
   display: grid;
-  gap: 22px;
+  gap: 16px;
   min-width: 0;
 }
 
 .assetsCol {
-  grid-column: 1 / -1;
   min-width: 0;
+  padding-top: 24px;
 }
 
 .title {
@@ -58,9 +61,8 @@
 }
 
 .status {
-  min-height: 1.55em;
-  font-size: var(--t-13);
-  color: var(--muted);
+  font-weight: 700;
+  color: var(--text);
 }
 
 .error {
@@ -219,7 +221,7 @@ a.textBtn:hover {
 
 .empty {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   padding: 32px;
   border-radius: var(--radius);
   box-shadow: inset 0 0 0 1px var(--rule);
@@ -231,9 +233,22 @@ a.textBtn:hover {
   font-size: var(--t-20);
 }
 
+.empty .action {
+  margin-top: 12px;
+}
+
+/* The head row: what's being inspected, and the way to pick another pack. */
 .subjectHead {
   display: grid;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.subjectText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 .subjectTitle {
@@ -241,20 +256,31 @@ a.textBtn:hover {
   line-height: 1.15;
 }
 
-.subjectRow {
+.again {
+  flex: none;
+}
+
+/* Case, checks, On Solana. One column by default; side by side as the container allows. */
+.stage {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: var(--gutter);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "case" "report" "publish";
+  gap: 20px var(--gutter);
   align-items: start;
 }
 
-.miniCase {
+.stage > .miniCase {
+  grid-area: case;
   min-height: 0;
-  padding: 28px 24px;
+  padding: 24px 20px;
+}
+
+.caseWaiting {
+  aspect-ratio: 5 / 6;
 }
 
 .miniSlab {
-  width: min(100%, 270px);
+  width: min(100%, 260px);
 }
 
 .miniPlot {
@@ -262,13 +288,26 @@ a.textBtn:hover {
 }
 
 .report {
+  grid-area: report;
   display: grid;
-  gap: 18px;
+  gap: 16px;
   min-width: 0;
 }
 
+/* NAV, per share and tier on one line in a narrow report column. */
+.report dl {
+  column-gap: 24px;
+}
+
 .publish {
-  max-width: 720px;
+  grid-area: publish;
+  min-width: 0;
+}
+
+.publishBody {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
 }
 
 .publishRow {
@@ -276,6 +315,65 @@ a.textBtn:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 20px;
+}
+
+@container (max-width: 999px) {
+  .stage {
+    row-gap: 16px;
+  }
+  .subjectTitle {
+    font-size: var(--t-25);
+  }
+  /* The secondary action stays a pill, one size down, so the pack's name keeps one line. */
+  .again {
+    min-height: 42px;
+    padding: 0 18px;
+    font-size: var(--t-13);
+  }
+  /* A narrow report column: NAV, per share and tier stay on one line, even for rupee figures. */
+  .report dd {
+    font-size: var(--t-20);
+  }
+  .publish {
+    padding: 14px 18px 16px;
+    gap: 10px;
+  }
+}
+
+@container (min-width: 560px) {
+  .stage {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    grid-template-areas: "case report" "publish publish";
+    column-gap: 20px;
+  }
+  /* Full width under case and checks: what publishing does on the left, the button on the right. */
+  .publish {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 24px;
+    align-items: center;
+  }
+  .publishTitle {
+    grid-column: 1 / -1;
+  }
+  .publishRow {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+}
+
+@container (min-width: 1000px) {
+  .stage {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 3fr);
+    grid-template-areas: "case report publish";
+    column-gap: var(--gutter);
+  }
+  .publish {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .publishRow {
+    flex-direction: row;
+    align-items: center;
+  }
 }
 
 .textLink {
@@ -387,29 +485,18 @@ a.textBtn:hover {
   color: var(--bad);
 }
 
-@media (max-width: 1100px) {
-  .subjectRow {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .miniCase {
-    justify-self: start;
-    width: min(100%, 420px);
-  }
-}
-
-@media (max-width: 960px) {
-  .intake,
-  .inspection {
-    grid-column: 1 / -1;
-  }
-  .console {
-    padding-top: 16px;
-  }
-}
-
 @media (max-width: 640px) {
   .action {
     justify-self: stretch;
+  }
+  .subjectHead {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .again {
+    justify-self: start;
+  }
+  .console {
+    padding-top: 16px;
   }
   .title {
     font-size: var(--t-31);
