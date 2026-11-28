@@ -175,7 +175,7 @@ Captured from `/run` on the clean pack (the same values as `fixtures/report_pass
   "method_version": "nav-v0.1",
   "evidence_root": "1a52602b2a9a0c64825c4d9fabd8a330b62666f54f6ae35b04efc879625997f2",
   "inputs_hash": "2478490b12997e310c221f740b25fc3ad6f1aff600941eb82e0ac169131fcadc",
-  "code_hash": "bd8e8f51fe1ec51689120973243395cb18ca53bf",
+  "code_hash": "d82c49355acf2c8b64952f81c84b3e73b29ccec4",
   "unresolved": []
 }
 ```
@@ -241,7 +241,7 @@ unchanged. There is no FX conversion.
 | `fixtures/packs/<variant>/` | the clean pack and 7 failing variants (synthetic data) |
 
 Both report fixtures were generated with `pack_secret` = 32 bytes of `0x07`, `pack_id` = `pk_fixture`, and
-`code_hash` = `bd8e8f51fe1ec51689120973243395cb18ca53bf` (the freeze v2 commit). At that commit,
+`code_hash` = `d82c49355acf2c8b64952f81c84b3e73b29ccec4` (regenerated for the domain-tagged asset_hash). At that commit,
 
 ```sh
 pnpm inquest replay --pack fixtures/packs/clean \
