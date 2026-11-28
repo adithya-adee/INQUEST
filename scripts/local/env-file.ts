@@ -33,6 +33,18 @@ export const REQUIRED_ENV_KEYS = [
   "INQUEST_CODE_HASH",
 ] as const;
 
+/**
+ * Enclave mode (ENCLAVE_URL set): the enclave holds packs in sealed storage, so
+ * there is no PACK_SECRET_KEY; the enclave keys are required instead.
+ */
+export const ENCLAVE_ENV_KEYS = [
+  ...REQUIRED_ENV_KEYS.filter((k) => k !== "PACK_SECRET_KEY"),
+  "ENCLAVE_URL",
+  "ENCLAVE_PUBKEY",
+  "ENCLAVE_RECORD",
+  "ENCLAVE_PUBLISH_TOKEN",
+] as const;
+
 export type EnvMap = Record<string, string>;
 
 export function formatEnvFile(vars: EnvMap, header?: string): string {
@@ -66,7 +78,8 @@ export function parseEnvFile(text: string): EnvMap {
 }
 
 export function assertRequiredEnv(env: EnvMap): void {
-  const missing = REQUIRED_ENV_KEYS.filter((k) => !env[k]);
+  const required: readonly string[] = env.ENCLAVE_URL ? ENCLAVE_ENV_KEYS : REQUIRED_ENV_KEYS;
+  const missing = required.filter((k) => !env[k]);
   if (missing.length) throw new Error(`local env is missing ${missing.join(", ")}`);
 }
 

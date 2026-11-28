@@ -44,3 +44,22 @@ describe("stackEnv", () => {
     expect(codePathsFor(true)).toEqual([...CODE_PATHS, "enclave"]);
   });
 });
+
+describe("assertRequiredEnv per mode", () => {
+  it("default mode still requires PACK_SECRET_KEY", async () => {
+    const { REQUIRED_ENV_KEYS, assertRequiredEnv } = await import("../local/env-file.js");
+    const env = Object.fromEntries(REQUIRED_ENV_KEYS.map((k) => [k, "v"]));
+    expect(() => assertRequiredEnv(env)).not.toThrow();
+    delete env.PACK_SECRET_KEY;
+    expect(() => assertRequiredEnv(env)).toThrow(/missing PACK_SECRET_KEY/);
+  });
+
+  it("enclave mode does not need PACK_SECRET_KEY but needs the enclave keys", async () => {
+    const { assertRequiredEnv } = await import("../local/env-file.js");
+    const e = stackEnv({ ...input, enclave: { url: "http://127.0.0.1:8787", pubkey: "PUB", record: "REC", dataDir: "/d" } });
+    expect(() => assertRequiredEnv(e)).not.toThrow();
+    const noToken = { ...e };
+    delete noToken.ENCLAVE_PUBLISH_TOKEN;
+    expect(() => assertRequiredEnv(noToken)).toThrow(/missing ENCLAVE_PUBLISH_TOKEN/);
+  });
+});
