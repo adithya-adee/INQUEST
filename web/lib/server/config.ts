@@ -22,6 +22,11 @@ export interface ChainSettings {
   schema: string;
   /** Optional override; the publisher's GATE_PROGRAM_ID constant otherwise. */
   gate: string | undefined;
+  /**
+   * The signer's EnclaveRecord (ENCLAVE_RECORD, written by pnpm local:up with ENCLAVE_URL). When the
+   * gate runs enclave policy 1, require_verified needs it as remaining_accounts[0].
+   */
+  enclaveRecord: string | undefined;
 }
 
 export interface EnclaveSettings {
@@ -133,6 +138,7 @@ export function chainSettings(env: Env = serverEnv()): ChainSettings {
     credential: need(env, "SAS_CREDENTIAL", "CHAIN_MODE=chain"),
     schema: need(env, "SAS_SCHEMA", "CHAIN_MODE=chain"),
     gate: env.GATE_PROGRAM_ID?.trim() || undefined,
+    enclaveRecord: env.ENCLAVE_RECORD?.trim() || undefined,
   };
 }
 

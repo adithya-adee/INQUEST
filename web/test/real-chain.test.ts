@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  AccountRole,
   createKeyPairSignerFromPrivateKeyBytes,
   decompileTransactionMessage,
   getBase58Decoder,
@@ -124,12 +125,14 @@ const getKeys = () =>
     return { publisher, caller, credential, schema: await schemaAddress(credential) };
   })());
 
-async function setup(opts: { enclave?: EnclaveSettings; fetch?: typeof fetch; publisher?: () => Promise<KeyPairSigner> } = {}) {
+async function setup(
+  opts: { enclave?: EnclaveSettings; enclaveRecord?: string; fetch?: typeof fetch; publisher?: () => Promise<KeyPairSigner> } = {},
+) {
   const k = await getKeys();
   const cluster = new FakeCluster({ publisher: k.publisher.address, credential: k.credential, schema: k.schema, gate: GATE_PROGRAM_ID });
   const adapter = new RealChainAdapter(
     cfg,
-    { rpcUrl: "http://localhost:8899", cluster: "localnet", credential: k.credential, schema: k.schema, gate: undefined },
+    { rpcUrl: "http://localhost:8899", cluster: "localnet", credential: k.credential, schema: k.schema, gate: undefined, enclaveRecord: opts.enclaveRecord },
     {
       rpc: cluster,
       publisher: opts.publisher ?? (async () => k.publisher),
@@ -190,6 +193,23 @@ describe("chain adapter: checkGate (require_verified, skipPreflight)", () => {
     expect(tx).toMatchObject({ skipPreflight: true, feePayer: k.caller.address, signature: r.signature });
     expect(tx?.instructions[0]?.programAddress).toBe(GATE_PROGRAM_ID);
     expect(Array.from(tx?.instructions[0]?.data?.subarray(0, 8) ?? [])).toEqual(Array.from(REQUIRE_VERIFIED_DISCRIMINATOR));
+  });
+
+  it("passes only config and attestation when no EnclaveRecord is configured", async () => {
+    const { adapter, cluster } = await setup();
+    await adapter.publish("pass");
+    await adapter.checkGate(ASSET);
+    expect(cluster.sent.at(-1)?.instructions[0]?.accounts).toHaveLength(2);
+  });
+
+  it("appends ENCLAVE_RECORD as remaining_accounts[0] (read-only) for an enclave-policy gate", async () => {
+    const record = SAS_PROGRAM_ID as string; // any valid address stands in for the EnclaveRecord PDA
+    const { adapter, cluster } = await setup({ enclaveRecord: record });
+    await adapter.publish("pass");
+    await adapter.checkGate(ASSET);
+    const accounts = cluster.sent.at(-1)?.instructions[0]?.accounts ?? [];
+    expect(accounts).toHaveLength(3);
+    expect(accounts[2]).toMatchObject({ address: record, role: AccountRole.READONLY });
   });
 
   it("lands a refused purchase as a failed transaction: AttestationMissing with a signature", async () => {

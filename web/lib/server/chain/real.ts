@@ -10,6 +10,7 @@
 //                    extractCustomErrorCode + gateErrorName.
 import "server-only";
 import {
+  AccountRole,
   address,
   getBase64EncodedWireTransaction,
   getSignatureFromTransaction,
@@ -62,6 +63,7 @@ export class RealChainAdapter implements ChainAdapter {
   private readonly credential: Address;
   private readonly schema: Address;
   private readonly gate: Address;
+  private readonly enclaveRecord: Address | undefined;
 
   constructor(
     private readonly cfg: WebConfig,
@@ -72,6 +74,7 @@ export class RealChainAdapter implements ChainAdapter {
     this.credential = address(settings.credential);
     this.schema = address(settings.schema);
     this.gate = settings.gate ? address(settings.gate) : GATE_PROGRAM_ID;
+    this.enclaveRecord = settings.enclaveRecord ? address(settings.enclaveRecord) : undefined;
   }
 
   /** Build, sign, send and wait for one transaction. Resolves with its final status. */
@@ -139,7 +142,11 @@ export class RealChainAdapter implements ChainAdapter {
     const base = { mode: this.mode, assetId, program: this.gate as string };
     if (!isValidAssetId(assetId)) return { ...base, ok: false, code: 6009, error: "InvalidAssetId", signature: null };
     const d = await deriveWith(assetId, this.credential, this.schema, this.gate);
-    const ix = requireVerifiedIx({ assetId, config: await configPda(this.gate), attestation: d.attestation, gate: this.gate });
+    const baseIx = requireVerifiedIx({ assetId, config: await configPda(this.gate), attestation: d.attestation, gate: this.gate });
+    // Enclave policy 1 (local:up with ENCLAVE_URL): the signer's EnclaveRecord goes in remaining_accounts[0].
+    const ix: Instruction = this.enclaveRecord
+      ? { ...baseIx, accounts: [...(baseIx.accounts ?? []), { address: this.enclaveRecord, role: AccountRole.READONLY }] }
+      : baseIx;
     // skipPreflight: a refusal must land on chain as a failed transaction, with a signature.
     const { signature, err } = await this.submit([ix], await this.deps.caller(), true);
     if (!err) return { ...base, ok: true, signature };
