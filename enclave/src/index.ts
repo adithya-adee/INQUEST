@@ -13,3 +13,5 @@ export * from "./dev-qe/x509.js";
 export * from "./url.js";
 export * from "./deploy.js";
 export * from "./der.js";
+export * from "./eventlog.js";
+export * from "./dstack-socket.js";

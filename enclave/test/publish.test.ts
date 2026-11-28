@@ -60,17 +60,69 @@ describe("publisher concurrency", () => {
 });
 
 describe("publisher timeouts", () => {
-  it("bounds the RPC send and frees the asset lock", async () => {
+  it("a timed-out send returns fast but keeps the asset locked until the raw send settles", async () => {
+    let settleFirst!: (sig: string) => void;
+    let calls = 0;
+    const chain: ChainClient = {
+      getAccount: async () => null,
+      send: () => (++calls === 1 ? new Promise<string>((r) => (settleFirst = r)) : Promise.resolve("sig-second")),
+    };
+    const publish = makePublisher({ signer, credential: CREDENTIAL, schema: SCHEMA, fetchReport, chain, chainTimeoutMs: 30 });
+
+    const t0 = Date.now();
+    const line = await publish("a1");
+    expect(Date.now() - t0).toBeLessThan(1_000);
+    expect(line).toMatchObject({ action: "error", signatures: [] });
+    expect(line.error).toMatch(/RPC send\/confirm timed out after 30 ms/);
+
+    // Same asset: must wait while the first raw send may still land.
+    let secondDone = false;
+    const second = publish("a2").then((l) => ((secondDone = true), l));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(calls).toBe(1);
+    expect(secondDone).toBe(false);
+
+    // A different asset is not blocked.
+    expect(await publish("b")).toMatchObject({ asset_id: "INQ-OTHER-0002", signatures: ["sig-second"] });
+
+    settleFirst("sig-late");
+    expect(await second).toMatchObject({ action: "create", signatures: ["sig-second"] });
+    expect(calls).toBe(3);
+  });
+
+  it("a raw send that never settles releases the lock after lockHoldMaxMs", async () => {
     let calls = 0;
     const chain: ChainClient = {
       getAccount: async () => null,
       send: () => (++calls === 1 ? new Promise<string>(() => {}) : Promise.resolve("sig-ok")),
     };
-    const publish = makePublisher({ signer, credential: CREDENTIAL, schema: SCHEMA, fetchReport, chain, chainTimeoutMs: 30 });
-    const line = await publish("a1");
-    expect(line).toMatchObject({ action: "error", signatures: [] });
-    expect(line.error).toMatch(/RPC send\/confirm timed out after 30 ms/);
+    const publish = makePublisher({
+      signer,
+      credential: CREDENTIAL,
+      schema: SCHEMA,
+      fetchReport,
+      chain,
+      chainTimeoutMs: 30,
+      lockHoldMaxMs: 80,
+    });
+    expect((await publish("a1")).error).toMatch(/timed out/);
+    const t0 = Date.now();
     expect(await publish("a2")).toMatchObject({ action: "create", signatures: ["sig-ok"] });
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(40);
+  });
+
+  it("a send that fails fast releases the lock at once", async () => {
+    let calls = 0;
+    const chain: ChainClient = {
+      getAccount: async () => null,
+      send: async () => {
+        if (++calls === 1) throw new Error("blockhash not found");
+        return "sig-ok";
+      },
+    };
+    const publish = makePublisher({ signer, credential: CREDENTIAL, schema: SCHEMA, fetchReport, chain });
+    expect((await publish("a1")).error).toMatch(/blockhash not found/);
+    expect(await publish("a2")).toMatchObject({ signatures: ["sig-ok"] });
   });
 
   it("bounds getAccount", async () => {

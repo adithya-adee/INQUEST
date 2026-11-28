@@ -34,6 +34,11 @@ COPY packages/core/src packages/core/src
 COPY publisher/src publisher/src
 COPY enclave/src enclave/src
 
+# Non-root by default. The enclave needs read+write on the dstack socket
+# (/var/run/dstack.sock, mounted by the compose). At startup it checks this and
+# exits 78 with a clear message if the socket is missing or root-only; then add
+# `group_add: ["<socket gid>"]` (preferred) or `user: "0:0"` to the service in
+# enclave/docker-compose.yml and re-render the compose.
 USER node
 EXPOSE 8787
 CMD ["enclave/node_modules/.bin/tsx", "enclave/src/bin/enclave.ts"]
