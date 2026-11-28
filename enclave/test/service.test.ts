@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:f
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { address } from "@solana/kit";
 import { SAS_PROGRAM_ID } from "@inquest/publisher";
@@ -111,7 +112,7 @@ describe("evidence routes over sealed storage", () => {
   });
 
   it("matches an offline replay from the documents + returned secret", async () => {
-    const offline = runPipeline(await loadPackDir(new URL("clean/", FIX).pathname), {
+    const offline = runPipeline(await loadPackDir(fileURLToPath(new URL("clean/", FIX))), {
       packId: clean.pack_id,
       packSecret: Buffer.from(clean.pack_secret, "hex"),
       codeHash: CODE_HASH,
