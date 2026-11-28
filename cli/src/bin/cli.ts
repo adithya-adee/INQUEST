@@ -62,7 +62,7 @@ async function main(): Promise<number> {
     return 2;
   }
   if (!isValidAssetId(assetId)) {
-    print({ asset_id: assetId, verified: false, error_code: 6009, error_name: "InvalidAssetId", message: "asset_id must match ^[A-Z0-9-]{1,64}$" });
+    print({ asset_id: assetId, verified: false, error_code: 6009, error_name: "InvalidAssetId", message: "asset_id must be 1-64 bytes of [A-Z0-9-], starting and ending with [A-Z0-9]" });
     return 1;
   }
   const gateEnv = process.env.GATE_PROGRAM_ID?.trim();

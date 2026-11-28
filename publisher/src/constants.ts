@@ -11,7 +11,7 @@ export const CONFIG_SEED = "config";
 export const ASSET_SEED = "asset";
 export const ASSET_HASH_DOMAIN = "inquest:asset:v1";
 export const MAX_ASSET_ID_LEN = 64;
-export const ASSET_ID_RE = /^[A-Z0-9-]{1,64}$/;
+export const ASSET_ID_RE = /^[A-Z0-9](?:[A-Z0-9-]{0,62}[A-Z0-9])?$/;
 
 export const SAS_CREDENTIAL_SEED = "credential";
 export const SAS_SCHEMA_SEED = "schema";

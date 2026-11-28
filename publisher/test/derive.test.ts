@@ -71,11 +71,11 @@ describe("derivation chain == fixture", () => {
 });
 
 describe("asset_id charset ^[A-Z0-9-]{1,64}$", () => {
-  it.each(["A", "INQ-IN-2026-0001", "X".repeat(64), "0-9"])("accepts %s", (id) => {
+  it.each(["A", "INQ-IN-2026-0001", "X".repeat(64), "0-9", "A--B"])("accepts %s", (id) => {
     expect(isValidAssetId(id)).toBe(true);
     expect(() => assetHash(id)).not.toThrow();
   });
-  it.each(["", "inq-1", "INQ_1", "INQ 1", "X".repeat(65), "INQ-É", "INQ-1\n"])("rejects %j", (id) => {
+  it.each(["", "inq-1", "INQ_1", "INQ 1", "X".repeat(65), "INQ-É", "INQ-1\n", "-", "---", "-INQ", "INQ-"])("rejects %j", (id) => {
     expect(isValidAssetId(id)).toBe(false);
     expect(() => assetHash(id)).toThrow(InvalidAssetIdError);
   });
