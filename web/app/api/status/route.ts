@@ -14,6 +14,7 @@ export async function GET() {
       (h) => ({ ok: true as const, codeHash: h.code_hash }),
       (e: Error) => ({ ok: false as const, message: e.message }),
     );
-    return { chain: cfg.chain, api, packs: Object.fromEntries(packs()) };
+    const current = Object.fromEntries([...packs()].map(([a, p]) => [a, { packId: p.packId, scenario: p.scenario }]));
+    return { chain: cfg.chain, api, packs: current };
   });
 }

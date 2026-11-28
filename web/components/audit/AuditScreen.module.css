@@ -1,0 +1,413 @@
+.page {
+  max-width: calc(var(--max) + 2 * var(--side));
+  margin: 0 auto;
+  padding: 28px var(--side) 72px;
+  display: grid;
+  gap: 28px;
+}
+
+.intro {
+  display: grid;
+  gap: 6px;
+}
+
+.title {
+  font-size: var(--t-31);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+
+.lede,
+.help {
+  color: var(--steel);
+  max-width: 64ch;
+}
+
+.help {
+  font-size: var(--t-13);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+  row-gap: 40px;
+  align-items: start;
+}
+
+.proofCol {
+  grid-column: span 7;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.replayCol {
+  grid-column: span 5;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-left: var(--gutter);
+  border-left: 1px solid var(--rule);
+}
+
+.h2 {
+  font-size: var(--t-20);
+  font-weight: 800;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: var(--t-13);
+  font-weight: 600;
+  color: var(--steel);
+  flex: 1 1 260px;
+  max-width: 380px;
+}
+
+.field select {
+  min-height: 48px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--t-16);
+  font-weight: 500;
+}
+
+.primary {
+  justify-self: start;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary:hover:not(:disabled) {
+  background: #24323f;
+}
+
+.primary:disabled {
+  background: #8995a0;
+  cursor: default;
+}
+
+.error {
+  color: var(--stamp);
+  font-weight: 600;
+}
+
+/* ---------- proof path ---------- */
+
+.tree {
+  display: grid;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.path {
+  position: relative;
+  display: grid;
+  gap: 10px;
+}
+
+/* the spine the path climbs */
+.path::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 14px;
+  bottom: 14px;
+  width: 2px;
+  background: var(--rule);
+}
+
+.node {
+  position: relative;
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding-left: 28px;
+  transition: opacity 220ms ease-out;
+}
+
+.node::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--fog);
+  border: 2px solid var(--steel);
+}
+
+.hidden {
+  opacity: 0;
+}
+
+.nodeLabel {
+  font-size: var(--t-13);
+  font-weight: 700;
+  padding-top: 2px;
+}
+
+.hash {
+  font-size: var(--t-13);
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  line-height: 1.45;
+}
+
+.sib {
+  grid-column: 2;
+  font-size: var(--t-13);
+  color: var(--steel);
+}
+
+.sib code {
+  font-size: 0.95em;
+}
+
+.leafNode::before {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.rootNode {
+  padding-top: 10px;
+  padding-bottom: 12px;
+  padding-right: 12px;
+  border-radius: var(--radius);
+}
+
+.rootNode::before {
+  top: 16px;
+}
+
+.locked {
+  background: var(--verdigris-wash);
+  box-shadow: inset 0 0 0 2px var(--verdigris);
+}
+
+.locked::before {
+  background: var(--verdigris);
+  border-color: var(--verdigris);
+}
+
+.broken {
+  background: var(--stamp-wash);
+  box-shadow: inset 0 0 0 2px var(--stamp);
+}
+
+.broken::before {
+  background: var(--stamp);
+  border-color: var(--stamp);
+}
+
+.lock {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-weight: 700;
+  animation: lock 260ms ease-out both;
+}
+
+.lockOk {
+  color: var(--verdigris);
+}
+
+.lockBad {
+  color: var(--stamp);
+}
+
+@keyframes lock {
+  from {
+    transform: scale(0.98);
+    opacity: 0;
+  }
+}
+
+.record {
+  display: grid;
+  gap: 2px;
+  margin-left: 28px;
+  padding: 12px 14px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-size: var(--t-13);
+}
+
+.record div {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 12px;
+}
+
+.record dt {
+  color: var(--steel);
+}
+
+.record dd {
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin-left: 28px;
+  font-size: var(--t-13);
+  color: var(--steel);
+}
+
+/* ---------- replay ---------- */
+
+.replay {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.replayHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-20);
+  font-weight: 800;
+}
+
+.source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--t-13);
+  color: var(--steel);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-13);
+}
+
+.table th,
+.table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 7px 8px 7px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.table thead th {
+  color: var(--steel);
+  font-weight: 600;
+}
+
+.table tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.table code {
+  font-size: 0.95em;
+  white-space: nowrap;
+}
+
+.fieldNote {
+  display: block;
+  color: var(--steel);
+  margin-top: 2px;
+  max-width: 28ch;
+}
+
+.result {
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.result span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rowBad {
+  background: var(--stamp-wash);
+}
+
+.ok {
+  color: var(--verdigris);
+}
+
+.bad {
+  color: var(--stamp);
+}
+
+.unavailable {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--stamp);
+  font-weight: 600;
+}
+
+@media (max-width: 960px) {
+  .proofCol,
+  .replayCol {
+    grid-column: 1 / -1;
+  }
+  .replayCol {
+    padding-left: 0;
+    border-left: 0;
+    padding-top: 24px;
+    border-top: 1px solid var(--rule);
+  }
+}
+
+@media (max-width: 640px) {
+  .title {
+    font-size: var(--t-25);
+  }
+  .node {
+    grid-template-columns: 1fr;
+  }
+  .sib {
+    grid-column: 1;
+  }
+  .primary {
+    justify-self: stretch;
+    flex: 1 1 100%;
+  }
+  .table code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node {
+    transition: none;
+  }
+  .lock {
+    animation: none;
+  }
+}

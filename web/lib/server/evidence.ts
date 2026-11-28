@@ -14,6 +14,8 @@ export class EvidenceApiError extends Error {
 
 export interface InspectResult {
   packId: string;
+  /** Server-only: needed for replay. Never sent to the browser. */
+  packSecret: string;
   report: Report;
   /** Wall time of POST /packs/:id/run as measured by this server, in ms. */
   runMs: number;
@@ -70,8 +72,8 @@ export async function packForm(dirPath: string): Promise<FormData> {
   return form;
 }
 
-export async function uploadForm(cfg: WebConfig, form: FormData): Promise<{ pack_id: string; asset_id: string }> {
-  return (await call(cfg, "/packs", { method: "POST", body: form })) as { pack_id: string; asset_id: string };
+export async function uploadForm(cfg: WebConfig, form: FormData): Promise<{ pack_id: string; asset_id: string; pack_secret: string }> {
+  return (await call(cfg, "/packs", { method: "POST", body: form })) as { pack_id: string; asset_id: string; pack_secret: string };
 }
 
 export async function runPack(cfg: WebConfig, packId: string): Promise<Report> {
@@ -80,11 +82,11 @@ export async function runPack(cfg: WebConfig, packId: string): Promise<Report> {
 
 export async function inspectForm(cfg: WebConfig, form: FormData): Promise<InspectResult> {
   const t0 = performance.now();
-  const { pack_id } = await uploadForm(cfg, form);
+  const { pack_id, pack_secret } = await uploadForm(cfg, form);
   const t1 = performance.now();
   const report = await runPack(cfg, pack_id);
   const t2 = performance.now();
-  return { packId: pack_id, report, uploadMs: Math.round(t1 - t0), runMs: Math.round(t2 - t1) };
+  return { packId: pack_id, packSecret: pack_secret, report, uploadMs: Math.round(t1 - t0), runMs: Math.round(t2 - t1) };
 }
 
 export async function fetchProof(cfg: WebConfig, packId: string, recordId: string): Promise<ProofResponse> {

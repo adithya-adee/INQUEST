@@ -143,3 +143,14 @@
     justify-self: stretch;
   }
 }
+
+.auditLink {
+  font-size: var(--t-13);
+  color: var(--steel);
+}
+
+.auditLink a {
+  color: var(--ink);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}

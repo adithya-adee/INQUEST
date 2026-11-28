@@ -1,0 +1,14 @@
+.empty {
+  max-width: calc(var(--max) + 2 * var(--side));
+  margin: 0 auto;
+  padding: 32px var(--side);
+  display: grid;
+  gap: 12px;
+}
+
+.title {
+  font-size: var(--t-31);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}

@@ -3,6 +3,7 @@
 // Inspect, stamp, buy, forgery and the blocked purchase, on one screen. The choreography is
 // presentation only: the evidence API returns the whole report at once (its real time is
 // shown), and the rows are then revealed in order at a fixed cadence.
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Report } from "@inquest/core";
 import type { Asset } from "@/lib/shared/catalog";
@@ -227,6 +228,12 @@ export function CardScreen({
           </button>
           <BuyPanel state={buy} simulated={simulated} explorer={explorer} />
         </section>
+
+        {phase === "done" && (
+          <p className={s.auditLink}>
+            <Link href={`/card/${asset.id}/audit`}>Check the evidence</Link> record by record, or replay the pack.
+          </p>
+        )}
       </div>
     </div>
   );

@@ -1,12 +1,12 @@
 // Drive the card flow and take screenshots for the build-verify loop.
-//   pnpm --filter @inquest/web shoot <outDir> [screens] [baseUrl]   screens: card,collection (default: all)
+//   pnpm --filter @inquest/web shoot <outDir> [screens] [baseUrl]   screens: card,collection,audit (default: all)
 // Needs the web server and the evidence API running. Screenshots never go in the repo.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Page } from "@playwright/test";
 
 const out = process.argv[2];
-const screens = new Set((process.argv[3] ?? "card,collection").split(","));
+const screens = new Set((process.argv[3] ?? "card,collection,audit").split(","));
 const base = process.argv[4] ?? "http://localhost:3100";
 if (!out) throw new Error("usage: shoot <outDir> [screens] [baseUrl]");
 mkdirSync(out, { recursive: true });
@@ -23,6 +23,24 @@ async function collection(page: Page, tag: string, full: boolean) {
   if (box) await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.25);
   await page.waitForTimeout(300);
   await shot("2-foil");
+}
+
+async function audit(page: Page, tag: string, full: boolean, scenario = "clean") {
+  const shot = (name: string) => page.screenshot({ path: join(out, `${tag}-audit-${scenario}-${name}.png`), fullPage: full });
+  await page.request.post(`${base}/api/reset`);
+  const inspected = (await (await page.request.post(`${base}/api/inspect`, { data: { assetId: ASSET, scenario } })).json()) as { packId: string };
+  await page.request.post(`${base}/api/publish`, { data: { packId: inspected.packId } });
+  await page.goto(`${base}/card/${ASSET}/audit`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Check a record" }).click();
+  await page.waitForTimeout(700);
+  await shot("1-building");
+  await page.getByRole("status").filter({ hasText: /evidence root/ }).waitFor({ timeout: 15000 });
+  await page.waitForTimeout(400);
+  await shot("2-locked");
+  await page.getByRole("button", { name: "Replay pack" }).click();
+  await page.getByText(/fields? (match|don't match)|Nothing to compare/).first().waitFor({ timeout: 60000 });
+  await page.waitForTimeout(300);
+  await shot("3-replayed");
 }
 
 async function flow(page: Page, tag: string, full: boolean) {
@@ -68,6 +86,10 @@ try {
     page.on("pageerror", (e) => console.error(`[${tag}] page error:`, e.message));
     if (screens.has("collection")) await collection(page, tag, full);
     if (screens.has("card")) await flow(page, tag, full);
+    if (screens.has("audit")) {
+      await audit(page, tag, full);
+      await audit(page, tag, full, "forged_slab");
+    }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (overflow > 0) console.error(`[${tag}] horizontal overflow: ${overflow}px`);
     await ctx.close();

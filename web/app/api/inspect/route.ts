@@ -15,6 +15,7 @@ export async function POST(req: Request) {
     let form: FormData;
     let assetId: string;
     let scenario: string;
+    let dir: string | null = null;
     if ((req.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
       form = await req.formData();
       assetId = String(form.get("assetId") ?? "");
@@ -27,13 +28,15 @@ export async function POST(req: Request) {
       scenario = str(body, "scenario");
       const s = scenarioFor(assetId, scenario);
       if (!s) throw new BadRequest(`unknown pack ${scenario} for ${assetId}`);
+      dir = s.dir;
       form = await packForm(packDirPath(cfg, s.dir));
     }
     const result = await inspectForm(cfg, form);
     if (result.report.asset_id !== assetId) {
       throw new BadRequest(`That pack is for ${result.report.asset_id}, not ${assetId}.`);
     }
-    packs().set(assetId, { packId: result.packId, scenario });
-    return result;
+    const { packSecret, ...forBrowser } = result;
+    packs().set(assetId, { packId: result.packId, scenario, dir, packSecret, report: result.report });
+    return forBrowser;
   });
 }
