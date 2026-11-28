@@ -7,12 +7,14 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "make-packs": "tsx scripts/make-packs.ts && tsx scripts/make-reports.ts",
-    "validate-fixtures": "tsx scripts/validate-fixtures.ts"
+    "validate-fixtures": "tsx scripts/validate-fixtures.ts",
+    "make-vectors": "tsx scripts/make-attestation-vector.ts"
   },
   "dependencies": {
     "@fastify/multipart": "10.1.8",
     "@inquest/core": "workspace:*",
     "@inquest/publisher": "workspace:*",
+    "@solana/kit": "8.6.0",
     "fastify": "5.12.8",
     "pdf-lib": "^1.17.1",
     "unpdf": "^1.9.1",
