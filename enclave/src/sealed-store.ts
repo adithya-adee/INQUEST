@@ -14,6 +14,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Report, type Manifest } from "@inquest/core";
 import type { PackBackend } from "@inquest/evidence-api";
+import type { DstackLike } from "./identity.js";
 
 export const STORAGE_KEY_PATH = "inquest/storage/v1";
 export const STORAGE_KEY_PURPOSE = "storage";
@@ -27,6 +28,15 @@ const STORE_ID_RE = /^pk_[A-Za-z0-9_]{1,64}$/;
 
 export class SealedStoreError extends Error {
   override name = "SealedStoreError";
+}
+
+/** The 32-byte storage root, derived by dstack inside the TEE. Never log or persist it. */
+export async function deriveStorageRoot(dstack: DstackLike): Promise<Uint8Array> {
+  const { key } = await dstack.getKey(STORAGE_KEY_PATH, STORAGE_KEY_PURPOSE, STORAGE_KEY_ALGORITHM);
+  if (!(key instanceof Uint8Array) || key.length !== 32) {
+    throw new SealedStoreError(`dstack storage key must be 32 bytes, got ${key instanceof Uint8Array ? key.length : typeof key}`);
+  }
+  return key;
 }
 
 const isMissing = (e: unknown) => (e as NodeJS.ErrnoException).code === "ENOENT";

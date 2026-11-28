@@ -1,7 +1,7 @@
 {
   // Type-checks @inquest/evidence-api and @inquest/core with the base config they
   // are written for (strict, without noUncheckedIndexedAccess) and emits only
-  // declarations. tsconfig.json maps both packages to these .d.ts files, so
+  // declarations. tsconfig.check.json maps both packages to these .d.ts files, so
   // enclave/src keeps the full strict config without forking or editing them.
   "extends": "../tsconfig.base.json",
   "compilerOptions": {

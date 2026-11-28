@@ -18,7 +18,7 @@
     "capture-fixture": "tsx scripts/capture-fixture.ts",
     "simulator": "bash scripts/simulator.sh",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.deps.json && tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.deps.json && tsc -p tsconfig.check.json"
   },
   "dependencies": {
     "@inquest/core": "workspace:*",
