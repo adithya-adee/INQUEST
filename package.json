@@ -20,7 +20,8 @@
     "local:down": "tsx scripts/local-down.ts",
     "local:demo": "tsx scripts/local-demo.ts",
     "devnet:setup": "tsx scripts/devnet.ts setup",
-    "devnet:demo": "tsx scripts/devnet.ts demo"
+    "devnet:demo": "tsx scripts/devnet.ts demo",
+    "enclave:appkeys": "tsx enclave/scripts/appkeys.ts generate"
   },
   "packageManager": "pnpm@9.15.0",
   "devDependencies": {

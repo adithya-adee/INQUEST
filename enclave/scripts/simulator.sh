@@ -5,8 +5,21 @@
 #
 #   enclave/scripts/simulator.sh build    clone upstream dstack at a pinned rev and build the simulator
 #   enclave/scripts/simulator.sh start    start both; prints the env to export
+#   enclave/scripts/simulator.sh start --devnet
+#                                         same, but refuses the public upstream app keys:
+#                                         needs ENCLAVE_APPKEYS (private) and ENCLAVE_DEV_PKI_DIR
 #   enclave/scripts/simulator.sh stop
 #   enclave/scripts/simulator.sh status
+#
+# App keys: dstack derives every GetKey (the enclave's signing key and its
+# sealed-storage key) from appkeys.json. Upstream's sdk/simulator/appkeys.json
+# is PUBLIC, so by default (localnet, tests, CI) anyone can re-derive those keys.
+# ENCLAVE_APPKEYS=<path> copies a private file instead (pnpm enclave:appkeys
+# --out <path> creates one; keep it outside the repo and back it up). With
+# --devnet the script refuses to start without one.
+# ENCLAVE_DEV_PKI_DIR=<dir> keeps the Quoting Service's dev PKI (and so the dev
+# root fingerprint) outside the repo; --devnet requires it to be set.
+# DSTACK_SIM_CONTAINER (default inquest-dstack-sim) names the Docker container.
 #
 # Then: export DSTACK_SIMULATOR_ENDPOINT=http://127.0.0.1:8090
 #       export ENCLAVE_QE_URL=http://127.0.0.1:8091
@@ -28,7 +41,7 @@ set -euo pipefail
 DSTACK_REPO="https://github.com/Dstack-TEE/dstack.git"
 DSTACK_REV="b43a8a4b376a6b4ae9f4ac458aaa13aada2b5724" # main @ 2026-11-27
 RUST_IMAGE="rust:1.92-bookworm"
-CONTAINER="inquest-dstack-sim"
+CONTAINER="${DSTACK_SIM_CONTAINER:-inquest-dstack-sim}"
 PORT="${DSTACK_SIM_PORT:-8090}"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -73,10 +86,53 @@ build() {
   echo "built $BIN/dstack-simulator (dstack $DSTACK_REV)"
 }
 
-prepare_run() {
+DEVNET=0
+
+# Validate the app keys to use (format, not the public upstream ones when required).
+# Delegates to enclave/scripts/appkeys.ts, which never prints key bytes.
+check_appkeys() {
+  local file="$1" require_private="$2"
+  local args=(check "$file" --upstream "$SRC/sdk/simulator/appkeys.json")
+  [[ "$require_private" == "1" ]] && args+=(--require-private)
+  (cd "$ROOT/enclave" && node --import tsx scripts/appkeys.ts "${args[@]}")
+}
+
+APPKEYS_FILE=""
+
+# Pick and check the app keys (and, with --devnet, the PKI dir) BEFORE stopping a
+# running instance, so a refused start leaves the old one untouched.
+select_inputs() {
   [[ -x "$BIN/dstack-simulator" ]] || { echo "simulator not built; run: $0 build" >&2; exit 1; }
+  local appkeys="$SRC/sdk/simulator/appkeys.json"
+  if [[ -n "${ENCLAVE_APPKEYS:-}" ]]; then
+    [[ -f "$ENCLAVE_APPKEYS" ]] || { echo "ENCLAVE_APPKEYS=$ENCLAVE_APPKEYS: no such file (create it once: pnpm enclave:appkeys --out <path>)" >&2; exit 1; }
+    appkeys="$ENCLAVE_APPKEYS"
+    check_appkeys "$appkeys" "$DEVNET" >&2 || exit 1
+  elif [[ "$DEVNET" == "1" ]]; then
+    echo "--devnet: ENCLAVE_APPKEYS is not set. The upstream simulator app keys are public: anyone could derive the" >&2
+    echo "enclave's signing key. Create a private file once (pnpm enclave:appkeys --out <path outside the repo>)," >&2
+    echo "back it up, and start with ENCLAVE_APPKEYS=<path> $0 start --devnet" >&2
+    exit 1
+  else
+    echo "note: using the PUBLIC upstream simulator app keys (localnet only; set ENCLAVE_APPKEYS for a private key)" >&2
+  fi
+  if [[ "$DEVNET" == "1" ]]; then
+    if [[ -z "${ENCLAVE_DEV_PKI_DIR:-}" ]]; then
+      echo "--devnet: set ENCLAVE_DEV_PKI_DIR to a persistent directory outside the repo (the dev root fingerprint must not change)" >&2
+      exit 1
+    fi
+    case "$(mkdir -p "$ENCLAVE_DEV_PKI_DIR" && cd "$ENCLAVE_DEV_PKI_DIR" && pwd)/" in
+      "$ROOT"/*) echo "--devnet: ENCLAVE_DEV_PKI_DIR must be outside the repo ($ROOT)" >&2; exit 1 ;;
+    esac
+  fi
+  APPKEYS_FILE="$appkeys"
+}
+
+prepare_run() {
   rm -rf "$RUN" && mkdir -p "$RUN"
-  cp "$SRC/sdk/simulator/"{app-compose.json,appkeys.json,attestation.bin,sys-config.json} "$RUN/"
+  cp "$SRC/sdk/simulator/"{app-compose.json,attestation.bin,sys-config.json} "$RUN/"
+  (umask 077 && cp "$APPKEYS_FILE" "$RUN/appkeys.json")
+  chmod 600 "$RUN/appkeys.json"
   # Upstream dstack.toml is compiled in as the default; this file overrides it.
   if [[ "${DSTACK_SIM_NATIVE:-0}" == "1" ]]; then
     printf '[internal]\naddress = "unix:%s/dstack.sock"\nreuse = true\n' "$RUN" >"$RUN/override.toml"
@@ -150,6 +206,7 @@ wait_sim() {
 }
 
 start() {
+  select_inputs
   stop # never leave a previous instance (or its pid file) behind
   prepare_run
   if [[ "${DSTACK_SIM_NATIVE:-0}" == "1" ]]; then
@@ -194,10 +251,16 @@ status() {
   return $rc
 }
 
+case "${2:-}" in
+  "") ;;
+  --devnet) [[ "${1:-}" == "start" ]] || { echo "--devnet only applies to start" >&2; exit 2; }; DEVNET=1 ;;
+  *) echo "unknown option ${2}" >&2; exit 2 ;;
+esac
+
 case "${1:-}" in
   build) build ;;
   start) start ;;
   stop) stop ;;
   status) status ;;
-  *) echo "usage: $0 build|start|stop|status" >&2; exit 2 ;;
+  *) echo "usage: $0 build|start [--devnet]|stop|status" >&2; exit 2 ;;
 esac
