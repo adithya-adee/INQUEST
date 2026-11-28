@@ -190,6 +190,12 @@ and `ENCLAVE_DEV_PKI_DIR`. The verifier reads `ENCLAVE_TRUST_ROOTS` (PEM
 paths, `:` or `,` separated) or `--trust-roots`, and `ENCLAVE_QE_IDENTITIES`
 or `--qe-identity` (see Verification).
 
+The service forces HTTP/1.1 for its outbound fetch (`forceHttp1()` from
+`@inquest/publisher/http1`, first statement of `src/bin/enclave.ts`). On Node 26
+the built-in fetch otherwise negotiates HTTP/2 with HTTPS RPC endpoints and
+could busy-loop at 100% CPU on a closing session until `/health` stopped
+answering (see `docs/devnet.md`, Troubleshooting).
+
 ### HTTP contract
 
 Enclave:
