@@ -11,10 +11,12 @@ import { hex, proofFor, sha256, type Report } from "@inquest/core";
 import type { Config } from "./config.js";
 import { ManifestError, ingest, parseManifest } from "./ingest.js";
 import { runPipeline, type RunResult } from "./pipeline.js";
-import { decryptSecret, encryptSecret, newPackSecret } from "./secrets.js";
-import { PACK_ID_RE, PackStore, newPackId } from "./store.js";
+import { newPackSecret } from "./secrets.js";
+import { PACK_ID_RE, diskBackend, newPackId, type PackBackend } from "./store.js";
 
 export type AppConfig = Pick<Config, "apiKey" | "packSecretKey" | "codeHash" | "dataDir" | "maxFileBytes">;
+/** Everything buildPackApp needs besides storage. */
+export type PackAppConfig = Pick<Config, "apiKey" | "codeHash" | "maxFileBytes">;
 
 const MAX_FILES = 32;
 const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
@@ -29,9 +31,23 @@ const unprocessable = (msg: string) => new HttpError(422, "invalid_manifest", ms
 
 const digest = (s: string) => sha256(Buffer.from(s, "utf8"));
 
+/** Re-derive everything from a stored pack. Deterministic: same pack + secret + code => same bytes. */
+export async function runStoredPack(store: PackBackend, id: string, codeHash: string): Promise<RunResult> {
+  const stored = await store.manifest(id);
+  if (!stored) throw notFound(`unknown pack ${id}`);
+  const manifest = parseManifest(stored);
+  const secret = await store.secret(id);
+  const pack = await ingest(manifest, (name) => store.file(id, name));
+  return runPipeline(pack, { packId: id, packSecret: secret, codeHash });
+}
+
 export async function buildApp(cfg: AppConfig, opts: FastifyServerOptions = {}): Promise<FastifyInstance> {
+  return buildPackApp(cfg, diskBackend(cfg.dataDir, cfg.packSecretKey), opts);
+}
+
+/** The API over any PackBackend (the enclave passes sealed storage). */
+export async function buildPackApp(cfg: PackAppConfig, store: PackBackend, opts: FastifyServerOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, ...opts });
-  const store = new PackStore(cfg.dataDir);
   const apiKeyDigest = digest(cfg.apiKey);
 
   await app.register(multipart, {
@@ -65,15 +81,7 @@ export async function buildApp(cfg: AppConfig, opts: FastifyServerOptions = {}):
     return id;
   };
 
-  /** Re-derive everything from the stored pack. Deterministic: same pack + secret + code => same bytes. */
-  const run = async (id: string): Promise<RunResult> => {
-    const stored = await store.manifest(id);
-    if (!stored) throw notFound(`unknown pack ${id}`);
-    const manifest = parseManifest(stored);
-    const secret = decryptSecret(cfg.packSecretKey, id, await store.secret(id));
-    const pack = await ingest(manifest, (name) => store.file(id, name));
-    return runPipeline(pack, { packId: id, packSecret: secret, codeHash: cfg.codeHash });
-  };
+  const run = (id: string): Promise<RunResult> => runStoredPack(store, id, cfg.codeHash);
 
   const storedReport = async (id: string): Promise<Report> => {
     const report = await store.report(id);
@@ -118,7 +126,7 @@ export async function buildApp(cfg: AppConfig, opts: FastifyServerOptions = {}):
 
     const id = newPackId();
     const secret = newPackSecret();
-    await store.create(id, manifest, encryptSecret(cfg.packSecretKey, id, secret), files);
+    await store.create(id, manifest, secret, files);
     req.log.info({ pack_id: id, asset_id: manifest.asset_id, files: files.size }, "pack uploaded");
     return reply.code(201).send({
       pack_id: id,

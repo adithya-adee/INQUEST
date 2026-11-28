@@ -54,6 +54,12 @@ importers:
 
   enclave:
     dependencies:
+      '@inquest/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      '@inquest/evidence-api':
+        specifier: workspace:*
+        version: link:../evidence-api
       '@inquest/publisher':
         specifier: workspace:*
         version: link:../publisher

@@ -21,6 +21,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@inquest/core": "workspace:*",
+    "@inquest/evidence-api": "workspace:*",
     "@inquest/publisher": "workspace:*",
     "@phala/dstack-sdk": "0.6.0",
     "@solana/kit": "8.6.0",
