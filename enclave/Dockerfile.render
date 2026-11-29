@@ -1,0 +1,94 @@
+# INQUEST "TEE server" for Render.com (docs/render.md): ONE container running
+#   the dstack guest-agent SIMULATOR (upstream, unix socket),
+#   the local Quoting Service (dev QE, dev root of trust, 127.0.0.1 only) and
+#   the enclave service (evidence pipeline + /attestation + /publish) on 0.0.0.0:$PORT,
+# supervised by enclave/src/bin/render.ts. This is a SIMULATED TEE on an ordinary
+# server: quotes verify against the INQUEST local dev root, not Intel.
+#
+# Build from the repo root:
+#   docker build -f enclave/Dockerfile.render -t inquest-render .
+# On Render: Dockerfile Path ./enclave/Dockerfile.render, Build Context . (repo root).
+#
+# No secrets are baked in. appkeys.json and the dev PKI arrive as Render Secret
+# Files (/etc/secrets/*) at runtime; API_KEY, RPC_URL, ENCLAVE_PUBLISH_TOKEN as env.
+# Nothing below COPYs the build-context root, so the secret files Render drops
+# there during the build never enter the image.
+
+# --- stage 1: the dstack simulator, built natively at the rev simulator.sh pins ---
+FROM rust:1.92-bookworm AS simulator
+# Must equal DSTACK_REV in enclave/scripts/simulator.sh (enclave/test/render.test.ts checks).
+ARG DSTACK_REV=b43a8a4b376a6b4ae9f4ac458aaa13aada2b5724
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends protobuf-compiler >/dev/null && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+RUN git init -q . \
+ && git remote add origin https://github.com/Dstack-TEE/dstack.git \
+ && git fetch -q --depth 1 origin "$DSTACK_REV" \
+ && git checkout -q --detach FETCH_HEAD \
+ && [ "$(git rev-parse HEAD)" = "$DSTACK_REV" ]
+# Same build as `simulator.sh build` (sdk/simulator/build.sh): release, one package.
+# Also keeps the PUBLIC upstream app keys, only so the supervisor can REFUSE them.
+RUN cargo build -q --manifest-path dstack/Cargo.toml --release -p dstack-guest-agent-simulator \
+ && mkdir -p /out \
+ && cp dstack/target/release/dstack-simulator /out/ \
+ && cp sdk/simulator/app-compose.json sdk/simulator/attestation.bin sdk/simulator/sys-config.json /out/ \
+ && cp sdk/simulator/appkeys.json /out/upstream-public-appkeys.json \
+ && strip /out/dstack-simulator
+
+# --- stage 2: node + the enclave workspace (prod deps only) ---
+FROM node:22-slim
+
+# The simulator (rustls-native-certs) refuses to start without system CA certificates.
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates >/dev/null && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=production
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json tsconfig.strict.json ./
+# Every workspace manifest, so --frozen-lockfile sees the importers it expects;
+# only the enclave's dependency closure is installed.
+COPY packages/core/package.json packages/core/
+COPY evidence-api/package.json evidence-api/
+COPY cli/package.json cli/
+COPY publisher/package.json publisher/
+COPY enclave/package.json enclave/
+COPY scripts/package.json scripts/
+COPY web/package.json web/
+RUN pnpm install --frozen-lockfile --ignore-scripts --prod --filter "@inquest/enclave..." && pnpm store prune >/dev/null
+
+COPY packages/core/src packages/core/src
+COPY evidence-api/src evidence-api/src
+COPY publisher/src publisher/src
+COPY enclave/src enclave/src
+# C08 PDF signature trust list (public certificates; part of the code, code_hash covers it).
+# Named file by file so this works whether or not the .dockerignore next to this
+# Dockerfile is honoured: test keys never get copied.
+COPY fixtures/trust/roots.pem fixtures/trust/roots.pem
+COPY fixtures/trust/certs/ fixtures/trust/certs/
+
+COPY --from=simulator /out/ /opt/dstack-simulator/
+
+# Render's disk is ephemeral: sealed packs here are lost on every restart,
+# redeploy or spin-down (the key is derived from appkeys.json, so it is stable).
+RUN mkdir -p /data && chown node:node /data && chmod 700 /data
+
+# code_hash = the commit this image was built from. Render passes its env vars
+# (RENDER_GIT_COMMIT included) as build args; elsewhere pass
+# --build-arg INQUEST_CODE_HASH=$(git rev-parse HEAD). Kept last: it changes on
+# every commit. The supervisor also accepts RENDER_GIT_COMMIT / INQUEST_CODE_HASH
+# at runtime and refuses to start if they disagree with this file.
+ARG RENDER_GIT_COMMIT=""
+ARG INQUEST_CODE_HASH=""
+RUN h="${INQUEST_CODE_HASH:-$RENDER_GIT_COMMIT}"; \
+    if [ -n "$h" ]; then \
+      case "$h" in *[!0-9a-f]*) echo "code hash must be 40 lowercase hex" >&2; exit 1 ;; esac; \
+      [ "${#h}" -eq 40 ] || { echo "code hash must be 40 hex chars" >&2; exit 1; }; \
+      printf '%s\n' "$h" > /app/CODE_HASH; \
+    fi
+USER node
+
+ENV ENCLAVE_DATA_DIR=/data \
+    DSTACK_SIM_ASSETS=/opt/dstack-simulator
+# cwd = the enclave package, so `--import tsx` resolves from its node_modules (pnpm does not hoist).
+WORKDIR /app/enclave
+EXPOSE 10000
+CMD ["node", "--import", "tsx", "src/bin/render.ts"]
