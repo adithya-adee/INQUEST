@@ -20,6 +20,10 @@ import { publisherFromEnv, storedReports, type PublishFn } from "../publish.js";
 import { SealedPackStore, deriveStorageRoot } from "../sealed-store.js";
 import { portFromEnv, publishTokenFromEnv } from "../server.js";
 import { createEnclaveService } from "../service.js";
+import { forceHttp1 } from "@inquest/publisher/http1";
+
+// Before any RPC client: Node 26's fetch would otherwise use HTTP/2 (see http1.ts).
+forceHttp1();
 
 // Fail fast with a clear message if the dstack socket is missing or not
 // usable by this (non-root) user, before the SDK turns it into EACCES.

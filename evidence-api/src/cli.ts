@@ -10,6 +10,7 @@ import { replay, type ReplayResult } from "./replay/replay.js";
 import { LocalReportSource } from "./replay/local.js";
 import { DevnetSource, type DevnetOptions } from "./replay/devnet.js";
 import { SourceError, type AttestationSource } from "./replay/source.js";
+import { forceHttp1 } from "@inquest/publisher/http1";
 
 export const USAGE = `Usage: inquest replay --pack <dir> --secret <hex> --asset <asset_id> [--source local --report <file>] [--json]
 
@@ -144,5 +145,7 @@ export async function main(argv: string[], deps: CliDeps = defaultDeps()): Promi
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  // Before the devnet source fetches: Node 26's fetch would otherwise use HTTP/2 (see publisher/src/http1.ts).
+  forceHttp1();
   process.exitCode = await main(process.argv.slice(2));
 }

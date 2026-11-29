@@ -25,6 +25,10 @@ import {
 } from "@inquest/publisher";
 import { describeGateError, requireVerifiedIx } from "../gate.js";
 import { PROOF_USAGE, runProofCommand } from "../proof-cmd.js";
+import { forceHttp1 } from "@inquest/publisher/http1";
+
+// Before any RPC client: Node 26's fetch would otherwise use HTTP/2 (see http1.ts).
+forceHttp1();
 
 const USAGE = `usage: inquest-cli derive --asset <id> [--admin <pubkey>]
        inquest-cli check  --asset <id> [--admin <pubkey>] [--rpc <url>] [--simulate]

@@ -294,3 +294,13 @@ pnpm devnet:setup --allow-cluster $G && pnpm devnet:demo --allow-cluster $G
 
 Explorer links then use `?cluster=custom&customUrl=…`. Delete `.devnet/` afterwards (or re-run setup against
 devnet, which rewrites it).
+
+## Troubleshooting
+
+**The enclave (or another process) hangs at 100% CPU and stops answering, even `/health`.** Fixed: every
+process entry now calls `forceHttp1()` (`publisher/src/http1.ts`) first. The cause was Node 26's built-in
+fetch (bundled undici 8.x), which negotiates HTTP/2 with HTTPS RPC endpoints (`api.devnet.solana.com`, Helius)
+and could busy-loop writing to a closing HTTP/2 session (`Http2Session::SendPendingData` in a `sample`), growing
+to GBs of RSS. Node 22's fetch never used HTTP/2, so only Node 26 was affected. To confirm a process stays on
+HTTP/1.1, run it with `NODE_DEBUG=http2`: it should print no `HTTP2` lines. A new entry point must call
+`forceHttp1()` before any RPC client (`publisher/test/http1-entries.test.ts` enforces it).

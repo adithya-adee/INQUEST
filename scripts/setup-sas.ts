@@ -3,6 +3,10 @@
 //   pnpm setup-sas -- --send --rpc <url>                      (real; devnet/localnet only)
 // Prints SAS_CREDENTIAL= / SAS_SCHEMA= lines on stdout for .env.
 import { SETUP_USAGE, runSetup } from "../publisher/src/setup.js";
+import { forceHttp1 } from "../publisher/src/http1.js";
+
+// Before any RPC client: Node 26's fetch would otherwise use HTTP/2 (see http1.ts).
+forceHttp1();
 
 try {
   await runSetup(process.argv.slice(2).filter((a) => a !== "--"));
