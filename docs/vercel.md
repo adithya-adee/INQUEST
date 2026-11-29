@@ -93,19 +93,24 @@ No route returns them, `pack_secret`, or a keypair to the browser.
 
 ## The Render backend
 
-The Render service runs the enclave (`enclave/`). For the web it must:
+The Render service runs the enclave (`enclave/`); its setup is in [docs/render.md](render.md). For the web it must:
 
 - be reachable over HTTPS at `ENCLAVE_URL`;
 - run the same commit as the Vercel deployment, so Replay's code check matches (Replay compares the
   attested `code_hash` with the deployment's commit, `VERCEL_GIT_COMMIT_SHA`, since a Vercel function has
   no git checkout);
 - be started with the same `API_KEY` and `ENCLAVE_PUBLISH_TOKEN` as the Vercel project, and with
-  `RPC_URL`, `SAS_CREDENTIAL`, `SAS_SCHEMA`, `GATE_PROGRAM_ID` for devnet;
-- keep `ENCLAVE_DATA_DIR` on a persistent disk. Packs, reports and the asset index are sealed files
-  there. Without a disk, a restart or redeploy forgets every pack: the Console then shows no latest packs
-  and Audit and Replay ask for a new Inspect (stamps on chain are unaffected).
+  `RPC_URL`, `SAS_CREDENTIAL`, `SAS_SCHEMA`, `GATE_PROGRAM_ID` for devnet. With
+  `ENCLAVE_WRITE_REQUIRES_API_KEY=1` (the Render default) uploads and runs need the API key too; the web
+  sends `x-api-key` on every call, so nothing else is needed.
 
-A sleeping free Render instance takes a while to wake; the first Inspect after a pause can be slow.
+Packs, reports and the asset index are sealed files in `ENCLAVE_DATA_DIR`. On a free Render service that
+disk is ephemeral: a restart, redeploy or spin-down forgets every pack and the "revoked" records. The
+Console then shows no latest packs, and Audit and Replay ask for a new Inspect; stamps on chain are
+unaffected. A persistent disk at `ENCLAVE_DATA_DIR` (a paid Render feature) keeps them.
+
+A sleeping free Render instance takes a while to wake; the first Inspect after a pause can be slow (the
+inspect route allows 60 s). See docs/render.md, "Keep it awake".
 
 ## Checking a deployment
 
