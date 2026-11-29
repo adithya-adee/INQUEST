@@ -11,7 +11,7 @@ export interface CheckCopy {
 
 const COPY: Record<string, CheckCopy> = {
   // collectibles
-  transit_integrity: { label: "Files arrived intact", failed: "A file was altered after the manifest was signed." },
+  transit_integrity: { label: "Files arrived intact", failed: "A file doesn't match the fingerprint in the manifest." },
   owner_match: { label: "Owner matches", failed: "The documents name different owners." },
   certificate_match: { label: "Certificate matches", failed: "Certificate doesn't match the vault receipt." },
   price_fresh: { label: "Price is recent", failed: "The price appraisal is more than 90 days old." },
