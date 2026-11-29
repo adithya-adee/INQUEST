@@ -14,6 +14,10 @@ import { DEMO_ASSET_ID, PATHS, REPO_ROOT } from "./local/paths.js";
 import { assertLocalUrl, transactionLogs } from "./local/runtime.js";
 import { EnclaveSigner, LocalPublisherSigner, fetchEnclaveAttestation, type PublishLog, type Signer } from "./local/signer.js";
 import { runPack, uploadPack, type RunReport } from "./local/evidence.js";
+import { forceHttp1 } from "@inquest/publisher/http1";
+
+// Before any RPC client: Node 26's fetch would otherwise use HTTP/2 (see http1.ts).
+forceHttp1();
 
 class DemoFailure extends Error {}
 

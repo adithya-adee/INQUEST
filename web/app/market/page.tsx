@@ -10,7 +10,8 @@ import { CARDS } from "@/lib/shared/cards";
 import { money } from "@/lib/shared/format";
 import { PLOT } from "@/lib/shared/property";
 import { chain } from "@/lib/server/chain";
-import { publishes } from "@/lib/server/state";
+import { webConfig } from "@/lib/server/config";
+import { store } from "@/lib/server/state";
 import s from "./market.module.css";
 
 export const dynamic = "force-dynamic";
@@ -21,13 +22,15 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
   const embed = (await searchParams).embed === "1";
   const adapter = chain();
   const simulated = adapter.mode === "simulated";
+  // The stamp comes from the chain; the record only tells "revoked" from "never published".
+  const recorded = await store(webConfig()).list().catch(() => new Map<string, never>());
   const cards = await Promise.all(
     ORDER.map(async (id) => {
       const card = CARDS[id];
       if (!card) throw new Error(`no card face for ${id}`);
       const att = await adapter.getAttestation(id).catch(() => null);
       const verified = att?.overall === "PASS";
-      const revoked = !verified && publishes().get(id)?.action === "revoke";
+      const revoked = !verified && recorded.get(id)?.published?.action === "revoke";
       const seal: SealState = verified ? { kind: "verified", tier: att.tier, network: adapter.network } : revoked ? { kind: "revoked" } : { kind: "none" };
       return { card, att: verified ? att : null, revoked, seal };
     }),

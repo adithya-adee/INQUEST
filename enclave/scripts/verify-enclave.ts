@@ -29,6 +29,10 @@ import {
   verifyAttestation,
   type Attestation,
 } from "../src/index.js";
+import { forceHttp1 } from "@inquest/publisher/http1";
+
+// Before any RPC client: Node 26's fetch would otherwise use HTTP/2 (see http1.ts).
+forceHttp1();
 
 const MAINNET_GENESIS = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 const IDL = new URL("../../idl/inquest_gate.json", import.meta.url);

@@ -4,20 +4,26 @@ import { ConsoleScreen, type Inspected } from "@/components/console/ConsoleScree
 import { Header } from "@/components/Header";
 import { assetRows } from "@/lib/server/assets";
 import { chain } from "@/lib/server/chain";
-import { explorerQuery, webConfig } from "@/lib/server/config";
+import { explorerQuery, serverEnv, webConfig } from "@/lib/server/config";
 import { documentsOf } from "@/lib/server/intake";
 import { listSamples } from "@/lib/server/samples";
-import { packs, publishes } from "@/lib/server/state";
+import { store } from "@/lib/server/state";
+import { uploadLimitBytes } from "@/lib/shared/upload";
 
 export const dynamic = "force-dynamic";
 
 export default async function ConsolePage({ searchParams }: { searchParams: Promise<{ asset?: string; embed?: string }> }) {
   const q = await searchParams;
   const embed = q.embed === "1";
-  const cfg = webConfig();
+  const env = serverEnv();
+  const cfg = webConfig(env);
   const adapter = chain();
-  const [samples, rows] = await Promise.all([listSamples(cfg), assetRows(adapter, packs(), publishes())]);
-  const current = q.asset && isValidAssetId(q.asset) ? packs().get(q.asset) : undefined;
+  const st = store(cfg);
+  const [samples, rows, current] = await Promise.all([
+    listSamples(cfg),
+    st.list().then((recorded) => assetRows(adapter, recorded)),
+    q.asset && isValidAssetId(q.asset) ? st.current(q.asset) : null,
+  ]);
   const initial: Inspected | null = current
     ? {
         packId: current.packId,
@@ -42,6 +48,7 @@ export default async function ConsolePage({ searchParams }: { searchParams: Prom
           explorer={explorerQuery()}
           enclave={cfg.publish === "enclave"}
           embed={embed}
+          maxUploadBytes={uploadLimitBytes(env)}
         />
       </main>
     </>

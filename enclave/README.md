@@ -190,6 +190,12 @@ and `ENCLAVE_DEV_PKI_DIR`. The verifier reads `ENCLAVE_TRUST_ROOTS` (PEM
 paths, `:` or `,` separated) or `--trust-roots`, and `ENCLAVE_QE_IDENTITIES`
 or `--qe-identity` (see Verification).
 
+The service forces HTTP/1.1 for its outbound fetch (`forceHttp1()` from
+`@inquest/publisher/http1`, first statement of `src/bin/enclave.ts`). On Node 26
+the built-in fetch otherwise negotiates HTTP/2 with HTTPS RPC endpoints and
+could busy-loop at 100% CPU on a closing session until `/health` stopped
+answering (see `docs/devnet.md`, Troubleshooting).
+
 ### HTTP contract
 
 Enclave:
@@ -203,12 +209,19 @@ Enclave:
 | `GET /packs/{id}/proof/{record_id}` | `200` Merkle proof; API key; 401/404/409 |
 | `GET /attestation` | `200 {pubkey, code_hash, report_data_hex, quote_hex, event_log, measurement_hex, doc_hash_hex, platform: 5, trust_root_fingerprint}` |
 | `POST /publish` body `{"pack_id":"…"}`, header `Authorization: Bearer <ENCLAVE_PUBLISH_TOKEN>` | `200` publisher log line `{pack_id, asset_id, attestation, action, signatures}`; `502 {pack_id, action:"error", signatures:[], error}` on failure |
+| `PUT /assets/{asset_id}/latest` body `{pack_id, source: {kind: "sample"\|"upload", name}}` | `200 {asset_id, latest: {pack_id, source, overall}, published?}`; API key; the pack must have been run and its report be for `asset_id` (409 `not_run` / `asset_mismatch`), 404 unknown pack, 400 bad body |
+| `GET /assets/latest` | `200 {assets: [{asset_id, latest?, published?: {pack_id, action}}]}` sorted by `asset_id`; API key |
+| `GET /assets/{asset_id}/latest` | `200` that entry, or 404; API key |
+| `GET /packs/{id}/bundle` | `200 {pack_id, pack_secret, files: {name: base64}}` (`manifest.json` and the stored documents, for the web's Replay); API key; 404 unknown pack |
 
 - `pubkey` is base58; hex fields are lowercase; `event_log` is dstack's event
   log string, verbatim (replay it to check RTMR3).
 - `trust_root_fingerprint` is `sha256:<hex>` of the last certificate in the
   quote's PCK chain (or `null` if it has none). It is a claim for display;
   the verifier trusts only its own configured roots.
+- `POST /packs` and `POST /packs/{id}/run` are open by default (as in the
+  evidence API). With `ENCLAVE_WRITE_REQUIRES_API_KEY=1` (the default on
+  Render) they need the same API key as `/report`; otherwise `401`.
 - `/health` and `/attestation` are public. `/publish` requires
   `Authorization: Bearer <ENCLAVE_PUBLISH_TOKEN>` (compared in constant time):
   missing or wrong token `401`; no token configured `503` (publish disabled);
@@ -216,6 +229,14 @@ Enclave:
   checked before the body is read. **Local stack:** send the token from your
   local env as that header; the enclave must be started with the same
   `ENCLAVE_PUBLISH_TOKEN`. On Phala it comes from the sealed env.
+- The `/assets` routes keep the latest pack and the last publish per asset
+  for a stateless web tier (several web instances, e.g. on Vercel; see
+  [docs/vercel.md](../docs/vercel.md)). The web records a pack after running
+  it; every publish the enclave makes is recorded by the enclave itself. The
+  index is sealed like the packs (`<ENCLAVE_DATA_DIR>/index/assets.v1`, key
+  HKDF(storage root, "inquest:index", "inquest:index:v1")). `/bundle` hands
+  `pack_secret` to the API-key holder (the web server), as `POST /packs` does
+  once; the web never sends it to a browser.
 - `/publish` accepts exactly `{pack_id}`. A body carrying a report or any other
   field is `400`; the report is always the one the enclave computed and
   sealed for that pack (`POST /packs/{id}/run` first, otherwise `502` "has
@@ -401,6 +422,15 @@ on the same machine); it is a demo convenience, not a verification.
   checks the instruction discriminators against `idl/inquest_gate.json` before
   sending `register_enclave` + `set_enclave_policy(1, measurement)` in one
   transaction. `ADMIN_KEYPAIR` is read only at runtime, never in tests.
+
+### Deploy to Render (simulated TEE)
+
+`enclave/Dockerfile.render` runs the dstack simulator, the local Quoting
+Service and the enclave in one container on a Render Free web service,
+supervised by `src/bin/render.ts`. App keys and the dev PKI come from Render
+Secret Files; the supervisor refuses the public upstream keys and never
+generates a PKI. Still the dev root, not Intel. Settings and the devnet
+re-registration: [docs/render.md](../docs/render.md).
 
 ### Deploy to Phala Cloud (later)
 

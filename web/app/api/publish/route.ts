@@ -3,17 +3,20 @@
 // FAIL revokes it.
 import { chain } from "@/lib/server/chain";
 import { BadRequest, PACK_ID_RE, handle, jsonBody, str } from "@/lib/server/http";
-import { publishes } from "@/lib/server/state";
+import { webConfig } from "@/lib/server/config";
+import { store } from "@/lib/server/state";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// The enclave waits up to 120 s for confirmations (ENCLAVE_PUBLISH_TIMEOUT_MS); Vercel Hobby allows 300 s.
+export const maxDuration = 180;
 
 export async function POST(req: Request) {
   return handle(async () => {
     const packId = str(await jsonBody(req), "packId");
     if (!PACK_ID_RE.test(packId)) throw new BadRequest("invalid packId");
     const r = await chain().publish(packId);
-    publishes().set(r.assetId, { packId, action: r.action });
+    await store(webConfig()).recordPublish(r.assetId, { packId, action: r.action });
     return r;
   });
 }

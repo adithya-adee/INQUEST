@@ -8,7 +8,7 @@ import { assetById } from "@/lib/shared/catalog";
 import type { WebConfig } from "./config";
 import { EvidenceApiError, formFromFiles, inspectForm } from "./evidence";
 import { BadRequest } from "./http";
-import type { CurrentPack, PackSource } from "./state";
+import type { DemoStore, PackSource } from "./state";
 import { UnzipError, safeUnzip } from "./unzip";
 
 export interface IntakeResult {
@@ -27,7 +27,7 @@ export async function inspectZip(
   cfg: WebConfig,
   zip: Uint8Array,
   source: PackSource,
-  store: Map<string, CurrentPack>,
+  store: DemoStore,
   inspect: typeof inspectForm = inspectForm,
 ): Promise<IntakeResult> {
   let files: Map<string, Uint8Array>;
@@ -47,7 +47,7 @@ export async function inspectZip(
     throw e;
   }
   const assetId = result.report.asset_id;
-  store.set(assetId, { packId: result.packId, source, files, packSecret: result.packSecret, report: result.report });
+  await store.recordInspected(assetId, { packId: result.packId, source, files, packSecret: result.packSecret, report: result.report });
   return { packId: result.packId, assetId, known: Boolean(assetById(assetId)), report: result.report, runMs: result.runMs, source, documents: documentsOf(files) };
 }
 

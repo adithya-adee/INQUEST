@@ -43,7 +43,7 @@ const REPORTS: Record<string, unknown> = {
 };
 const ASSET = "INQ-CL-2026-0001";
 const NOW = 1795824000 + 3600;
-const cfg: WebConfig = { evidenceApiUrl: "http://api.test", apiKey: "k", chain: "chain", publish: "direct", repoRoot: "." };
+const cfg: WebConfig = { evidenceApiUrl: "http://api.test", apiKey: "k", chain: "chain", publish: "direct", state: "memory", repoRoot: "." };
 
 const apiFetch = (async (url: string | URL) => {
   const id = /\/packs\/([^/]+)\/report$/.exec(String(url))?.[1] ?? "";

@@ -188,6 +188,9 @@ same on every restart of the simulator or the enclave (it is derived, not stored
 a new enclave key: re-run `pnpm devnet:setup --enclave-url … --rotate`, which removes the old key from the SAS
 signers, revokes its `EnclaveRecord` and registers the new one. A new dev PKI needs `--rotate` as well.
 
+To run the same enclave (same app keys and dev PKI) on a Render server instead of your machine, see
+[docs/render.md](render.md).
+
 Only one simulator can hold ports 8090/8091. If one is already running from another checkout (for example a
 localnet one with the public keys), stop it there first (`enclave/scripts/simulator.sh stop`).
 
@@ -294,3 +297,13 @@ pnpm devnet:setup --allow-cluster $G && pnpm devnet:demo --allow-cluster $G
 
 Explorer links then use `?cluster=custom&customUrl=…`. Delete `.devnet/` afterwards (or re-run setup against
 devnet, which rewrites it).
+
+## Troubleshooting
+
+**The enclave (or another process) hangs at 100% CPU and stops answering, even `/health`.** Fixed: every
+process entry now calls `forceHttp1()` (`publisher/src/http1.ts`) first. The cause was Node 26's built-in
+fetch (bundled undici 8.x), which negotiates HTTP/2 with HTTPS RPC endpoints (`api.devnet.solana.com`, Helius)
+and could busy-loop writing to a closing HTTP/2 session (`Http2Session::SendPendingData` in a `sample`), growing
+to GBs of RSS. Node 22's fetch never used HTTP/2, so only Node 26 was affected. To confirm a process stays on
+HTTP/1.1, run it with `NODE_DEBUG=http2`: it should print no `HTTP2` lines. A new entry point must call
+`forceHttp1()` before any RPC client (`publisher/test/http1-entries.test.ts` enforces it).

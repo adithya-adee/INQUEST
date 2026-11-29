@@ -8,7 +8,8 @@ import { Header } from "@/components/Header";
 import { assetById } from "@/lib/shared/catalog";
 import { checkCopy } from "@/lib/shared/checks";
 import { chain } from "@/lib/server/chain";
-import { packs } from "@/lib/server/state";
+import { webConfig } from "@/lib/server/config";
+import { store } from "@/lib/server/state";
 import s from "../audit.module.css";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export default async function AuditPage({ params }: { params: Promise<{ assetId:
   const assetId = decodeURIComponent(raw);
   if (!isValidAssetId(assetId)) notFound();
   const name = assetById(assetId)?.name ?? assetId;
-  const current = packs().get(assetId);
+  const current = await store(webConfig()).current(assetId);
 
   if (!current) {
     return (

@@ -11,7 +11,7 @@ import { writeZip } from "@inquest/evidence-api/src/zip";
 import { SimulatedAdapter } from "@/lib/server/chain/simulated";
 import type { WebConfig } from "@/lib/server/config";
 import { inspectZip } from "@/lib/server/intake";
-import type { CurrentPack } from "@/lib/server/state";
+import { MemoryStore } from "@/lib/server/state";
 import { safeUnzip } from "@/lib/server/unzip";
 
 const CINDERMAW = "INQ-CL-2026-0001";
@@ -20,14 +20,14 @@ const sample = (f: string) => readFile(new URL(`../../samples/${f}`, import.meta
 let app: Awaited<ReturnType<typeof buildApp>>;
 let dataDir: string;
 let cfg: WebConfig;
-let store: Map<string, CurrentPack>;
+let store: MemoryStore;
 
 beforeAll(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "inquest-web-flow-"));
   app = await buildApp({ apiKey: "k", packSecretKey: "test-pack-secret-key", codeHash: "0".repeat(40), dataDir, maxFileBytes: 10 * 1024 * 1024 });
   const url = await app.listen({ host: "127.0.0.1", port: 0 });
-  cfg = { evidenceApiUrl: url, apiKey: "k", chain: "simulated", publish: "direct", repoRoot: "." };
-  store = new Map();
+  cfg = { evidenceApiUrl: url, apiKey: "k", chain: "simulated", publish: "direct", state: "memory", repoRoot: "." };
+  store = new MemoryStore();
 });
 
 afterAll(async () => {
@@ -43,7 +43,7 @@ describe("Console flow (simulated chain, real evidence API)", () => {
     const r = await inspectZip(cfg, await sample("cindermaw-clean.zip"), { kind: "sample", file: "cindermaw-clean.zip" }, store);
     expect(r).toMatchObject({ assetId: CINDERMAW, known: true });
     expect(r.report.overall).toBe("PASS");
-    expect(store.get(CINDERMAW)?.packSecret).toMatch(/^[0-9a-f]+$/);
+    expect((await store.current(CINDERMAW))?.packSecret).toMatch(/^[0-9a-f]+$/);
     const chain = chainAt(r.report.as_of);
     const pub = await chain.publish(r.packId);
     expect(pub.action).toBe("create");
@@ -54,7 +54,7 @@ describe("Console flow (simulated chain, real evidence API)", () => {
     const f = await inspectZip(cfg, await sample("cindermaw-forged-slab.zip"), { kind: "sample", file: "cindermaw-forged-slab.zip" }, store);
     expect(f.report.overall).toBe("FAIL");
     expect(f.report.checks.find((c) => c.id === "C03")?.status).toBe("failed");
-    expect(store.get(CINDERMAW)?.packId).toBe(f.packId);
+    expect((await store.current(CINDERMAW))?.packId).toBe(f.packId);
     expect((await chain.publish(f.packId)).action).toBe("revoke");
     expect(await chain.getAttestation(CINDERMAW)).toBeNull();
     expect(await chain.checkGate(CINDERMAW)).toMatchObject({ ok: false, error: "AttestationMissing", code: 6000 });
@@ -82,7 +82,7 @@ describe("Console flow (simulated chain, real evidence API)", () => {
     const r = await inspectZip(cfg, zip, { kind: "upload", name: "other-plot.zip" }, store);
     expect(r).toMatchObject({ assetId: "INQ-IN-2026-0099", known: false });
     expect(r.report.asset_id).toBe("INQ-IN-2026-0099");
-    expect(store.has("INQ-IN-2026-0099")).toBe(true);
+    expect((await store.get("INQ-IN-2026-0099"))?.latest?.source).toEqual({ kind: "upload", name: "other-plot.zip" });
     expect(r.documents.length).toBe(5);
   });
 

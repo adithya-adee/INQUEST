@@ -50,6 +50,11 @@ import { health } from "./local/evidence.js";
 import { codePathsFor, stackEnv } from "./local/stack-env.js";
 
 import { GATE_POLICY } from "./local/policy.js";
+import { forceHttp1 } from "@inquest/publisher/http1";
+
+// Before any RPC client: Node 26's fetch would otherwise use HTTP/2 (see http1.ts).
+forceHttp1();
+
 const GOSSIP_PORT = "8901";
 const DYNAMIC_PORT_RANGE = "8902-9100";
 const ENCLAVE_DEFAULT_TTL_SECS = 30n * 24n * 3600n;

@@ -1,8 +1,8 @@
 import "server-only";
 import type { TransactionSigner } from "@solana/kit";
-import { loadKeypairFromEnv } from "@inquest/publisher";
 import { chainSettings, enclaveSettings, serverEnv, webConfig } from "../config";
 import type { ChainAdapter } from "./adapter";
+import { signerFromEnv } from "./keys";
 import { RealChainAdapter } from "./real";
 import { kitRpc } from "./rpc";
 import { SimulatedAdapter } from "./simulated";
@@ -15,9 +15,11 @@ const g = globalThis as typeof globalThis & { __inquestChain?: ChainAdapter };
 const once = (env: NodeJS.ProcessEnv, name: string) => {
   let p: Promise<TransactionSigner> | undefined;
   return () =>
-    (p ??= loadKeypairFromEnv(name, env).catch((e: Error) => {
+    (p ??= signerFromEnv(name, env).catch((e: Error) => {
       p = undefined; // let a fixed path be picked up on the next try
-      throw new Error(`${name} could not be loaded (${e.message}). Point it at a Solana keypair file outside the repo; see web/.env.example.`);
+      throw new Error(
+        `${name} could not be loaded (${e.message}). Set ${name}_JSON to the keypair, or ${name} to a keypair file outside the repo; see web/.env.example.`,
+      );
     }));
 };
 

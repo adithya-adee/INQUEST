@@ -8,6 +8,10 @@ import { fetchReport } from "../api.js";
 import { createRpcChainClient } from "../chain.js";
 import { loadKeypairFromEnv, requireEnv } from "../keys.js";
 import { reconcile } from "../reconcile.js";
+import { forceHttp1 } from "../http1.js";
+
+// Before any RPC client: Node 26's fetch would otherwise use HTTP/2 (see http1.ts).
+forceHttp1();
 
 async function main(): Promise<number> {
   const { values } = parseArgs({ options: { pack: { type: "string" } }, strict: true });

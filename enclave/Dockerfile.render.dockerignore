@@ -1,0 +1,29 @@
+# Build context is the repo root (enclave/Dockerfile.render); only what it COPYs is needed.
+**/.env
+**/.env.*
+**/*-keypair.json
+**/*.keypair.json
+**/id.json
+**/node_modules
+.git
+.dstack
+target
+programs
+# web/: only its manifest (pnpm --frozen-lockfile wants every importer).
+web/*
+!web/package.json
+# fixtures/: only the C08 trust list (public certificates) enters the image.
+fixtures/*
+!fixtures/trust
+fixtures/trust/*
+!fixtures/trust/roots.pem
+!fixtures/trust/certs
+fixtures/trust/test-keys
+**/*.key
+**/*-key.pem
+**/*.p12
+# Render copies Secret Files into the build-context root; never send them to the builder's COPYs.
+enclave-appkeys.json
+dev-pki-*
+*.priv.pem
+.devnet

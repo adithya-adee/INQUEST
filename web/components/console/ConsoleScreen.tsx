@@ -94,6 +94,7 @@ export function ConsoleScreen({
   explorer,
   enclave,
   embed,
+  maxUploadBytes,
 }: {
   samples: SampleRow[];
   initialRows: AssetRow[];
@@ -104,6 +105,8 @@ export function ConsoleScreen({
   explorer: string;
   enclave: boolean;
   embed: boolean;
+  /** The server's upload limit (MAX_UPLOAD_MB; 4 MB on Vercel, 20 MB otherwise). */
+  maxUploadBytes?: number;
 }) {
   const simulated = mode === "simulated";
   const [rows, setRows] = useState(initialRows);
@@ -372,6 +375,7 @@ export function ConsoleScreen({
         onFile={(f) => void inspectUpload(f)}
         onReject={setError}
         onSample={(f) => void inspectSample(f)}
+        {...(maxUploadBytes ? { maxUploadBytes } : {})}
       />
     </div>
   );

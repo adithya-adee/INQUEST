@@ -34,11 +34,15 @@ export interface EnclaveSettings {
   token: string;
 }
 
+/** Where the latest pack per asset and the last publish live (lib/server/state.ts). */
+export type StateStore = "memory" | "backend";
+
 export interface WebConfig {
   evidenceApiUrl: string;
   apiKey: string;
   chain: ChainMode;
   publish: PublishMode;
+  state: StateStore;
   repoRoot: string;
 }
 
@@ -100,14 +104,31 @@ export function webConfig(env: Env = serverEnv()): WebConfig {
   if (publish === "enclave" && chain !== "chain") {
     throw new Error("PUBLISH_MODE=enclave needs CHAIN_MODE=chain: the enclave publishes to a real cluster.");
   }
+  const evidenceApiUrl = (env.EVIDENCE_API_URL?.trim() || "http://localhost:8000").replace(/\/+$/, "");
   return {
-    evidenceApiUrl: (env.EVIDENCE_API_URL ?? "http://localhost:8000").replace(/\/+$/, ""),
-    apiKey: env.API_KEY ?? "",
+    evidenceApiUrl,
+    apiKey: env.API_KEY?.trim() ?? "",
     chain,
     publish,
+    state: stateStore(env, publish, evidenceApiUrl),
     // `next dev` runs from web/, so the repo (and fixtures/) is one level up.
     repoRoot: resolve(env.INQUEST_REPO_ROOT ?? resolve(process.cwd(), "..")),
   };
+}
+
+/**
+ * STATE_STORE: memory or backend. Unset: backend when the enclave publishes and is also the evidence
+ * API (EVIDENCE_API_URL = ENCLAVE_URL), since only the enclave keeps the asset index; memory otherwise.
+ */
+function stateStore(env: Env, publish: PublishMode, evidenceApiUrl: string): StateStore {
+  const raw = env.STATE_STORE?.trim();
+  const enclaveUrl = env.ENCLAVE_URL?.trim().replace(/\/+$/, "");
+  if (!raw) return publish === "enclave" && enclaveUrl === evidenceApiUrl ? "backend" : "memory";
+  if (raw !== "memory" && raw !== "backend") throw new Error(`STATE_STORE must be "memory" or "backend", got "${raw}"`);
+  if (raw === "backend" && publish !== "enclave") {
+    throw new Error("STATE_STORE=backend needs PUBLISH_MODE=enclave: the enclave keeps the asset index and records its publishes.");
+  }
+  return raw;
 }
 
 const need = (env: Env, k: string, mode: string): string => {
