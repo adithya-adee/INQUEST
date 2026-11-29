@@ -215,6 +215,9 @@ Enclave:
 - `trust_root_fingerprint` is `sha256:<hex>` of the last certificate in the
   quote's PCK chain (or `null` if it has none). It is a claim for display;
   the verifier trusts only its own configured roots.
+- `POST /packs` and `POST /packs/{id}/run` are open by default (as in the
+  evidence API). With `ENCLAVE_WRITE_REQUIRES_API_KEY=1` (the default on
+  Render) they need the same API key as `/report`; otherwise `401`.
 - `/health` and `/attestation` are public. `/publish` requires
   `Authorization: Bearer <ENCLAVE_PUBLISH_TOKEN>` (compared in constant time):
   missing or wrong token `401`; no token configured `503` (publish disabled);
@@ -407,6 +410,15 @@ on the same machine); it is a demo convenience, not a verification.
   checks the instruction discriminators against `idl/inquest_gate.json` before
   sending `register_enclave` + `set_enclave_policy(1, measurement)` in one
   transaction. `ADMIN_KEYPAIR` is read only at runtime, never in tests.
+
+### Deploy to Render (simulated TEE)
+
+`enclave/Dockerfile.render` runs the dstack simulator, the local Quoting
+Service and the enclave in one container on a Render Free web service,
+supervised by `src/bin/render.ts`. App keys and the dev PKI come from Render
+Secret Files; the supervisor refuses the public upstream keys and never
+generates a PKI. Still the dev root, not Intel. Settings and the devnet
+re-registration: [docs/render.md](../docs/render.md).
 
 ### Deploy to Phala Cloud (later)
 
