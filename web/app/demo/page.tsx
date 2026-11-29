@@ -3,7 +3,7 @@
 // the moment the Console publishes.
 import Link from "next/link";
 import { ResetButton } from "@/components/ResetButton";
-import { SparkleIcon } from "@/components/icons";
+import { Logo } from "@/components/Logo";
 import { Simulated } from "@/components/Simulated";
 import { webConfig } from "@/lib/server/config";
 import s from "./demo.module.css";
@@ -19,7 +19,7 @@ export default async function DemoView({ searchParams }: { searchParams: Promise
       <header className={s.head}>
         <p className={s.lede}>
           <Link href="/" className={s.brand}>
-            <SparkleIcon size={16} className={s.spark} />
+            <Logo size={24} />
             INQUEST
           </Link>
           <span>Demo view: the issuer&apos;s Console and a partner app, side by side.</span>
