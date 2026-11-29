@@ -22,6 +22,10 @@ The gate Config currently reads: `enclave_mode` 1, `expected_signer` = the encla
 enclave signer's key. The enclave runs in the dstack simulator on a developer machine, so its quote chains
 to a local development root, not Intel ([devnet.md](devnet.md#enclave-on-devnet)).
 
+The enclave registration was made on 2026-11-28 and expires at **2026-12-28 19:18 UTC**. After that,
+`require_verified` on devnet fails with `EnclaveExpired` until the enclave is registered again
+(`pnpm devnet:setup --enclave-url …`).
+
 ## First devnet run (28 Nov 2026, publisher mode)
 
 Asset `INQ-IN-2026-0001`, evidence API at commit `009ad9caba68fb107e9574067e7ba0e3c336e0f6`, signed with the
