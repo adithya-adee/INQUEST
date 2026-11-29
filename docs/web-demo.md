@@ -194,5 +194,9 @@ Publishing (`PUBLISH_MODE`, chain mode only):
 - **The enclave (or, in simulated mode, the evidence API) must be running first.** If it isn't, the
   Console says so when you inspect.
 - Drag one zip at a time onto the drop zone in the **Inspect a pack** dialog; it takes `manifest.json`
-  and the PDFs at the top level, up to 20 MB. If the server rejects it, the dialog reopens with why.
+  and the PDFs at the top level, up to 20 MB (4 MB on Vercel; `MAX_UPLOAD_MB` sets it). If the server
+  rejects it, the dialog reopens with why.
+- **Demo state** (latest pack per asset, last publish) lives on the enclave when `PUBLISH_MODE=enclave` and
+  `EVIDENCE_API_URL` is the enclave (`STATE_STORE=backend`), so a web restart keeps it; otherwise it is in
+  the web server's memory and a restart clears it. Hosting the web on Vercel: [docs/vercel.md](vercel.md).
 - In chain mode, Publish, Buy and Reset demo each send transactions; give each a few seconds to confirm.

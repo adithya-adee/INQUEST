@@ -10,7 +10,7 @@ import { tooLargeMessage, uploadLimitBytes } from "@/lib/shared/upload";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-// Upload, run and record on the backend; a cold enclave can take a while (Vercel Hobby allows 60 s).
+// Upload, run and record on the backend; a cold backend can take a while to answer.
 export const maxDuration = 60;
 
 /** Multipart overhead allowance on top of the zip limit, for the early Content-Length check. */

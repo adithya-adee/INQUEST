@@ -209,6 +209,10 @@ Enclave:
 | `GET /packs/{id}/proof/{record_id}` | `200` Merkle proof; API key; 401/404/409 |
 | `GET /attestation` | `200 {pubkey, code_hash, report_data_hex, quote_hex, event_log, measurement_hex, doc_hash_hex, platform: 5, trust_root_fingerprint}` |
 | `POST /publish` body `{"pack_id":"…"}`, header `Authorization: Bearer <ENCLAVE_PUBLISH_TOKEN>` | `200` publisher log line `{pack_id, asset_id, attestation, action, signatures}`; `502 {pack_id, action:"error", signatures:[], error}` on failure |
+| `PUT /assets/{asset_id}/latest` body `{pack_id, source: {kind: "sample"\|"upload", name}}` | `200 {asset_id, latest: {pack_id, source, overall}, published?}`; API key; the pack must have been run and its report be for `asset_id` (409 `not_run` / `asset_mismatch`), 404 unknown pack, 400 bad body |
+| `GET /assets/latest` | `200 {assets: [{asset_id, latest?, published?: {pack_id, action}}]}` sorted by `asset_id`; API key |
+| `GET /assets/{asset_id}/latest` | `200` that entry, or 404; API key |
+| `GET /packs/{id}/bundle` | `200 {pack_id, pack_secret, files: {name: base64}}` (`manifest.json` and the stored documents, for the web's Replay); API key; 404 unknown pack |
 
 - `pubkey` is base58; hex fields are lowercase; `event_log` is dstack's event
   log string, verbatim (replay it to check RTMR3).
@@ -222,6 +226,14 @@ Enclave:
   checked before the body is read. **Local stack:** send the token from your
   local env as that header; the enclave must be started with the same
   `ENCLAVE_PUBLISH_TOKEN`. On Phala it comes from the sealed env.
+- The `/assets` routes keep the latest pack and the last publish per asset
+  for a stateless web tier (several web instances, e.g. on Vercel; see
+  [docs/vercel.md](../docs/vercel.md)). The web records a pack after running
+  it; every publish the enclave makes is recorded by the enclave itself. The
+  index is sealed like the packs (`<ENCLAVE_DATA_DIR>/index/assets.v1`, key
+  HKDF(storage root, "inquest:index", "inquest:index:v1")). `/bundle` hands
+  `pack_secret` to the API-key holder (the web server), as `POST /packs` does
+  once; the web never sends it to a browser.
 - `/publish` accepts exactly `{pack_id}`. A body carrying a report or any other
   field is `400`; the report is always the one the enclave computed and
   sealed for that pack (`POST /packs/{id}/run` first, otherwise `502` "has
