@@ -2,7 +2,7 @@
 name = "cpi-caller"
 version = "0.1.0"
 description = "TEST-ONLY: CPIs inquest_gate::require_verified. Never deployed."
-license = "MIT"
+license = "Apache-2.0"
 publish = false
 edition.workspace = true
 rust-version.workspace = true
