@@ -36,10 +36,6 @@
   color: var(--text);
 }
 
-.spark {
-  color: var(--mint);
-  flex: none;
-}
 
 .by {
   font-size: var(--t-13);

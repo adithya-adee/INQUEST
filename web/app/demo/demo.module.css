@@ -31,9 +31,6 @@
   color: var(--text);
 }
 
-.spark {
-  color: var(--mint);
-}
 
 .right {
   display: flex;

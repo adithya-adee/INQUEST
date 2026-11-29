@@ -2,7 +2,7 @@
 // header (components/market/MarketHeader.tsx) so the two apps are never confused.
 import Link from "next/link";
 import { webConfig } from "@/lib/server/config";
-import { SparkleIcon } from "./icons";
+import { Logo } from "./Logo";
 import { ResetButton } from "./ResetButton";
 import { Simulated } from "./Simulated";
 import s from "./Header.module.css";
@@ -22,7 +22,7 @@ export function Header({ current, embed = false }: { current?: Space; embed?: bo
       <div className={s.inner}>
         <div className={s.left}>
           <Link href="/" className={s.brand} target={embed ? "_top" : undefined}>
-            <SparkleIcon size={18} className={s.spark} />
+            <Logo size={30} />
             INQUEST
           </Link>
           {!embed && (
