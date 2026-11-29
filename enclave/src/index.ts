@@ -18,3 +18,4 @@ export * from "./dstack-socket.js";
 export * from "./sealed-store.js";
 export * from "./service.js";
 export * from "./appkeys.js";
+export * from "./write-auth.js";
