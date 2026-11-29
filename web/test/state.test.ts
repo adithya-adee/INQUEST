@@ -137,3 +137,65 @@ describe("MemoryStore (one process)", () => {
     expect(await new MemoryStore().current(CINDERMAW)).toBeNull();
   });
 });
+
+describe("the API key on every backend call", () => {
+  const seen: { path: string; key: string | null }[] = [];
+  const recording = (async (url: string | URL, init?: RequestInit) => {
+    const h = new Headers(init?.headers);
+    seen.push({ path: new URL(String(url)).pathname, key: h.get("x-api-key") });
+    return Response.json({ pack_id: "pk_1", pack_secret: "00", asset_id: CINDERMAW, assets: [] });
+  }) as typeof fetch;
+
+  it("upload, run, report, proof and the /assets routes all send x-api-key when API_KEY is set", async () => {
+    const real = globalThis.fetch;
+    globalThis.fetch = recording;
+    try {
+      const c: WebConfig = { evidenceApiUrl: "http://backend.test", apiKey: "k1", chain: "chain", publish: "enclave", state: "backend", repoRoot: "." };
+      await inspectForm(c, formFromFiles(safeUnzip(sample("cindermaw-clean.zip")).files));
+      await new BackendStore(c, recording).list();
+      const { fetchProof } = await import("@/lib/server/evidence");
+      await fetchProof(c, "pk_1", "C:C03");
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(seen.map((s) => s.path)).toEqual(["/packs", "/packs/pk_1/run", "/assets/latest", "/packs/pk_1/proof/C%3AC03"]);
+    expect(seen.every((s) => s.key === "k1")).toBe(true);
+  });
+
+  it("without API_KEY, uploads still go out (a local evidence API), and keyed routes refuse", async () => {
+    seen.length = 0;
+    const real = globalThis.fetch;
+    globalThis.fetch = recording;
+    try {
+      const c: WebConfig = { evidenceApiUrl: "http://backend.test", apiKey: "", chain: "simulated", publish: "direct", state: "memory", repoRoot: "." };
+      await inspectForm(c, formFromFiles(safeUnzip(sample("cindermaw-clean.zip")).files));
+      await expect(new BackendStore(c, recording).list()).rejects.toMatchObject({ code: "no_api_key" });
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(seen.map((s) => s.key)).toEqual([null, null]);
+  });
+});
+
+describe("BackendStore against an enclave that requires the key for writes", () => {
+  it("inspects and records through the write gate", async () => {
+    const id = await createIdentity(mockDstack().client, CODE_HASH, { qe: memoryQe });
+    const dir = mkdtempSync(join(tmpdir(), "inquest-web-writeauth-"));
+    const svc = await createEnclaveService({
+      attestation: id.attestation,
+      publish: async (pack_id) => ({ pack_id, action: "error", signatures: [] }),
+      packs: { backend: new SealedPackStore(dir, randomBytes(32)), apiKey: KEY, requireApiKeyForWrites: true, assets: await AssetIndex.open(memoryPersistence()) },
+    });
+    try {
+      await svc.listen({ port: 0, host: "127.0.0.1" });
+      const url = `http://127.0.0.1:${(svc.server.address() as AddressInfo).port}`;
+      const c: WebConfig = { ...cfg, evidenceApiUrl: url };
+      const r = await inspectZip(c, sample("cindermaw-clean.zip"), { kind: "sample", file: "cindermaw-clean.zip" }, new BackendStore(c));
+      expect((await new BackendStore(c).get(CINDERMAW))?.latest?.packId).toBe(r.packId);
+      await expect(inspectZip({ ...c, apiKey: "" }, sample("cindermaw-clean.zip"), { kind: "sample", file: "cindermaw-clean.zip" }, new MemoryStore())).rejects.toMatchObject({ status: 401 });
+    } finally {
+      await svc.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

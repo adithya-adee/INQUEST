@@ -30,14 +30,18 @@ export const apiUnreachable = (url: string) =>
     "api_unreachable",
   );
 
-/** One evidence API call; with `key`, the x-api-key header is attached. JSON body back, or EvidenceApiError. */
+/**
+ * One evidence API call. x-api-key is sent on every call when API_KEY is set: a public backend (the
+ * Render enclave, ENCLAVE_WRITE_REQUIRES_API_KEY) also wants it on POST /packs and /run. With `key`,
+ * a missing API_KEY is an error. JSON body back, or EvidenceApiError.
+ */
 export async function apiCall(
   cfg: WebConfig,
   path: string,
   init: RequestInit = {},
   opts: { key?: boolean; fetchFn?: typeof fetch } = {},
 ): Promise<unknown> {
-  const headers = { ...(init.headers as Record<string, string> | undefined), ...(opts.key ? withKey(cfg) : {}) };
+  const headers = { ...(init.headers as Record<string, string> | undefined), ...(opts.key || cfg.apiKey ? withKey(cfg) : {}) };
   let res: Response;
   try {
     res = await (opts.fetchFn ?? fetch)(`${cfg.evidenceApiUrl}${path}`, { ...init, headers, cache: "no-store", redirect: "error" });
