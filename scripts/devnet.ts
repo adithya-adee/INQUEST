@@ -636,10 +636,10 @@ class Demo {
   }
 
   async uploadAndRun(variant: string): Promise<{ pack_id: string; report: RunReport }> {
-    const up = await uploadPack(this.apiUrl, join(PATHS.packs, variant));
+    const up = await uploadPack(this.apiUrl, join(PATHS.packs, variant), this.apiKey);
     expect(up.asset_id === DEMO_ASSET_ID, `pack ${variant} is for ${up.asset_id}, expected ${DEMO_ASSET_ID}`);
     say(`  upload   fixtures/packs/${variant} -> ${up.pack_id}${this.enclave ? " (sealed inside the enclave)" : ""}`);
-    const report = await runPack(this.apiUrl, up.pack_id);
+    const report = await runPack(this.apiUrl, up.pack_id, this.apiKey);
     expect(report.code_hash === this.codeHash, `report code_hash ${report.code_hash} != ${this.codeHash}`);
     say(`  run      overall ${report.overall}, tier ${report.tier}, checks_bitmap ${report.checks_bitmap}, NAV ${fmtNav(report.nav.total_minor, report.nav.currency)}${this.enclave ? " (pipeline inside the enclave)" : ""}`);
     say(`           evidence_root ${report.evidence_root}`);
