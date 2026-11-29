@@ -1,114 +1,117 @@
-// Drive the card flow and take screenshots for the build-verify loop.
-//   pnpm --filter @inquest/web shoot <outDir> [screens] [baseUrl]   screens: card,collection,audit,property (default: all)
-// Needs the web server and the evidence API running. Screenshots never go in the repo.
+// Drive the main demo flow headless through the real UI, assert each step, and take screenshots.
+//   pnpm --filter @inquest/web shoot <outDir> [baseUrl]
+// Needs the evidence API and the web server running (README quickstart; simulated mode is fine).
+// Flow: Home → Console uploads samples/cindermaw-clean.zip → Publish → Tidemark Buy allowed →
+// Auditor proof walk + replay → Console uploads cindermaw-forged-slab.zip → Publish (stamp revoked)
+// → Tidemark Buy blocked → Demo view. Exits non-zero on the first step that doesn't happen.
+// The screenshots in docs/images/ are copied from this script's 1440 output.
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium, type Page } from "@playwright/test";
 
 const out = process.argv[2];
-const screens = new Set((process.argv[3] ?? "card,collection,audit,property").split(","));
-const base = process.argv[4] ?? "http://localhost:3100";
-if (!out) throw new Error("usage: shoot <outDir> [screens] [baseUrl]");
+const base = process.argv[3] ?? "http://localhost:3100";
+if (!out) throw new Error("usage: shoot <outDir> [baseUrl]");
 mkdirSync(out, { recursive: true });
 
 const ASSET = "INQ-CL-2026-0001";
+const samples = resolve(fileURLToPath(import.meta.url), "../../../samples");
+const T = { timeout: 60_000 };
 
-async function collection(page: Page, tag: string, full: boolean) {
-  const shot = (name: string) => page.screenshot({ path: join(out, `${tag}-collection-${name}.png`), fullPage: full });
-  await page.request.post(`${base}/api/reset`);
-  await page.goto(base, { waitUntil: "networkidle" });
-  await shot("1-listed");
-  const slab = page.locator("figure").first();
-  const box = await slab.boundingBox();
-  if (box) await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.25);
-  await page.waitForTimeout(300);
-  await shot("2-foil");
+async function step(name: string, fn: () => Promise<void>) {
+  process.stdout.write(`  ${name} … `);
+  await fn();
+  console.log("ok");
 }
 
-async function audit(page: Page, tag: string, full: boolean, scenario = "clean") {
-  const shot = (name: string) => page.screenshot({ path: join(out, `${tag}-audit-${scenario}-${name}.png`), fullPage: full });
-  await page.request.post(`${base}/api/reset`);
-  const inspected = (await (await page.request.post(`${base}/api/inspect`, { data: { assetId: ASSET, scenario } })).json()) as { packId: string };
-  await page.request.post(`${base}/api/publish`, { data: { packId: inspected.packId } });
-  await page.goto(`${base}/card/${ASSET}/audit`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Check a record" }).click();
-  await page.waitForTimeout(700);
-  await shot("1-building");
-  await page.getByRole("status").filter({ hasText: /root/ }).waitFor({ timeout: 15000 });
-  await page.waitForTimeout(400);
-  await shot("2-locked");
-  await page.getByRole("button", { name: "Replay pack" }).click();
-  await page.getByText(/fields? (match|don't match)|Nothing to replay/).first().waitFor({ timeout: 60000 });
-  await page.waitForTimeout(300);
-  await shot("3-replayed");
+async function upload(page: Page, zip: string) {
+  await page.goto(`${base}/console`, { waitUntil: "networkidle" });
+  const opener = page.getByRole("button", { name: /^Inspect (a|another) pack$/ }).first();
+  await opener.click();
+  await page.locator('dialog input[type="file"]').setInputFiles(join(samples, zip));
+  await page.getByRole("button", { name: "Publish to Solana" }).and(page.locator(":enabled")).waitFor(T);
 }
 
-async function property(page: Page, tag: string, full: boolean) {
-  const shot = (name: string) => page.screenshot({ path: join(out, `${tag}-property-${name}.png`), fullPage: full });
-  await page.request.post(`${base}/api/reset`);
-  await page.goto(`${base}/property/INQ-IN-2026-0001`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Inspect property" }).click();
-  await page.getByText(/Attestation (created|refreshed|already current)/).waitFor({ timeout: 15000 });
-  await page.getByRole("button", { name: "Buy unit" }).click();
-  await page.getByText("Purchase allowed by Solana").waitFor();
-  await page.waitForTimeout(400);
-  await shot("1-allowed");
-  await page.getByLabel(/Tampered owner/).check();
-  await page.getByRole("button", { name: "Inspect property" }).click();
-  await page.getByText(/Attestation revoked/).waitFor({ timeout: 15000 });
-  await page.getByRole("button", { name: "Buy unit" }).click();
-  await page.getByText(/verification was revoked/).waitFor();
-  await page.waitForTimeout(400);
-  await shot("2-blocked");
+async function buy(page: Page) {
+  await page.goto(`${base}/market/${ASSET}`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /^Buy share$/ }).click();
 }
 
-async function flow(page: Page, tag: string, full: boolean) {
+async function run(page: Page, tag: string, full: boolean) {
   const shot = (name: string) => page.screenshot({ path: join(out, `${tag}-${name}.png`), fullPage: full });
   await page.request.post(`${base}/api/reset`);
-  await page.goto(`${base}/card/${ASSET}`, { waitUntil: "networkidle" });
-  await shot("1-idle");
 
-  await page.getByRole("button", { name: "Inspect card" }).click();
-  await page.waitForTimeout(1200);
-  await shot("2-revealing");
-  await page.getByText(/Attestation (created|refreshed|already current)/).waitFor({ timeout: 15000 });
-  await page.waitForTimeout(700);
-  await shot("3-verified");
-
-  await page.getByRole("button", { name: "Buy share" }).click();
-  await page.getByText("Purchase allowed by Solana").waitFor();
-  await page.waitForTimeout(300);
-  await shot("4-allowed");
-
-  await page.getByLabel(/Forged slab/).check();
-  await page.getByRole("button", { name: "Inspect card" }).click();
-  await page.getByText(/Attestation revoked/).waitFor({ timeout: 15000 });
-  await page.waitForTimeout(700);
-  await shot("5-revoked");
-
-  await page.getByRole("button", { name: "Buy share" }).click();
-  await page.getByText(/verification was revoked/).waitFor();
-  await page.waitForTimeout(400);
-  await shot("6-blocked");
+  await step("home", async () => {
+    await page.goto(base, { waitUntil: "networkidle" });
+    await shot("1-home");
+  });
+  await step("clean pack: inspect", async () => {
+    await upload(page, "cindermaw-clean.zip");
+    await page.getByText(/^Verified$/).first().waitFor(T);
+  });
+  await step("clean pack: publish", async () => {
+    await page.getByRole("button", { name: "Publish to Solana" }).click();
+    await page.getByText(/Stamp (created|refreshed) on Solana|Stamp already current/).waitFor(T);
+    await page.waitForTimeout(800);
+    await shot("2-console-verified");
+  });
+  await step("clean pack: buy allowed", async () => {
+    await buy(page);
+    await page.getByText("Purchase allowed by Solana").waitFor(T);
+    await page.waitForTimeout(500);
+    await shot("3-market-allowed");
+  });
+  await step("auditor: proof and replay", async () => {
+    await page.goto(`${base}/audit/${ASSET}`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Check a record" }).click();
+    await page.getByText("Matches the evidence root on Solana").waitFor(T);
+    await page.getByRole("button", { name: "Replay pack" }).click();
+    await page.getByText(/^All \d+ fields match$/).waitFor(T);
+    await page.waitForTimeout(500);
+    await shot("4-auditor");
+  });
+  await step("forged pack: inspect", async () => {
+    await upload(page, "cindermaw-forged-slab.zip");
+    await page.getByText(/^Not verified$/).first().waitFor(T);
+  });
+  await step("forged pack: publish revokes", async () => {
+    await page.getByRole("button", { name: "Publish to Solana" }).click();
+    await page.getByText(/Stamp revoked/).waitFor(T);
+    await page.waitForTimeout(800);
+    await shot("5-console-revoked");
+  });
+  await step("forged pack: buy blocked", async () => {
+    await buy(page);
+    await page.getByText(/refused it with/).waitFor(T);
+    await page.waitForTimeout(500);
+    await shot("6-market-blocked");
+  });
+  await step("demo view", async () => {
+    await page.goto(`${base}/demo`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(1500);
+    await shot("7-demo");
+  });
 }
 
 const browser = await chromium.launch();
+let failed = false;
 try {
-  for (const [tag, width, height, motion, full] of [
-    ["1440", 1440, 900, "no-preference", false],
-    ["1440-full", 1440, 900, "no-preference", true],
-    ["390", 390, 844, "no-preference", true],
-    ["1440-reduced", 1440, 900, "reduce", false],
+  for (const [tag, width, height, full] of [
+    ["1440", 1440, 900, false],
+    ["390", 390, 844, true],
   ] as const) {
-    const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: motion, deviceScaleFactor: 1 });
+    console.log(`viewport ${tag}`);
+    const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce", deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     page.on("pageerror", (e) => console.error(`[${tag}] page error:`, e.message));
-    if (screens.has("collection")) await collection(page, tag, full);
-    if (screens.has("card")) await flow(page, tag, full);
-    if (screens.has("property")) await property(page, tag, full);
-    if (screens.has("audit")) {
-      await audit(page, tag, full);
-      await audit(page, tag, full, "forged_slab");
+    try {
+      await run(page, tag, full);
+    } catch (e) {
+      failed = true;
+      console.log("FAILED");
+      console.error(e);
+      await page.screenshot({ path: join(out, `${tag}-failure.png`), fullPage: true });
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (overflow > 0) console.error(`[${tag}] horizontal overflow: ${overflow}px`);
@@ -118,3 +121,4 @@ try {
   await browser.close();
 }
 console.log(`screenshots in ${out}`);
+if (failed) process.exit(1);
