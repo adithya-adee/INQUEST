@@ -13,6 +13,7 @@
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { DstackClientV0 } from "@phala/dstack-sdk";
+import { AssetIndex, recordingPublish, sealedPersistence } from "../asset-index.js";
 import { DstackSocketError, preflightDstackSocket } from "../dstack-socket.js";
 import { createIdentity } from "../identity.js";
 import { httpQuoteSigner, qeUrlFromEnv } from "../qe-client.js";
@@ -43,7 +44,10 @@ const identity = await createIdentity(dstack, codeHash, {
 });
 
 const dataDir = resolve(process.env.ENCLAVE_DATA_DIR?.trim() || "/data");
-const backend = new SealedPackStore(dataDir, await deriveStorageRoot(dstack));
+const storageRoot = await deriveStorageRoot(dstack);
+const backend = new SealedPackStore(dataDir, storageRoot);
+// Latest pack and last publish per asset, for a stateless web tier (asset-routes.ts).
+const assets = await AssetIndex.open(sealedPersistence(dataDir, storageRoot));
 
 let apiKey = process.env.API_KEY?.trim();
 if (!apiKey) {
@@ -60,12 +64,14 @@ try {
   publish = async (pack_id) => ({ pack_id, action: "error", signatures: [], error: msg });
 }
 
+publish = recordingPublish(publish, assets);
+
 const publishToken = publishTokenFromEnv();
 if (!publishToken) console.error("inquest-enclave: ENCLAVE_PUBLISH_TOKEN not set; POST /publish is disabled (503)");
 
 const port = portFromEnv();
 const host = process.env.ENCLAVE_HOST?.trim() || "127.0.0.1";
-const app = await createEnclaveService({ attestation: identity.attestation, publish, publishToken, packs: { backend, apiKey } });
+const app = await createEnclaveService({ attestation: identity.attestation, publish, publishToken, packs: { backend, apiKey, assets } });
 await app.listen({ port, host });
 const a = identity.attestation;
 console.log(
