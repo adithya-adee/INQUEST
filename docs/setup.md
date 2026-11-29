@@ -81,6 +81,12 @@ Config (idempotent), and `devnet:demo` runs pass / tamper / proof with an Explor
 With the enclave: `pnpm devnet:enclave`, then `pnpm devnet:setup --enclave-url http://127.0.0.1:8787`.
 Keys, funding, deploy and the web UI: **[devnet.md](devnet.md)**.
 
+## Hosting
+
+The web app deploys to Vercel ([vercel.md](vercel.md)) and the simulated-TEE backend (dstack simulator, local
+Quoting Service and enclave) to Render ([render.md](render.md)). The Vercel functions talk to the Render
+enclave server to server; the browser never sees its keys.
+
 ## Tests
 
 ```sh

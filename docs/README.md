@@ -29,6 +29,13 @@ Start with the [project README](../README.md). Every other document, one line ea
 | [demo.md](demo.md) | Local stack on one machine: validator, SAS, gate, evidence API, publisher, enclave mode |
 | [devnet.md](devnet.md) | Deploying and running on devnet with your own keys, including enclave mode on devnet |
 
+## Hosting
+
+| Doc | What it covers |
+|---|---|
+| [vercel.md](vercel.md) | Hosting the web app on Vercel: stateless functions, state on the enclave, environment variables |
+| [render.md](render.md) | The simulated-TEE backend on Render: dstack simulator, local Quoting Service and enclave in one container |
+
 ## Design
 
 | Doc | What it covers |

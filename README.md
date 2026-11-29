@@ -96,10 +96,16 @@ is valid until 2026-12-28.
 | SAS credential `inquest` | [`5oBfn6ubLZAkU4ZaVjqBAfAD5i2nAYkryCeKC29N9SBE`](https://explorer.solana.com/address/5oBfn6ubLZAkU4ZaVjqBAfAD5i2nAYkryCeKC29N9SBE?cluster=devnet) |
 | SAS schema `inquest-asset` v1 | [`8aMftTjfMiScM74FkcNBgG1CzPoUe1siCrH3wfk4SYVj`](https://explorer.solana.com/address/8aMftTjfMiScM74FkcNBgG1CzPoUe1siCrH3wfk4SYVj?cluster=devnet) |
 | Example attestation (`INQ-IN-2026-0001`, PASS, enclave-signed) | [`6X29rMo9RbHA84mxZ6NbbokKSMUuxEKLQoVmJFSCopz3`](https://explorer.solana.com/address/6X29rMo9RbHA84mxZ6NbbokKSMUuxEKLQoVmJFSCopz3?cluster=devnet) |
+| Enclave signer (the gate config's `expected_signer`) | [`AZQKmGd7HPSZc6acV7xJFnUfXJBnr1feJLUyxTzgurKq`](https://explorer.solana.com/address/AZQKmGd7HPSZc6acV7xJFnUfXJBnr1feJLUyxTzgurKq?cluster=devnet) |
 | EnclaveRecord for the registered enclave key | [`EXvAYQwnMQxfqDjRL9axAs8k8ZCCxLGU3QA1dy1igzc4`](https://explorer.solana.com/address/EXvAYQwnMQxfqDjRL9axAs8k8ZCCxLGU3QA1dy1igzc4?cluster=devnet) |
 
-A full pass → revoke → blocked (`AttestationMissing`, 6000) → re-publish run, with every transaction
-linked: [docs/devnet-transactions.md](docs/devnet-transactions.md).
+The enclave-signed run, end to end: stamp [published](https://explorer.solana.com/tx/3xi6PuKptNv5ypw8Q2BmZDNV1gzgkYnYuPryBJAWiZ6gWJ2MfVsTyTP4yftVYaE6H3ZMvZsihFFuVsw65XgCVAkW?cluster=devnet)
+by the enclave key, `require_verified` [passes](https://explorer.solana.com/tx/4sveSggaWviEHFmT2p1fNnMuN91EQwaEE57e563bCroGLTFLUjnKwpZgcLDr9KPcEpJnPCYW5vUesUPsGrqrsQUE?cluster=devnet),
+the stamp is [revoked](https://explorer.solana.com/tx/4ChbuGkfjfwEP3SnFgKsLGWWWBe9gSSAT5Ja7XicDPAJbpDrjKaqKNU47NVjCohaztJRsAtRVxTUmzJEHTy3MsZ7?cluster=devnet),
+the next `require_verified` is [refused](https://explorer.solana.com/tx/3F8CcR3Xp1hA7XmJkNie5tBwvuYYXh9Q5GvmV8gcGbJx2hYeLtANxceu4XRhs7bnPAMDSKc9ieWbYbGrW1TZduQh?cluster=devnet)
+with `AttestationMissing` (6000), then the stamp is [re-published](https://explorer.solana.com/tx/42aywT74hQhWHV6J1PNJBeHWqpvHNDHQvYXg6HeWshy7Lu6k1n72NZ5SBiaTU7J984z96uwta8x66H1pwjuaxc33?cluster=devnet)
+and [passes again](https://explorer.solana.com/tx/4iXjtzubyH7rwtBqy5i6d7QVnH68LfTr89VksRYpJmNCrQ1RdYFKtqF6UswaYKkkBkDXckdxPDqFGPkpuGYcz56U?cluster=devnet).
+Every transaction, including setup and enclave registration: [docs/devnet-transactions.md](docs/devnet-transactions.md).
 
 ## Try it yourself
 
@@ -181,12 +187,12 @@ Each layer proves something specific, and none of them proves more than it says.
 | **Issuer signatures** (C08) | A document was signed (PAdES/CMS) by a key chaining to a trusted issuer CA and wasn't changed after signing. A present but bad signature forces FAIL. | That the issuer's statement is true. The demo trust list is a synthetic TEST root; production needs the real issuers' CAs. |
 | **Merkle evidence root** | A disclosed check record was part of the attested report, without revealing the other records (salted leaves). | That the record's content is correct. |
 | **Replay** | The stamp is exactly what this code (`code_hash`) computes from these documents: same pack, secret and commit give a byte-identical report. | Anything the checks don't cover. Needs the documents and the issuer's `pack_secret`. |
-| **TEE enclave** | With real hardware, the pipeline and the signing key run inside measured code, and the gate (enclave mode 1) accepts only a registered enclave key with the expected measurement. | Today the enclave runs in the dstack **simulator**, whose quotes chain to a local development root, not Intel. It demonstrates the flow, not hardware protection. |
+| **TEE enclave** | With real hardware, the pipeline and the signing key run inside measured code, and the gate (enclave mode 1) accepts only a registered enclave key with the expected measurement. | Today the enclave runs in the dstack **simulator**, whose quotes chain to a local development root, not Intel. It demonstrates the flow, not hardware protection: whoever holds the enclave's app keys can sign as the enclave. |
 
 **Trust ladder.** (1) **Replayable now:** anyone with the documents and the `pack_secret` can recompute any
 stamp ([docs/replay.md](docs/replay.md)). (2) **Enclave-signed:** the devnet gate already accepts only
-enclave-signed stamps, with the enclave running in the local simulator today and on Phala Cloud (Intel TDX)
-next. The on-chain contract calls this Level 3; Level 2, a second independent signer, has room reserved
+enclave-signed stamps, with the enclave running in the local simulator today and on Phala Cloud (Intel TDX) on
+the roadmap. The on-chain contract calls this Level 3; Level 2, a second independent signer, has room reserved
 in the gate config but isn't built.
 
 ## What's real and what's simulated
@@ -194,7 +200,7 @@ in the gate config but isn't built.
 | | Status |
 |---|---|
 | Gate program, SAS credential and schema, gate config, EnclaveRecord, example attestation | **Real, on devnet** ([addresses](#live-on-devnet)) |
-| Evidence API, publisher, web app, enclave | **Run locally.** Nothing is hosted. The enclave runs in the dstack simulator. |
+| Evidence API, publisher, web app, enclave | **Run locally today.** Hosting is supported but not yet deployed: the web app on Vercel ([docs/vercel.md](docs/vercel.md)), the simulated-TEE backend (dstack simulator, local Quoting Service and enclave, on an ordinary server) on Render ([docs/render.md](docs/render.md)). Live URLs will be added after deploy. |
 | Web demo, default `CHAIN_MODE=simulated` | **Simulated chain:** in-memory SAS and gate checks, labelled **Simulated** on screen. `CHAIN_MODE=chain` sends real transactions to localnet or devnet ([docs/setup.md](docs/setup.md#web-demo)). |
 | Evidence packs | **Synthetic.** Every document, card, set, grader, vault, insurer, company and person is invented. |
 | Document reading | Reads `Key: Value` text from machine-readable PDFs generated from templates. No OCR or AI extraction yet, so real-world scans won't parse. |
@@ -213,11 +219,11 @@ issuer ─▶ evidence API (or enclave) ─▶ report ─▶ publisher ─▶ SA
 | `packages/core/` | Engineer A | The frozen `inquest-report-v1` contract (zod), RFC 8785 canonical JSON, Merkle tree, hashes |
 | `evidence-api/` | Engineer A | Fastify API: ingest, checks C01–C08, NAV, Merkle root, replay CLI (`pnpm inquest replay`) |
 | `fixtures/`, `samples/` | Engineer A | Deterministic synthetic packs, report fixtures, JSON Schema, byte vectors, C08 test PKI (certs only); uploadable zips |
-| `web/` | Engineer A | Next.js demo: Console, Tidemark marketplace, Auditor, Demo view; simulated and real chain adapters |
+| `web/` | Engineer A | Next.js demo: Console, Tidemark marketplace, Auditor, Demo view; simulated and real chain adapters; Vercel-ready |
 | `programs/gate/` | Engineer B | Anchor 1.2.2 gate program: `require_verified`, config, enclave registry; LiteSVM tests against the real SAS binary |
 | `programs/cpi-caller/` | Engineer B | Test-only program proving `require_verified` works through CPI (never deployed) |
 | `publisher/` | Engineer B | Pulls reports from the API and reconciles the SAS attestation (create / refresh / close) |
-| `enclave/` | Engineer B | dstack TEE service: the pipeline over sealed storage, quote binding, enclave signer |
+| `enclave/` | Engineer B | dstack TEE service: the pipeline over sealed storage, quote binding, enclave signer; Render image (`enclave/Dockerfile.render`) |
 | `cli/` | Engineer B | `inquest-cli check` / `derive`, independent Merkle proof verifier |
 | `scripts/` | Engineer B | SAS setup, local stack (`local:up`), devnet setup and demo |
 | `idl/` | Engineer B | Gate IDL and TypeScript types for clients |
@@ -230,7 +236,7 @@ pnpm typecheck && pnpm test && pnpm fixtures:check     # TypeScript: every packa
 anchor build && cargo test                             # gate program in LiteSVM
 ```
 
-About 1,150 tests: over 1,000 in TypeScript (vitest, with fast-check property tests) across core, evidence
+About 1,300 tests: nearly 1,200 in TypeScript (vitest, with fast-check property tests) across core, evidence
 API, publisher, CLI, enclave, scripts and web, and about 100 Rust tests for the gate, whose LiteSVM matrix
 exercises each check and its named error. CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
 runs on every push and pull request:
@@ -253,7 +259,8 @@ More: [docs/setup.md](docs/setup.md#tests).
 - **Guided pack creation** for issuers, in place of a hand-built manifest.
 - **Bank-verified data sources** for regulated partners, such as India's Account Aggregator framework for
   liabilities and cash flows.
-- **Hosting.** The API and web app run locally; there's no hosted demo yet.
+- **Hosted demo.** Deploy the web app to Vercel and the simulated-TEE backend to Render (both documented,
+  not yet live).
 
 ## Team
 
@@ -265,7 +272,8 @@ More: [docs/setup.md](docs/setup.md#tests).
 
 [Setup and running](docs/setup.md) · [Evidence API](docs/evidence-api.md) · [Replay](docs/replay.md) ·
 [On-chain contract](docs/contract/onchain-v1.md) · [Local stack](docs/demo.md) · [Devnet](docs/devnet.md) ·
-[Recording the demo](docs/web-demo.md) · [All docs](docs/README.md)
+[Recording the demo](docs/web-demo.md) · [Vercel](docs/vercel.md) · [Render](docs/render.md) ·
+[All docs](docs/README.md)
 
 ## Disclaimers
 
