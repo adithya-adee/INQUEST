@@ -72,7 +72,7 @@ export default function Home() {
             <Slab card={card} seal={{ kind: "verified", tier: 3, network, fresh: true }} scan={{ band: null, bands: 7, failed: false }} mismatch={null} />
           </div>
           <p className={s.note}>
-            A stamp lasts 30 days. Apps check it on every purchase, and a failed pack revokes it at once.{" "}
+            A stamp lasts 90 days from the evidence date. Apps check it on every purchase, and a failed pack revokes it at once.{" "}
             <Link href="/demo">Demo view: issuer and partner app side by side</Link>
           </p>
         </div>

@@ -2,7 +2,7 @@
 name = "inquest-gate"
 version = "0.1.0"
 description = "INQUEST gate: require_verified(asset_id) over SAS attestations"
-license = "MIT"
+license = "Apache-2.0"
 edition.workspace = true
 rust-version.workspace = true
 

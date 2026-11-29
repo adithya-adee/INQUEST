@@ -174,7 +174,7 @@ surfaces; deep mint `#1FA77A` became `#0B6B4C` on light chips (`#1FA77A` on a pa
 |   | [Open the Console]      |  |  Open Tidemark          |  |  Open the Auditor       | |
 |   +-------------------------+  +-------------------------+  +-------------------------+ |
 |                                                                                      |
-|   [slab]  A stamp lasts 30 days. Apps check it on every purchase; a failed pack      |
+|   [slab]  A stamp lasts 90 days from the evidence date. Apps check it on every purchase; a failed pack      |
 |           revokes it at once.                                     Demo view: side by side |
 +--------------------------------------------------------------------------------------+
 ```

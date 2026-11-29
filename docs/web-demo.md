@@ -20,7 +20,7 @@ video. Who does what:
 
 Record against real transactions with the enclave signing: either a **local stack** or **devnet**, both
 in enclave mode. The web server is the same in both; only `web/.env.local` differs. For a rehearsal with
-no chain at all, the README's [simulated quickstart](../README.md#quickstart-simulated-mode-no-keys) runs the
+no chain at all, the README's [simulated quickstart](../README.md#try-it-yourself) runs the
 same click path with every on-chain step labelled **Simulated**.
 
 **Commit first.** The enclave refuses to start with uncommitted report or enclave code, and replay on the

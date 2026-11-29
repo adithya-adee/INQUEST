@@ -14,7 +14,7 @@
 // the file input and the /api/console call there (the intake sits in its "Inspect a pack" dialog),
 // so the assertions can fail.
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -99,7 +99,7 @@ function graph(entries: string[]): Map<string, string> {
   const todo = entries.map((e) => resolve(WEB, e));
   while (todo.length) {
     const file = todo.pop()!;
-    const rel = relative(WEB, file);
+    const rel = relative(WEB, file).split(sep).join("/");
     if (seen.has(rel)) continue;
     const src = readFileSync(file, "utf8");
     seen.set(rel, src);
