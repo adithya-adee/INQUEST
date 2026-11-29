@@ -5,6 +5,7 @@
 //   API_KEY                                    x-api-key for GET /packs/{id}/report and /proof
 //                                              (unset: those routes always answer 401)
 //   ENCLAVE_PUBLISH_TOKEN                      bearer for POST /publish (unset: 503)
+//   [ENCLAVE_WRITE_REQUIRES_API_KEY=0]        1: POST /packs and /packs/{id}/run need API_KEY too
 //   [ENCLAVE_DATA_DIR=/data]                   sealed pack storage (ciphertext only)
 //   [ENCLAVE_PORT=8787] [ENCLAVE_HOST=127.0.0.1]
 //   [DSTACK_SIMULATOR_ENDPOINT] [ENCLAVE_QE_URL] (local Quoting Service; defaults to
@@ -20,6 +21,7 @@ import { publisherFromEnv, storedReports, type PublishFn } from "../publish.js";
 import { SealedPackStore, deriveStorageRoot } from "../sealed-store.js";
 import { portFromEnv, publishTokenFromEnv } from "../server.js";
 import { createEnclaveService } from "../service.js";
+import { writeAuthFromEnv } from "../write-auth.js";
 import { forceHttp1 } from "@inquest/publisher/http1";
 
 // Before any RPC client: Node 26's fetch would otherwise use HTTP/2 (see http1.ts).
@@ -65,7 +67,13 @@ if (!publishToken) console.error("inquest-enclave: ENCLAVE_PUBLISH_TOKEN not set
 
 const port = portFromEnv();
 const host = process.env.ENCLAVE_HOST?.trim() || "127.0.0.1";
-const app = await createEnclaveService({ attestation: identity.attestation, publish, publishToken, packs: { backend, apiKey } });
+const requireApiKeyForWrites = writeAuthFromEnv();
+const app = await createEnclaveService({
+  attestation: identity.attestation,
+  publish,
+  publishToken,
+  packs: { backend, apiKey, requireApiKeyForWrites },
+});
 await app.listen({ port, host });
 const a = identity.attestation;
 console.log(
@@ -76,6 +84,7 @@ console.log(
     pubkey: a.pubkey,
     code_hash: a.code_hash,
     data_dir: dataDir,
+    writes_require_api_key: requireApiKeyForWrites,
     quoting_service: qeUrl ?? "dstack",
     trust_root_fingerprint: a.trust_root_fingerprint,
     measurement_hex: a.measurement_hex,
