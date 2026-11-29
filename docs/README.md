@@ -42,6 +42,7 @@ Start with the [project README](../README.md). Every other document, one line ea
 |---|---|
 | [../web/DESIGN_PLAN.md](../web/DESIGN_PLAN.md) | The web demo's design plan: users, screens, copy and motion decisions |
 | [../web/DESIGN_NOTES.md](../web/DESIGN_NOTES.md) | Running notes on what changed in the web demo's design and why |
+| [concept/rwa_verification_concept_note_v4.pdf](concept/rwa_verification_concept_note_v4.pdf) | The original concept note behind INQUEST ([LaTeX source](concept/rwa_verification_concept_note_v4.tex)) |
 
 ## Screenshots
 

@@ -1,7 +1,7 @@
 # INQUEST — project rules
 
 Evidence-backed verification and NAV for real-world assets, enforced on Solana.
-Source of truth: implementation plan v3.2 (see `doc/`). When this file and the plan disagree, ask.
+Source of truth: implementation plan v3.2 (see `docs/concept/`). When this file and the plan disagree, ask.
 
 ## Team and ownership
 - **Engineer A** — evidence + NAV service (TypeScript, Node 22+; 26 tested): `packages/core`, `evidence-api/`, `fixtures/`.

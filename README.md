@@ -6,7 +6,12 @@ stamp. Any Solana app can then refuse an asset that isn't verified with a single
 [![CI](https://github.com/adithya-adee/INQUEST/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adithya-adee/INQUEST/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**Demo video:** (link coming)
+**Try it live:** [INQUEST demo](https://TODO-vercel-production-url) · web app on Vercel, real transactions on
+Solana devnet. Open the **Demo view** to see the issuer's Console and a partner marketplace side by side.<br>
+**Demo video:** [watch the walkthrough](https://TODO-video-url)<br>
+**Enclave backend:** [`/attestation`](https://inquest-smwg.onrender.com/attestation) shows the simulated TEE's
+identity (signing key, code hash, measurement, trust root). It runs on Render's free tier, so the first request
+after a quiet spell can take about a minute.
 
 ![Demo view: the issuer's Console (left) rejects a forged grading slab, and the partner marketplace's purchase is blocked by Solana with AttestationMissing (right)](docs/images/demo-blocked.png)
 
@@ -200,7 +205,7 @@ in the gate config but isn't built.
 | | Status |
 |---|---|
 | Gate program, SAS credential and schema, gate config, EnclaveRecord, example attestation | **Real, on devnet** ([addresses](#live-on-devnet)) |
-| Evidence API, publisher, web app, enclave | **Run locally today.** Hosting is supported but not yet deployed: the web app on Vercel ([docs/vercel.md](docs/vercel.md)), the simulated-TEE backend (dstack simulator, local Quoting Service and enclave, on an ordinary server) on Render ([docs/render.md](docs/render.md)). Live URLs will be added after deploy. |
+| Web app and enclave | **Hosted.** The web app runs on Vercel ([live demo](https://TODO-vercel-production-url), [docs/vercel.md](docs/vercel.md)). The enclave, with the evidence pipeline, sealed storage and the signer, runs on Render ([`inquest-smwg.onrender.com`](https://inquest-smwg.onrender.com/attestation), [docs/render.md](docs/render.md)) as a **simulated TEE**: the dstack simulator and a local Quoting Service on an ordinary server, with quotes chaining to a development root, not Intel hardware. The free instance's disk is temporary, so a restart clears stored packs (stamps on Solana are unaffected). Everything also runs locally ([docs/setup.md](docs/setup.md)). |
 | Web demo, default `CHAIN_MODE=simulated` | **Simulated chain:** in-memory SAS and gate checks, labelled **Simulated** on screen. `CHAIN_MODE=chain` sends real transactions to localnet or devnet ([docs/setup.md](docs/setup.md#web-demo)). |
 | Evidence packs | **Synthetic.** Every document, card, set, grader, vault, insurer, company and person is invented. |
 | Document reading | Reads `Key: Value` text from machine-readable PDFs generated from templates. No OCR or AI extraction yet, so real-world scans won't parse. |
@@ -216,17 +221,17 @@ issuer ─▶ evidence API (or enclave) ─▶ report ─▶ publisher ─▶ SA
 
 | Path | Owner | Purpose |
 |---|---|---|
-| `packages/core/` | Engineer A | The frozen `inquest-report-v1` contract (zod), RFC 8785 canonical JSON, Merkle tree, hashes |
-| `evidence-api/` | Engineer A | Fastify API: ingest, checks C01–C08, NAV, Merkle root, replay CLI (`pnpm inquest replay`) |
-| `fixtures/`, `samples/` | Engineer A | Deterministic synthetic packs, report fixtures, JSON Schema, byte vectors, C08 test PKI (certs only); uploadable zips |
-| `web/` | Engineer A | Next.js demo: Console, Tidemark marketplace, Auditor, Demo view; simulated and real chain adapters; Vercel-ready |
-| `programs/gate/` | Engineer B | Anchor 1.2.2 gate program: `require_verified`, config, enclave registry; LiteSVM tests against the real SAS binary |
-| `programs/cpi-caller/` | Engineer B | Test-only program proving `require_verified` works through CPI (never deployed) |
-| `publisher/` | Engineer B | Pulls reports from the API and reconciles the SAS attestation (create / refresh / close) |
-| `enclave/` | Engineer B | dstack TEE service: the pipeline over sealed storage, quote binding, enclave signer; Render image (`enclave/Dockerfile.render`) |
-| `cli/` | Engineer B | `inquest-cli check` / `derive`, independent Merkle proof verifier |
-| `scripts/` | Engineer B | SAS setup, local stack (`local:up`), devnet setup and demo |
-| `idl/` | Engineer B | Gate IDL and TypeScript types for clients |
+| `packages/core/` | Gopika | The frozen `inquest-report-v1` contract (zod), RFC 8785 canonical JSON, Merkle tree, hashes |
+| `evidence-api/` | Gopika | Fastify API: ingest, checks C01–C08, NAV, Merkle root, replay CLI (`pnpm inquest replay`) |
+| `fixtures/`, `samples/` | Gopika | Deterministic synthetic packs, report fixtures, JSON Schema, byte vectors, C08 test PKI (certs only); uploadable zips |
+| `web/` | Gopika | Next.js demo: Console, Tidemark marketplace, Auditor, Demo view; simulated and real chain adapters; Vercel-ready |
+| `programs/gate/` | Adii | Anchor 1.2.2 gate program: `require_verified`, config, enclave registry; LiteSVM tests against the real SAS binary |
+| `programs/cpi-caller/` | Adii | Test-only program proving `require_verified` works through CPI (never deployed) |
+| `publisher/` | Adii | Pulls reports from the API and reconciles the SAS attestation (create / refresh / close) |
+| `enclave/` | Adii | dstack TEE service: the pipeline over sealed storage, quote binding, enclave signer; Render image (`enclave/Dockerfile.render`) |
+| `cli/` | Adii | `inquest-cli check` / `derive`, independent Merkle proof verifier |
+| `scripts/` | Adii | SAS setup, local stack (`local:up`), devnet setup and demo |
+| `idl/` | Adii | Gate IDL and TypeScript types for clients |
 | `docs/` | Shared | [Index of every doc](docs/README.md) |
 
 ## Tests and CI
@@ -259,14 +264,14 @@ More: [docs/setup.md](docs/setup.md#tests).
 - **Guided pack creation** for issuers, in place of a hand-built manifest.
 - **Bank-verified data sources** for regulated partners, such as India's Account Aggregator framework for
   liabilities and cash flows.
-- **Hosted demo.** Deploy the web app to Vercel and the simulated-TEE backend to Render (both documented,
-  not yet live).
+- **Durable backend storage.** Give the hosted enclave a persistent disk, so stored packs and the latest-pack
+  index survive restarts.
 
 ## Team
 
-- **Engineer A — [Cephei18](https://github.com/Cephei18):** evidence service, contract, fixtures, web demo.
-- **Engineer B — [Adii](https://github.com/adithya-adee):** Solana layer (gate program, publisher, SAS
-  setup, CLI), enclave.
+- **Gopika ([Cephei18](https://github.com/Cephei18)):** evidence service, report contract, fixtures, web app.
+- **Adii ([adithya-adee](https://github.com/adithya-adee)):** Solana layer (gate program, publisher, SAS
+  setup, CLI), enclave and hosting.
 
 ## Docs
 

@@ -28,7 +28,7 @@ tags = ["inquest"]
 [[allowlists]]
 description = "Example values; public keys under known address fields"
 regexTarget = "line"
-paths = ['''\.env\.example$''', '''^doc/''']
+paths = ['''\.env\.example$''', '''^docs/concept/''']
 regexes = [
   '''change-me''',
   # Solana PUBLIC keys (32-44 base58) under known address fields in fixtures/vectors
