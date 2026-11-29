@@ -1,193 +1,118 @@
 # INQUEST
 
-Document verification and evidence-backed NAV for real-world assets, enforced on Solana.
+**INQUEST checks the evidence behind a real-world asset and puts the result on Solana as a time-limited
+stamp. Any Solana app can then refuse an asset that isn't verified with a single instruction.**
 
-An evidence API turns an evidence pack (PDFs plus a manifest) into a check log, a NAV and a Merkle
-evidence root. It handles two asset types: real estate and graded trading-card collectibles. A Solana layer publishes that result as a Solana Attestation Service (SAS) attestation,
-and a gate program exposes `require_verified(asset_id)`, which any Solana app can call to refuse an asset
-without a valid, fresh, passing attestation. A web demo shows the whole loop on a graded card: a verified
-card can be bought; a forged slab is blocked by the gate.
+[![CI](https://github.com/adithya-adee/INQUEST/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adithya-adee/INQUEST/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-![A verified card: seven checks passed, NAV computed, attestation published, purchase allowed](docs/images/verified.png)
+**Demo video:** (link coming)
 
-> **Synthetic sample data.** Every evidence pack in this repository (`fixtures/`) is synthetic sample
-> data. It does not describe a real asset, company or person.
->
-> **Not legal, accounting or valuation advice.** INQUEST checks documents for consistency and computes a
-> NAV from them. It cannot prove legal title on its own, and its output is not legal, accounting or
-> valuation advice.
+![Demo view: the issuer's Console (left) rejects a forged grading slab, and the partner marketplace's purchase is blocked by Solana with AttestationMissing (right)](docs/images/demo-blocked.png)
 
-## Who uses INQUEST
+*A forged grading slab: check C03 fails in the issuer's Console (left), the stamp is revoked, and the partner
+marketplace's purchase is refused by the gate program with `AttestationMissing` (right). Simulated mode, as
+the seal and tags say; the same flow runs as real transactions on localnet and devnet.*
 
-INQUEST is a verification layer, not a marketplace. Think of a certificate authority for real-world assets:
-an issuer submits an asset's evidence pack, INQUEST checks it (in enclave mode, inside a TEE: the demo runs
-the local dstack simulator) and puts a time-limited stamp, a SAS attestation, on Solana. Any app that calls
-`require_verified` then refuses an asset without a valid stamp, automatically.
+## The problem
 
-| Who | Does | Where |
+A tokenized asset is only as trustworthy as the paperwork behind it: the title, the valuation, the
+insurance, the lien statement. Today nothing on chain checks that paperwork, so a marketplace or lender
+either trusts the issuer blindly or re-does the diligence itself, off chain, for every asset.
+
+## How it works
+
+```mermaid
+flowchart LR
+    I["Issuer"] -- "1. evidence pack<br/>(PDFs + manifest)" --> Q["INQUEST<br/>checks C01–C08, NAV,<br/>Merkle evidence root"]
+    Q -- "2. PASS: stamp<br/>(SAS attestation)" --> S[("Solana")]
+    A["Any app<br/>(marketplace, lender)"] -- "3. require_verified(asset_id)" --> G["Gate program"]
+    G -- "reads stamp" --> S
+    G -- "valid stamp" --> OK["Sale goes through"]
+    Q -. "4. forged evidence: FAIL<br/>closes the stamp" .-> S
+    G -. "no valid stamp" .-> NO["Transaction refused"]
+```
+
+1. The issuer uploads an evidence pack: the asset's documents plus a manifest of their SHA-256 hashes.
+2. INQUEST runs seven required checks (eight with issuer signatures), computes the NAV in integer minor
+   units, and builds a salted Merkle root over every check record. A PASS becomes a stamp on Solana: a
+   [Solana Attestation Service](https://github.com/solana-foundation/solana-attestation-service) (SAS)
+   attestation holding the verdict, tier, NAV, evidence root and expiry.
+3. Any app adds one instruction, `require_verified(asset_id)`, to its transaction (directly or by CPI). The
+   gate program checks the stamp and either lets the transaction through or fails it with a named error.
+4. If new evidence fails, publishing the FAIL closes the stamp, and every app that calls the gate refuses
+   the asset from the next transaction on.
+
+| Check | Real estate | Graded collectible |
 |---|---|---|
-| **Issuer** (tokenization platform, asset owner) | Uploads the evidence pack, reads the report, publishes the result to Solana. The paying user. | Console, `/console` |
-| **Integrating app** (marketplace, lender) | Adds one `require_verified(asset_id)` instruction (or a CPI) before a sale or a loan. Never uploads or sees documents. | its own program; in the demo, the Tidemark marketplace, `/market` |
-| **Auditor** (investor, lender, regulator) | Checks any record's Merkle proof against the root on Solana and replays the verification. | Auditor, `/audit`; `pnpm inquest replay` |
+| C01 | Files arrived intact (hashes match the manifest) | same |
+| C02 | Owner matches on the manifest, title, valuation, insurance | Owner matches on the manifest, invoice, vault receipt, vault insurance |
+| C03 | Survey number and asset ID match | Certificate number and card identity match on the certificate, vault receipt and invoice |
+| C04 | Valuation within 12 months | Price appraisal within 90 days |
+| C05 | Insurance in force | Vault insurance in force |
+| C06 | Liabilities statement within 0.5% of declared | Lien statement within 0.5% of declared (no undisclosed liens) |
+| C07 | Units match the unit register | Fractional shares match the share register |
+| C08 (optional) | Title, valuation, insurance signed by trusted issuers (PAdES/CMS) | Certificate, vault receipt, insurance signed |
 
-## Repository layout
+Check-by-check detail: [docs/evidence-api.md](docs/evidence-api.md#checks).
 
-```
-packages/core/   shared: zod report contract, canonical JSON, Merkle, hashes   (Engineer A)
-evidence-api/    Fastify API, checks C01-C08, NAV, replay CLI, tests            (Engineer A)
-fixtures/        packs.yaml, generated packs (packs/ real estate, collectibles/), report fixtures,
-                 JSON Schema, vectors, trust/ (C08 test PKI, certs only)
-docs/            evidence-api.md: API reference for the Solana layer; demo.md: local stack; web-demo.md: web demo runbook
-programs/ tests/gate/ publisher/ cli/   Solana layer                            (Engineer B)
-scripts/         setup-sas, local demo stack (local:up, local:demo, local:down), devnet:setup / devnet:demo
-web/             Next.js demo frontend: Console, partner marketplace, auditor    (shared)
-samples/         every fixture pack as a zip, ready to upload in the Console
-```
+## Who uses it
 
-## Architecture
+INQUEST is a verification layer, not a marketplace. Think of a certificate authority for real-world
+assets: the issuer gets its asset checked, INQUEST issues a time-limited stamp, and every app that trusts
+INQUEST enforces it automatically.
 
-```
-                  evidence pack (manifest + PDFs)
-                               │
-                               ▼
-  ┌──────────────── Evidence API ─────────────────┐
-  │ checks C01-C08 · NAV · Merkle evidence root   │   real estate or collectible,
-  │ report = inquest-report-v1 (canonical JSON)   │   same seven check slots
-  └───────────────────────┬───────────────────────┘
-                          │ GET /packs/{id}/report (API key)
-                          ▼
-                     Publisher ──SAS create / close──▶ SAS attestation (inquest-asset v1)
-                                                              ▲ reads
-          buyer's app ──require_verified(asset_id)──▶ Gate program ── PASS or named error
-
-  web/ (Next.js) drives the same loop from a browser: it uploads a pack to the API, has the
-  publisher reconcile the attestation, calls require_verified for a purchase, re-verifies Merkle
-  proofs in the browser and replays the pack. Chain mode: simulated (in-memory SAS and gate, no
-  keys) or devnet (real transactions).
-```
-
-- **Asset types.** `real_estate` (title, appraisal, insurance, liabilities, unit register) and
-  `collectible` (grading certificate, vault receipt, invoice, price appraisal, vault insurance, lien
-  statement, share register). Both produce the same report shape; see [Asset types](#asset-types).
-- **Trust.** The API never sees chain keys; the publisher attests only reports it pulls from the API; the
-  gate checks owner, address, issuer, expiry, freshness, asset and PASS in that order, each with its own
-  error. Anyone with the documents and `pack_secret` can [replay](#replay) a report.
-
-## Setup
-
-Requires **Node 22 or later** and **pnpm 9** (the version is pinned in `package.json`).
-**Node 26 is the tested version**: both developers use it, and CI runs every check on Node 26 and on Node 22
-(the minimum in `engines`).
-
-If `pnpm` isn't installed: on Node 22–24 run `corepack enable`; Node 25 and later no longer ship corepack,
-so run `npm install -g pnpm@9` instead.
-
-```sh
-pnpm install
-pnpm hooks                 # git hooks: gitleaks + fmt/lint pre-commit, strips AI trailers
-cp .env.example .env       # then set API_KEY and PACK_SECRET_KEY
-```
-
-## Local demo (everything on this machine)
-
-```sh
-pnpm local:up && pnpm local:demo all && pnpm local:down
-```
-
-Solana test validator (SAS + gate), evidence API, publisher and gate on `127.0.0.1`: no devnet faucet or
-cloud account. Prerequisites, expected output, the 3-minute demo script and the enclave signer path:
-**[docs/demo.md](docs/demo.md)**.
-
-## Devnet demo (your keys, public Explorer links)
-
-```sh
-ADMIN_KEYPAIR=… PUBLISHER_KEYPAIR=… CALLER_KEYPAIR=… pnpm devnet:setup && pnpm devnet:demo
-```
-
-After you deploy the gate to devnet, `devnet:setup` creates the SAS credential + schema and the gate Config
-(idempotent, devnet genesis enforced), and `devnet:demo` runs pass / tamper / proof on devnet with an Explorer
-link per transaction and writes `.devnet/links.md` for the two sections below. The web UI's chain mode
-reads the same `.devnet/env` (`INQUEST_ENV_FILE=../.devnet/env`). Keys, funding, deploy, web UI:
-**[docs/devnet.md](docs/devnet.md)**.
-
-**Enclave on devnet:** the enclave can run locally (dstack simulator + local Quoting Service, private app
-keys) while the gate on devnet runs enclave mode 1 and accepts only attestations the enclave signed:
-`pnpm devnet:enclave`, then `pnpm devnet:setup --enclave-url http://127.0.0.1:8787` and `pnpm devnet:demo`
-([docs/devnet.md#enclave-on-devnet](docs/devnet.md#enclave-on-devnet)). The quote verifies against the
-local dev root, not Intel, so this shows the flow, not hardware protection. `--publisher-mode` switches back.
-
-## Evidence API
-
-```sh
-export INQUEST_CODE_HASH=$(git rev-parse HEAD)
-pnpm --filter @inquest/evidence-api start      # http://localhost:8000
-```
-
-| Endpoint | Auth | Does |
+| Who | Does | In the demo |
 |---|---|---|
-| `POST /packs` | none | Upload manifest + PDFs (multipart). Returns `pack_id` and `pack_secret` (shown once). |
-| `POST /packs/{id}/run` | none | Checks, NAV and Merkle root. Returns the report. Idempotent. |
-| `GET /packs/{id}/report` | API key | The stored report: the publisher's only input. |
-| `GET /packs/{id}/proof/{record_id}` | API key | Record, salt and sibling path to the evidence root. |
-| `GET /health` | none | Liveness. |
+| **Issuer** (tokenization platform, asset owner) | Uploads the evidence pack, reads the report, decides to publish. The paying customer. | Console, `/console` |
+| **Integrating app** (marketplace, lender) | Adds `require_verified(asset_id)` before a sale or a loan. Never sees the documents. | Tidemark, a demo partner marketplace, `/market` |
+| **Auditor** (investor, lender, regulator) | Checks any record's Merkle proof against the root on Solana and replays the verification. | Auditor, `/audit`, and `pnpm inquest replay` |
 
-The service refuses to start without `INQUEST_CODE_HASH`, if it isn't `HEAD`, or if report-producing code
-has uncommitted changes. `INQUEST_ALLOW_DIRTY=1` overrides only the last check, for local development; it
-prints a warning and must never be used for the demo, publishing or replay.
+## Why Solana
 
-| Check | Tier | Required | Verified when |
-|---|---|---|---|
-| C01 transit integrity | 4 | yes | files match manifest hashes (excluded from tier) |
-| C02 owner match | 3 | yes | owner agrees on manifest, title, appraisal, insurance |
-| C03 asset ID match | 3 | yes | survey number and asset ID agree |
-| C04 appraisal fresh | 3 | yes | valuation within 12 months of `as_of` |
-| C05 insurance valid | 3 | yes | policy covers `as_of` |
-| C06 liabilities match | 3 | yes | statement within 0.5% of declared |
-| C07 NAV inputs | 3 | yes | NAV inputs present, units match register |
-| C08 PDF signatures | 1 | no | issuer documents (real estate: title, appraisal, insurance; collectible: grading certificate, vault receipt, vault insurance) signed (PAdES/CMS) by issuers in the trust list |
+- **SAS attestations.** The stamp is a standard Solana Attestation Service attestation under the
+  `inquest` credential and the `inquest-asset` v1 schema, readable by any program or client.
+- **One gate any app can call.** `require_verified` is a read-only instruction. An app composes it into its
+  own transaction, so the sale and the check succeed or fail together.
+- **Revocation takes effect everywhere at once.** Closing the attestation is one transaction. There's no
+  cache to expire or webhook to deliver: the next `require_verified` from any app fails with
+  `AttestationMissing`.
 
-C08 is not required, but a **failed** C08 (a present signature that is invalid, untrusted, expired at
-`as_of`, or broken by edits after signing) forces `overall = FAIL`. Unsigned packs omit C08. The trust list
-is the committed `fixtures/trust/roots.pem` (covered by `code_hash`; no env override), a synthetic TEST ONLY root,
-and the signed test packs are committed as built (their TEST signing keys are never committed).
-Production must trust the real issuers' CAs instead.
+The gate checks, in order, each with its own error: the account is owned by SAS, sits at the derived
+address, comes from the trusted credential, schema and signer (with enclave mode, a registered enclave
+key), hasn't expired and isn't stale, is for this `asset_id`, and records a PASS within the allowed tier
+and required checks. Spec: [docs/contract/onchain-v1.md](docs/contract/onchain-v1.md).
 
-Full reference with examples, status codes and the report fields the publisher reads:
-**[docs/evidence-api.md](docs/evidence-api.md)**.
+## Live on devnet
 
-### Asset types
+The gate runs on devnet in **enclave mode 1**: it accepts only stamps signed by a registered enclave key.
+Each address below was confirmed on devnet with a read-only RPC call on 2026-11-29.
 
-The manifest's `asset_type` is `real_estate` or `collectible`. Both run the same seven check slots (C01–C07: same
-IDs, tiers, required flags and bitmap), so the report shape is identical; only the check names, details and
-source documents differ. A collectible pack holds a purchase invoice, grading certificate, vault custody receipt,
-price appraisal, vault insurance, lien statement and fractional share register. C03 is where a forged grading
-slab is caught: its certificate number doesn't match the vault receipt. See
-[docs/evidence-api.md#asset-types](docs/evidence-api.md#asset-types) for the check-by-check table. C08 applies to both asset types (see above); unsigned packs of either type omit it.
+| Item | Address |
+|---|---|
+| Gate program | [`J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG`](https://explorer.solana.com/address/J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG?cluster=devnet) |
+| Gate config | [`7obXKTyYUhTGk6LBSqh1ozj9bf1fX6mZoiJFXp1f5vGx`](https://explorer.solana.com/address/7obXKTyYUhTGk6LBSqh1ozj9bf1fX6mZoiJFXp1f5vGx?cluster=devnet) |
+| SAS credential `inquest` | [`5oBfn6ubLZAkU4ZaVjqBAfAD5i2nAYkryCeKC29N9SBE`](https://explorer.solana.com/address/5oBfn6ubLZAkU4ZaVjqBAfAD5i2nAYkryCeKC29N9SBE?cluster=devnet) |
+| SAS schema `inquest-asset` v1 | [`8aMftTjfMiScM74FkcNBgG1CzPoUe1siCrH3wfk4SYVj`](https://explorer.solana.com/address/8aMftTjfMiScM74FkcNBgG1CzPoUe1siCrH3wfk4SYVj?cluster=devnet) |
+| Example attestation (`INQ-IN-2026-0001`, PASS, enclave-signed) | [`6X29rMo9RbHA84mxZ6NbbokKSMUuxEKLQoVmJFSCopz3`](https://explorer.solana.com/address/6X29rMo9RbHA84mxZ6NbbokKSMUuxEKLQoVmJFSCopz3?cluster=devnet) |
+| EnclaveRecord for the registered enclave key | [`EXvAYQwnMQxfqDjRL9axAs8k8ZCCxLGU3QA1dy1igzc4`](https://explorer.solana.com/address/EXvAYQwnMQxfqDjRL9axAs8k8ZCCxLGU3QA1dy1igzc4?cluster=devnet) |
 
-Every card, card set, grading service, vault and company in the collectible fixtures is invented.
+A full pass → revoke → blocked (`AttestationMissing`, 6000) → re-publish run, with every transaction
+linked: [docs/devnet-transactions.md](docs/devnet-transactions.md).
 
-## Web demo
+## Try it yourself
 
-`web/` is a Next.js app with one screen per user. In the **Console** (`/console`) the issuer uploads a
-pack, watches the checks arrive and publishes the result to Solana. **Tidemark** (`/market`), a demo
-partner marketplace, reads the stamp and sends `require_verified` when someone presses Buy: a verified
-card can be bought, a forged slab is blocked by the gate. The **Auditor** (`/audit`) re-verifies any
-record's Merkle proof in the browser and replays the pack. `/demo` shows the Console and Tidemark side by
-side.
-
-### Quickstart (simulated mode, no keys)
-
-Simulated mode runs the real evidence API and the real publisher logic against an in-memory SAS and
-gate. No Solana keys, RPC or deploy needed; every on-chain step is labelled **Simulated**.
-
-Needs Node 22+ and pnpm 9 (see [Setup](#setup) if `pnpm` is missing).
+Simulated mode needs no keys, wallet or RPC. It runs the real evidence API and the real publisher logic
+against an in-memory SAS, and runs the gate's checks in contract order over the same account bytes. Every
+on-chain step is labelled **Simulated**. Needs Node 22+ and pnpm 9 ([setup notes](docs/setup.md#requirements)).
 
 ```sh
+git clone https://github.com/adithya-adee/INQUEST.git && cd INQUEST
 pnpm install
 cp .env.example .env                  # evidence API; the defaults work locally
 cp web/.env.example web/.env.local    # web server; same API_KEY as .env
 
-# terminal 1: evidence API (refuses to start with uncommitted report code)
+# terminal 1: evidence API (refuses to start if report code has uncommitted changes)
 export INQUEST_CODE_HASH=$(git rev-parse HEAD)     # PowerShell: $env:INQUEST_CODE_HASH = git rev-parse HEAD
 pnpm --filter @inquest/evidence-api start          # http://localhost:8000
 
@@ -195,191 +120,159 @@ pnpm --filter @inquest/evidence-api start          # http://localhost:8000
 pnpm --filter @inquest/web dev                     # http://localhost:3100
 ```
 
-Open http://localhost:3100/demo, then follow [Try it yourself](#try-it-yourself).
+Then open http://localhost:3100/demo: the issuer's Console on the left, the Tidemark marketplace on the
+right.
+
+1. **Inspect a clean pack.** In the Console, click **Inspect a pack** and choose
+   [`samples/cindermaw-clean.zip`](samples/) (drop it on the dialog, or click **Use** next to the sample).
+   The inspection starts at once: seven checks pass, then **Verified** with the NAV.
+2. **Publish.** Click **Publish to Solana**: "Stamp created on Solana".
+3. **Buy.** In Tidemark, click **Buy share**: **Purchase allowed by Solana**.
+4. **Inspect the forged pack.** **Inspect another pack** → `samples/cindermaw-forged-slab.zip`. C03
+   **Certificate matches** fails: the grading certificate says VLG-48213970, the vault receipt VLG-48213907.
+5. **Publish the FAIL.** The stamp is revoked.
+6. **Buy again.** **Blocked by Solana**: `require_verified` refused it with `AttestationMissing` (6000).
+7. **Audit.** Inspect the clean pack again, publish it, then click **Check the evidence**: the Auditor walks a record's Merkle
+   proof up to the root on Solana in your browser, and **Replay pack** re-runs the pipeline and compares
+   all seven attested fields.
+
+**Reset demo** (top right) restores the starting state. [`samples/`](samples/README.md) has 21 packs, each
+with its expected result: every failure mode for the Cindermaw card and the property, a second clean card,
+and signed packs for C08.
 
 | | |
 |---|---|
-| ![Collection: two graded cards in their slabs](docs/images/collection.png) | ![Forged slab: C03 fails, attestation revoked, purchase blocked](docs/images/blocked.png) |
-| ![Verified: checks passed, seal on the slab, purchase allowed](docs/images/verified.png) | ![Auditor: Merkle proof built up to the on-chain root; replay matches all seven fields](docs/images/auditor.png) |
+| ![Console: seven checks passed, Verified, NAV $48,000.00, stamp created on Solana](docs/images/console.png) | ![Tidemark: Verified by INQUEST, tier 3; purchase allowed by Solana](docs/images/market-allowed.png) |
+| ![Tidemark after the forged slab: verification revoked; Blocked by Solana, AttestationMissing](docs/images/market-blocked.png) | ![Auditor: Merkle proof from a record up to the evidence root on Solana; replay: all 7 fields match](docs/images/auditor.png) |
 
-### Try it yourself
+### Tamper with it yourself
 
-With the web app running (the quickstart above is enough):
-
-1. **Get a pack.** Any zip in [`samples/`](samples/) (expected results in [samples/README.md](samples/README.md)),
-   or the **Download** link next to each sample in the Console.
-2. **Upload it.** Open http://localhost:3100/console, drop the zip on the drop zone (or click it to choose
-   the file) and press **Inspect pack**. **Use** next to a sample does the same without a download.
-3. **Read the result.** Seven checks, then **Verified** (NAV, per share, evidence tier) or **Not verified**
-   with the reason.
-4. **Publish.** Press **Publish to Solana**. A PASS creates or refreshes the stamp; a FAIL revokes the stamp
-   that's there.
-5. **Buy.** Open the listing on Tidemark (**See it on the partner marketplace**, or
-   http://localhost:3100/market/INQ-CL-2026-0001) and press **Buy share**: **Purchase allowed by Solana**
-   with a stamp, **Blocked by Solana** without one.
-
-Start with `cindermaw-clean.zip` (passes), then `cindermaw-forged-slab.zip` (C03 **Certificate matches**
-fails). **Reset demo** (top right on the Console, Auditor and Demo view) puts the listed state back.
-
-#### Tamper with it yourself
-
-Change one byte of one document in the clean pack and upload it. From the repo root (macOS or Linux):
+Change one byte of one document in the clean pack and upload it. macOS or Linux, from the repo root:
 
 ```sh
 rm -rf /tmp/inquest-tamper /tmp/cindermaw-tampered.zip && mkdir /tmp/inquest-tamper
 unzip -q samples/cindermaw-clean.zip -d /tmp/inquest-tamper
 printf ' ' >> /tmp/inquest-tamper/price_appraisal.pdf      # one extra byte at the end of one PDF
-# manifest.json and the PDFs at the top level of the zip, no folder (-j drops the paths)
 zip -X -j /tmp/cindermaw-tampered.zip /tmp/inquest-tamper/manifest.json /tmp/inquest-tamper/*.pdf
 ```
 
-Upload `/tmp/cindermaw-tampered.zip` in the Console. C01 **Files arrived intact** fails: the PDF no longer
-matches the SHA-256 fingerprint recorded for it in `manifest.json` (the report says
-`Hash mismatch vs manifest: price_appraisal.pdf`). Press **Publish to Solana** and the clean pack's live
-stamp is revoked; **Buy share** on Tidemark is now blocked by Solana with `AttestationMissing` (6000). Any
-other edit works too, for example overwriting a byte in place with
-`printf 'X' | dd of=/tmp/inquest-tamper/price_appraisal.pdf bs=1 seek=200 conv=notrunc`.
+Windows PowerShell, from the repo root:
 
-### Chain mode (local stack or devnet)
-
-Set `CHAIN_MODE=chain` in `web/.env.local` and restart the web server. Publishing then sends real SAS
-transactions, and a refused purchase lands as a failed `require_verified` transaction linked on Solana
-Explorer. `RPC_URL` picks the cluster: a localhost RPC is localnet, anything else devnet.
-
-- **Local stack:** `pnpm local:up`, then `INQUEST_ENV_FILE=../.localnet/env` in `web/.env.local`; the web
-  server reads the stack's settings from that file.
-- **Devnet:** set the Solana variables (see `web/.env.example`): the gate deployed and configured, the SAS
-  credential and schema, and funded publisher and caller keypairs. After `pnpm devnet:setup`,
-  `INQUEST_ENV_FILE=../.devnet/env` supplies all of them ([docs/devnet.md](docs/devnet.md#point-the-web-ui-at-devnet)).
-- **Enclave publish:** `PUBLISH_MODE=enclave` publishes through `POST {ENCLAVE_URL}/publish` with the
-  bearer token, server-side; `direct` (this server signs with `PUBLISHER_KEYPAIR`) is the default. The
-  devnet gate runs enclave mode 1, so on devnet use `PUBLISH_MODE=enclave` with
-  `EVIDENCE_API_URL=<ENCLAVE_URL>` and `API_KEY` / `ENCLAVE_PUBLISH_TOKEN` from `.devnet/enclave-secrets`
-  ([docs/devnet.md](docs/devnet.md#enclave-on-devnet)).
-
-Recording the video: **[docs/web-demo.md](docs/web-demo.md)** (start order, reset, click path, gotchas).
-
-```sh
-pnpm --filter @inquest/web test       # chain adapters, enclave publish, Console flow, check rows, proof walk, reset, marketplace has no intake
-pnpm --filter @inquest/web lint
+```powershell
+$t = "$env:TEMP\inquest-tamper"; Remove-Item -Recurse -Force $t, "$t.zip" -ErrorAction SilentlyContinue
+Expand-Archive samples\cindermaw-clean.zip $t
+Add-Content -NoNewline -Path "$t\price_appraisal.pdf" -Value " "    # one extra byte at the end of one PDF
+Compress-Archive -Path "$t\*" -DestinationPath "$t.zip"
 ```
 
-## Replay
+Upload the new zip in the Console. C01 **Files arrived intact** fails (`Hash mismatch vs manifest:
+price_appraisal.pdf`). Publish it and the clean pack's live stamp is revoked; **Buy share** is now blocked
+by Solana.
 
-Anyone holding the documents and the sponsor's `pack_secret` can re-run the pipeline and compare it with the
-attestation: `inputs_hash`, `evidence_root`, `overall`, `tier`, `nav_total_minor`, plus `asset_id` and
-`code_hash`.
+## Trust model
 
-`FIXTURE_SECRET` is the report fixtures' public `pack_secret`, documented in [docs/evidence-api.md](docs/evidence-api.md#fixtures-for-your-tests) (32 bytes of `0x07`, as 64 hex characters).
+Each layer proves something specific, and none of them proves more than it says.
 
-```sh
-pnpm inquest replay --pack fixtures/packs/clean \
-  --secret "$FIXTURE_SECRET" \
-  --asset INQ-IN-2026-0001 --source local --report fixtures/report_pass.json
-```
-
-- Exit code `0`: every field matches. `1`: at least one mismatch. `2`: couldn't replay (bad arguments, missing
-  file, or source unavailable).
-- `code_hash` is compared with your local `HEAD`. If they differ, replay prints the `git checkout` command
-  to run; it never checks anything out itself. Uncommitted changes to report code count as a mismatch.
-- `--source local --report <file>` compares against a report JSON. The default source, `devnet`, reads the
-  SAS attestation from Solana: set `RPC_URL` (optional `RPC_URL_FALLBACK`), `SAS_CREDENTIAL` and `SAS_SCHEMA`
-  (from `pnpm setup-sas`). It derives the address from `--asset` exactly as the gate does, checks the SAS owner,
-  credential and schema, and exits `2` if the attestation is missing or revoked. Mainnet RPCs are refused.
-- `--json` gives machine-readable output.
-
-A collectible pack replays the same way:
-
-```sh
-pnpm inquest replay --pack fixtures/collectibles/cindermaw/clean \
-  --secret "$FIXTURE_SECRET" \
-  --asset INQ-CL-2026-0001 --source local --report fixtures/report_collectible_pass.json
-```
-
-`fixtures/report_pass.json` was generated at commit `d82c493`; the collectible report fixtures at `c56ff75`. Run the command above at that commit and
-every field matches; at a later commit only `code_hash` differs.
-
-## Tests
-
-```sh
-pnpm typecheck
-pnpm test              # unit, property, API, determinism, code_hash guard, replay
-pnpm fixtures:check    # report fixtures still match the pipeline; schema and Merkle vectors valid
-pnpm fixtures          # regenerate fixtures; rewrites only stale report fixtures (refuses with uncommitted report code)
-```
-
-CI (`.github/workflows/ci.yml`) runs all of the above on Node 26 and Node 22 on every push, and fails if regenerated
-fixtures differ from the committed ones.
-
-## Solana layer
-
-Engineer B. Spec: **[docs/contract/onchain-v1.md](docs/contract/onchain-v1.md)**.
-
-```
- Evidence API ──report──▶ Publisher ──SAS Create/Close──▶ SAS attestation
-                                                              ▲ reads
-                     app ──CPI require_verified(asset_id)──▶ Gate program
-```
-
-| Component | Path | Does |
+| Guarantee | Proves | Doesn't prove |
 |---|---|---|
-| Gate program (Anchor 1.2.2) | `programs/gate/` | `init_config` (upgrade authority only), `update_config`, `require_verified`; enclave mode: `register_enclave`, `revoke_enclave`, `set_enclave_policy` |
-| Test-only CPI caller | `programs/cpi-caller/` | proves `require_verified` works and propagates errors through CPI (never deployed) |
-| Publisher | `publisher/` | pulls `GET /packs/{id}/report`, encodes the attestation, reconciles (create / close+create in one tx / close) |
-| SAS setup | `scripts/setup-sas.ts` | creates credential `inquest` and schema `inquest-asset` v1 (dry run by default) |
-| Devnet setup + demo | `scripts/devnet.ts`, `scripts/devnet-enclave.ts` | `pnpm devnet:setup` / `pnpm devnet:demo` with your keys; `--enclave-url` + `pnpm devnet:enclave` for enclave mode 1 ([docs/devnet.md](docs/devnet.md)) |
-| Enclave app keys | `enclave/scripts/appkeys.ts` | `pnpm enclave:appkeys --out <path>`: private dstack simulator keys (the enclave's signing and storage keys derive from them) |
-| Demo CLI | `cli/` | `inquest-cli check --asset <id>`, `inquest-cli derive --asset <id>` |
-| Shared vector | `fixtures/vectors/attestation.json` | exact attestation bytes produced by the real SAS program |
-| Client IDL | `idl/inquest_gate.json`, `idl/inquest_gate.ts` | Anchor IDL + TS types for clients (CI fails if stale; regenerate with `anchor idl build -p inquest_gate -o idl/inquest_gate.json -t idl/inquest_gate.ts`) |
+| **File hashes** (C01) | Each PDF is byte-identical to the one the manifest committed to. | That the manifest or the documents are true. |
+| **Cross-document checks** (C02–C07) | The documents agree with each other and with the declared owner, liabilities and units, and are current at `as_of`. | That they're genuine: a forger who makes every document consistent passes. |
+| **Issuer signatures** (C08) | A document was signed (PAdES/CMS) by a key chaining to a trusted issuer CA and wasn't changed after signing. A present but bad signature forces FAIL. | That the issuer's statement is true. The demo trust list is a synthetic TEST root; production needs the real issuers' CAs. |
+| **Merkle evidence root** | A disclosed check record was part of the attested report, without revealing the other records (salted leaves). | That the record's content is correct. |
+| **Replay** | The stamp is exactly what this code (`code_hash`) computes from these documents: same pack, secret and commit give a byte-identical report. | Anything the checks don't cover. Needs the documents and the issuer's `pack_secret`. |
+| **TEE enclave** | With real hardware, the pipeline and the signing key run inside measured code, and the gate (enclave mode 1) accepts only a registered enclave key with the expected measurement. | Today the enclave runs in the dstack **simulator**, whose quotes chain to a local development root, not Intel. It demonstrates the flow, not hardware protection. |
 
-Toolchain: Rust 1.89.0 (pinned), Solana CLI 4.1.2, Anchor 1.2.2 (via `avm`).
+**Trust ladder.** (1) **Replayable now:** anyone with the documents and the `pack_secret` can recompute any
+stamp ([docs/replay.md](docs/replay.md)). (2) **Enclave-signed:** the devnet gate already accepts only
+enclave-signed stamps, with the enclave running in the local simulator today and on Phala Cloud (Intel TDX)
+next. The on-chain contract calls this Level 3; Level 2, a second independent signer, has room reserved
+in the gate config but isn't built.
 
-```sh
-anchor build                         # gate + cpi-caller
-cargo test                           # LiteSVM, real devnet SAS binary: gate matrix, enclave mode, hardening
-pnpm --filter @inquest/publisher test
-pnpm --filter @inquest/cli test
-pnpm setup-sas                       # dry run: prints derived credential/schema addresses
+## What's real and what's simulated
+
+| | Status |
+|---|---|
+| Gate program, SAS credential and schema, gate config, EnclaveRecord, example attestation | **Real, on devnet** ([addresses](#live-on-devnet)) |
+| Evidence API, publisher, web app, enclave | **Run locally.** Nothing is hosted. The enclave runs in the dstack simulator. |
+| Web demo, default `CHAIN_MODE=simulated` | **Simulated chain:** in-memory SAS and gate checks, labelled **Simulated** on screen. `CHAIN_MODE=chain` sends real transactions to localnet or devnet ([docs/setup.md](docs/setup.md#web-demo)). |
+| Evidence packs | **Synthetic.** Every document, card, set, grader, vault, insurer, company and person is invented. |
+| Document reading | Reads `Key: Value` text from machine-readable PDFs generated from templates. No OCR or AI extraction yet, so real-world scans won't parse. |
+| Purchases | Demo only: no payment is taken. |
+
+## Architecture and repo map
+
+```
+issuer ─▶ evidence API (or enclave) ─▶ report ─▶ publisher ─▶ SAS attestation on Solana
+                                                                    ▲ reads
+                              app ─▶ require_verified(asset_id) ─▶ gate program ─▶ PASS or named error
 ```
 
-## Program IDs and addresses (devnet)
+| Path | Owner | Purpose |
+|---|---|---|
+| `packages/core/` | Engineer A | The frozen `inquest-report-v1` contract (zod), RFC 8785 canonical JSON, Merkle tree, hashes |
+| `evidence-api/` | Engineer A | Fastify API: ingest, checks C01–C08, NAV, Merkle root, replay CLI (`pnpm inquest replay`) |
+| `fixtures/`, `samples/` | Engineer A | Deterministic synthetic packs, report fixtures, JSON Schema, byte vectors, C08 test PKI (certs only); uploadable zips |
+| `web/` | Engineer A | Next.js demo: Console, Tidemark marketplace, Auditor, Demo view; simulated and real chain adapters |
+| `programs/gate/` | Engineer B | Anchor 1.2.2 gate program: `require_verified`, config, enclave registry; LiteSVM tests against the real SAS binary |
+| `programs/cpi-caller/` | Engineer B | Test-only program proving `require_verified` works through CPI (never deployed) |
+| `publisher/` | Engineer B | Pulls reports from the API and reconciles the SAS attestation (create / refresh / close) |
+| `enclave/` | Engineer B | dstack TEE service: the pipeline over sealed storage, quote binding, enclave signer |
+| `cli/` | Engineer B | `inquest-cli check` / `derive`, independent Merkle proof verifier |
+| `scripts/` | Engineer B | SAS setup, local stack (`local:up`), devnet setup and demo |
+| `idl/` | Engineer B | Gate IDL and TypeScript types for clients |
+| `docs/` | Shared | [Index of every doc](docs/README.md) |
 
-<!-- generated by pnpm devnet:demo on 2026-11-28T18:00:01.590Z against devnet -->
+## Tests and CI
 
-| Item | Address |
-|---|---|
-| Gate program | [`J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG`](https://explorer.solana.com/address/J2hZUuq6xYuzWw7sWVXC9AZRXRxJNMMULUnsQa8jGtVG?cluster=devnet) |
-| SAS program | [`22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG`](https://explorer.solana.com/address/22zoJMtdu4tQc2PzL74ZUT7FrwgB1Udec8DdW4yw4BdG?cluster=devnet) |
-| SAS credential `inquest` | [`5oBfn6ubLZAkU4ZaVjqBAfAD5i2nAYkryCeKC29N9SBE`](https://explorer.solana.com/address/5oBfn6ubLZAkU4ZaVjqBAfAD5i2nAYkryCeKC29N9SBE?cluster=devnet) |
-| SAS schema `inquest-asset` v1 | [`8aMftTjfMiScM74FkcNBgG1CzPoUe1siCrH3wfk4SYVj`](https://explorer.solana.com/address/8aMftTjfMiScM74FkcNBgG1CzPoUe1siCrH3wfk4SYVj?cluster=devnet) |
-| Gate config (PDA `["config"]`) | [`7obXKTyYUhTGk6LBSqh1ozj9bf1fX6mZoiJFXp1f5vGx`](https://explorer.solana.com/address/7obXKTyYUhTGk6LBSqh1ozj9bf1fX6mZoiJFXp1f5vGx?cluster=devnet) |
-| PASS attestation for `INQ-IN-2026-0001` | [`6X29rMo9RbHA84mxZ6NbbokKSMUuxEKLQoVmJFSCopz3`](https://explorer.solana.com/address/6X29rMo9RbHA84mxZ6NbbokKSMUuxEKLQoVmJFSCopz3?cluster=devnet) |
-| Admin (credential authority, config admin) | [`GPmNV1GJnfradnMxu5mUaiGW6cgKZkLKnBMHXLZRZgCH`](https://explorer.solana.com/address/GPmNV1GJnfradnMxu5mUaiGW6cgKZkLKnBMHXLZRZgCH?cluster=devnet) |
-| Publisher (authorized signer, `expected_signer`) | [`GYcNqEAfAi3vAopf9UgvyU6n7z1C1jgsZ8oxe18a9vDD`](https://explorer.solana.com/address/GYcNqEAfAi3vAopf9UgvyU6n7z1C1jgsZ8oxe18a9vDD?cluster=devnet) |
+```sh
+pnpm typecheck && pnpm test && pnpm fixtures:check     # TypeScript: every package
+anchor build && cargo test                             # gate program in LiteSVM
+```
 
-## Explorer links
+About 1,150 tests: over 1,000 in TypeScript (vitest, with fast-check property tests) across core, evidence
+API, publisher, CLI, enclave, scripts and web, and about 100 Rust tests for the gate, whose LiteSVM matrix
+exercises each check and its named error. CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
+runs on every push and pull request:
 
-Asset `INQ-IN-2026-0001`, evidence API at commit `009ad9caba68fb107e9574067e7ba0e3c336e0f6`, signed with the publisher key (the enclave signer runs on localnet only; see docs/demo.md).
+- **TypeScript** on Node 22 and 26: lint, typecheck, all tests, fixtures regenerate byte-identical, report
+  fixtures still match the pipeline at their own commit.
+- **Solana:** `cargo fmt`, SBF build, committed IDL is current, clippy with warnings as errors, LiteSVM tests.
+- **Secrets:** gitleaks over the full history (also a pre-commit hook).
 
-| Step | Transaction |
-|---|---|
-| PASS attestation published (create, publisher) | [`2g5RmAoY…aCSzpPvh`](https://explorer.solana.com/tx/2g5RmAoY54HmeyM2R6kVCsKBqdHGfRuwysf4RW9n4V1SwpCFSauKLUQZPNXjxGUSSEnx8ypoY3QQxCPGaCSzpPvh?cluster=devnet) |
-| `require_verified` OK + `Verified` event (caller) | [`5yp4SNj9…pzhciEq2`](https://explorer.solana.com/tx/5yp4SNj98BYcwApiZDsJVaaPcy4zpfLhNZmsLgu8JGtZw7e1cJF1XFxwHEAZtosBZ3HGPJ9RsfMBr2PapzhciEq2?cluster=devnet) |
-| attestation revoked: SAS `CloseAttestation` (publisher) | [`33eWquqc…fzbXqink`](https://explorer.solana.com/tx/33eWquqcPPekepdyY89HXj7GVoZY2PbSwCqkN5r4rgJrbfY1eZ7bgU7qPgkPxzmDFFyYdWs2qQogwSfDfzbXqink?cluster=devnet) |
-| `require_verified` refused: `AttestationMissing` (6000), failed tx (caller) | [`5PEErpYe…Bkg2YTnk`](https://explorer.solana.com/tx/5PEErpYenWwBzPMZGot6e91Wgy6oBaP9xcoFvwRHrBpm8y3Yr59uZ7i3Ay8Z9Le4KSQnuAWcwZLR6tcqBkg2YTnk?cluster=devnet) |
-| PASS attestation re-published (create, publisher) | [`2ikmMShf…th1UGEH9`](https://explorer.solana.com/tx/2ikmMShfFFdGfLVLaiAmEbUJH2orR7X9fh4e9EaenhxEjxVDC6RVUQQXweVAzxufw8Urs797ydfoP6iKth1UGEH9?cluster=devnet) |
-| `require_verified` OK on the live attestation (end state) | [`3rB5hiPe…AbfttYbF`](https://explorer.solana.com/tx/3rB5hiPeR1Byascu6tP1EUAWkS6sQzXrkTD3QMoEuH9BuTma6dxs4mH3Wqj1Gd6YSgvz8viwbmDsG8z7AbfttYbF?cluster=devnet) |
+More: [docs/setup.md](docs/setup.md#tests).
 
-Setup:
+## Limitations and roadmap
 
-| Step | Transaction |
-|---|---|
-| SAS credential `inquest` created | [`2SfVCvHi…NR4H2Nt4`](https://explorer.solana.com/tx/2SfVCvHidBzCqNAmVck3mUD94txXgafZaagRbCU2YQagQoaJWGGacTrrYzZufqZ5WRQXvAJcar9gaGRyNR4H2Nt4?cluster=devnet) |
-| SAS schema `inquest-asset` v1 created | [`5ggEDDUp…SrxTzCDW`](https://explorer.solana.com/tx/5ggEDDUpzd4h8wAWscf9YQSPWtaMoxZPDkhhJQN9myJWJanqng9JC2ChPmCSHBCSx6EKbi18JWf1Fr2USrxTzCDW?cluster=devnet) |
-| gate `init_config` | [`3dMoQQag…n9LhZ39J`](https://explorer.solana.com/tx/3dMoQQagKb1j5mfLsc2fWsS1FoXUrQFbR7Dnyd3X8YHUgND7rsVn5AYCfLpqCCFPkCcNZ1UzgYKRUQRgn9LhZ39J?cluster=devnet) |
+- **Extraction.** Templates only today. Next: OCR and AI extraction from real documents, with
+  cross-document checks on the extracted fields.
+- **Real issuers and registries.** Check titles against land registries and certificates against graders'
+  own records, and trust real issuers' signing CAs for C08.
+- **Hardware enclave.** Deploy the enclave to Phala Cloud so quotes chain to Intel TDX, not a development
+  root.
+- **Guided pack creation** for issuers, in place of a hand-built manifest.
+- **Bank-verified data sources** for regulated partners, such as India's Account Aggregator framework for
+  liabilities and cash flows.
+- **Hosting.** The API and web app run locally; there's no hosted demo yet.
 
-The gate call that fails (`AttestationMissing`, 6000) was sent with `skipPreflight` so the refusal is recorded on-chain. The PASS attestation above is left live: `inquest-cli check --asset INQ-IN-2026-0001` succeeds until it expires.
+## Team
+
+- **Engineer A — [Cephei18](https://github.com/Cephei18):** evidence service, contract, fixtures, web demo.
+- **Engineer B — [Adii](https://github.com/adithya-adee):** Solana layer (gate program, publisher, SAS
+  setup, CLI), enclave.
+
+## Docs
+
+[Setup and running](docs/setup.md) · [Evidence API](docs/evidence-api.md) · [Replay](docs/replay.md) ·
+[On-chain contract](docs/contract/onchain-v1.md) · [Local stack](docs/demo.md) · [Devnet](docs/devnet.md) ·
+[Recording the demo](docs/web-demo.md) · [All docs](docs/README.md)
+
+## Disclaimers
+
+- **Synthetic sample data.** Every evidence pack in this repository is synthetic. It doesn't describe a
+  real asset, company or person.
+- **Not legal, accounting or valuation advice.** INQUEST checks documents for consistency and computes a
+  NAV from them. It can't prove legal title on its own.
+- **Devnet only.** Nothing is deployed to mainnet; the publisher, replay and web app refuse mainnet RPC URLs.
 
 ## License
 
