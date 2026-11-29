@@ -6,9 +6,9 @@ stamp. Any Solana app can then refuse an asset that isn't verified with a single
 [![CI](https://github.com/adithya-adee/INQUEST/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adithya-adee/INQUEST/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**Try it live:** [INQUEST demo](https://TODO-vercel-production-url) · web app on Vercel, real transactions on
+**Try it live:** [INQUEST demo](https://web-one-ebon-43.vercel.app) · web app on Vercel, real transactions on
 Solana devnet. Open the **Demo view** to see the issuer's Console and a partner marketplace side by side.<br>
-**Demo video:** [watch the walkthrough](https://TODO-video-url)<br>
+**Demo video:** [watch the walkthrough](https://drive.google.com/file/d/1erdVP6qTeGAoLh37I5hwfUhSgs27N1au/view)<br>
 **Enclave backend:** [`/attestation`](https://inquest-smwg.onrender.com/attestation) shows the simulated TEE's
 identity (signing key, code hash, measurement, trust root). It runs on Render's free tier, so the first request
 after a quiet spell can take about a minute.
@@ -205,7 +205,7 @@ in the gate config but isn't built.
 | | Status |
 |---|---|
 | Gate program, SAS credential and schema, gate config, EnclaveRecord, example attestation | **Real, on devnet** ([addresses](#live-on-devnet)) |
-| Web app and enclave | **Hosted.** The web app runs on Vercel ([live demo](https://TODO-vercel-production-url), [docs/vercel.md](docs/vercel.md)). The enclave, with the evidence pipeline, sealed storage and the signer, runs on Render ([`inquest-smwg.onrender.com`](https://inquest-smwg.onrender.com/attestation), [docs/render.md](docs/render.md)) as a **simulated TEE**: the dstack simulator and a local Quoting Service on an ordinary server, with quotes chaining to a development root, not Intel hardware. The free instance's disk is temporary, so a restart clears stored packs (stamps on Solana are unaffected). Everything also runs locally ([docs/setup.md](docs/setup.md)). |
+| Web app and enclave | **Hosted.** The web app runs on Vercel ([live demo](https://web-one-ebon-43.vercel.app), [docs/vercel.md](docs/vercel.md)). The enclave, with the evidence pipeline, sealed storage and the signer, runs on Render ([`inquest-smwg.onrender.com`](https://inquest-smwg.onrender.com/attestation), [docs/render.md](docs/render.md)) as a **simulated TEE**: the dstack simulator and a local Quoting Service on an ordinary server, with quotes chaining to a development root, not Intel hardware. The free instance's disk is temporary, so a restart clears stored packs (stamps on Solana are unaffected). Everything also runs locally ([docs/setup.md](docs/setup.md)). |
 | Web demo, default `CHAIN_MODE=simulated` | **Simulated chain:** in-memory SAS and gate checks, labelled **Simulated** on screen. `CHAIN_MODE=chain` sends real transactions to localnet or devnet ([docs/setup.md](docs/setup.md#web-demo)). |
 | Evidence packs | **Synthetic.** Every document, card, set, grader, vault, insurer, company and person is invented. |
 | Document reading | Reads `Key: Value` text from machine-readable PDFs generated from templates. No OCR or AI extraction yet, so real-world scans won't parse. |
