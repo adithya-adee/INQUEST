@@ -188,6 +188,9 @@ same on every restart of the simulator or the enclave (it is derived, not stored
 a new enclave key: re-run `pnpm devnet:setup --enclave-url … --rotate`, which removes the old key from the SAS
 signers, revokes its `EnclaveRecord` and registers the new one. A new dev PKI needs `--rotate` as well.
 
+To run the same enclave (same app keys and dev PKI) on a Render server instead of your machine, see
+[docs/render.md](render.md).
+
 Only one simulator can hold ports 8090/8091. If one is already running from another checkout (for example a
 localnet one with the public keys), stop it there first (`enclave/scripts/simulator.sh stop`).
 

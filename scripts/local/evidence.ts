@@ -37,8 +37,11 @@ export async function health(apiUrl: string): Promise<{ status: string; code_has
   }
 }
 
+/** `apiKey`: sent as x-api-key (an enclave started with ENCLAVE_WRITE_REQUIRES_API_KEY=1 needs it; the evidence API ignores it). */
+const keyHeaders = (apiKey?: string): Record<string, string> => (apiKey ? { "x-api-key": apiKey } : {});
+
 /** POST /packs: the manifest plus every file it lists, from a pack folder. */
-export async function uploadPack(apiUrl: string, packDir: string): Promise<Upload> {
+export async function uploadPack(apiUrl: string, packDir: string, apiKey?: string): Promise<Upload> {
   const manifestText = await readFile(join(packDir, "manifest.json"), "utf8");
   const manifest = JSON.parse(manifestText) as { files: { name: string }[] };
   const form = new FormData();
@@ -46,12 +49,12 @@ export async function uploadPack(apiUrl: string, packDir: string): Promise<Uploa
   for (const f of manifest.files) {
     form.append("files", new Blob([await readFile(join(packDir, f.name))], { type: "application/pdf" }), f.name);
   }
-  return json<Upload>(await fetch(`${base(apiUrl)}/packs`, { method: "POST", body: form }), "POST /packs");
+  return json<Upload>(await fetch(`${base(apiUrl)}/packs`, { method: "POST", body: form, headers: keyHeaders(apiKey) }), "POST /packs");
 }
 
-export async function runPack(apiUrl: string, packId: string): Promise<RunReport> {
+export async function runPack(apiUrl: string, packId: string, apiKey?: string): Promise<RunReport> {
   return json<RunReport>(
-    await fetch(`${base(apiUrl)}/packs/${encodeURIComponent(packId)}/run`, { method: "POST" }),
+    await fetch(`${base(apiUrl)}/packs/${encodeURIComponent(packId)}/run`, { method: "POST", headers: keyHeaders(apiKey) }),
     `POST /packs/${packId}/run`,
   );
 }
