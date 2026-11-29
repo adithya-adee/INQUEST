@@ -26,7 +26,7 @@ async function step(name: string, fn: () => Promise<void>) {
 }
 
 async function upload(page: Page, zip: string) {
-  await page.goto(`${base}/console`, { waitUntil: "networkidle" });
+  await page.goto(`${base}/console`, { waitUntil: "networkidle", timeout: 120_000 });
   const opener = page.getByRole("button", { name: /^Inspect (a|another) pack$/ }).first();
   await opener.click();
   await page.locator('dialog input[type="file"]').setInputFiles(join(samples, zip));
@@ -34,7 +34,7 @@ async function upload(page: Page, zip: string) {
 }
 
 async function buy(page: Page) {
-  await page.goto(`${base}/market/${ASSET}`, { waitUntil: "networkidle" });
+  await page.goto(`${base}/market/${ASSET}`, { waitUntil: "networkidle", timeout: 120_000 });
   await page.getByRole("button", { name: /^Buy share$/ }).click();
 }
 
@@ -43,7 +43,7 @@ async function run(page: Page, tag: string, full: boolean) {
   await page.request.post(`${base}/api/reset`);
 
   await step("home", async () => {
-    await page.goto(base, { waitUntil: "networkidle" });
+    await page.goto(base, { waitUntil: "networkidle", timeout: 120_000 });
     await shot("1-home");
   });
   await step("clean pack: inspect", async () => {
@@ -63,7 +63,7 @@ async function run(page: Page, tag: string, full: boolean) {
     await shot("3-market-allowed");
   });
   await step("auditor: proof and replay", async () => {
-    await page.goto(`${base}/audit/${ASSET}`, { waitUntil: "networkidle" });
+    await page.goto(`${base}/audit/${ASSET}`, { waitUntil: "networkidle", timeout: 120_000 });
     await page.getByRole("button", { name: "Check a record" }).click();
     await page.getByText("Matches the evidence root on Solana").waitFor(T);
     await page.getByRole("button", { name: "Replay pack" }).click();
@@ -88,9 +88,10 @@ async function run(page: Page, tag: string, full: boolean) {
     await shot("6-market-blocked");
   });
   await step("demo view: buy blocked in the partner pane", async () => {
-    await page.goto(`${base}/demo`, { waitUntil: "networkidle" });
+    // Both panes poll the stamp, so the network may never go idle here: wait for the button instead.
+    await page.goto(`${base}/demo`, { waitUntil: "load", timeout: 120_000 });
     const market = page.frameLocator('iframe[title="Tidemark marketplace"]');
-    await market.getByRole("button", { name: /^Buy share$/ }).click();
+    await market.getByRole("button", { name: /^Buy share$/ }).click(T);
     await market.getByText(/refused it with/).waitFor(T);
     await page.waitForTimeout(1200);
     await shot("7-demo-blocked");
