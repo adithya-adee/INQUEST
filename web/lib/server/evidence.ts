@@ -30,10 +30,17 @@ export const apiUnreachable = (url: string) =>
     "api_unreachable",
   );
 
-async function call(cfg: WebConfig, path: string, init: RequestInit = {}): Promise<unknown> {
+/** One evidence API call; with `key`, the x-api-key header is attached. JSON body back, or EvidenceApiError. */
+export async function apiCall(
+  cfg: WebConfig,
+  path: string,
+  init: RequestInit = {},
+  opts: { key?: boolean; fetchFn?: typeof fetch } = {},
+): Promise<unknown> {
+  const headers = { ...(init.headers as Record<string, string> | undefined), ...(opts.key ? withKey(cfg) : {}) };
   let res: Response;
   try {
-    res = await fetch(`${cfg.evidenceApiUrl}${path}`, { ...init, cache: "no-store", redirect: "error" });
+    res = await (opts.fetchFn ?? fetch)(`${cfg.evidenceApiUrl}${path}`, { ...init, headers, cache: "no-store", redirect: "error" });
   } catch {
     throw apiUnreachable(cfg.evidenceApiUrl);
   }
@@ -44,10 +51,10 @@ async function call(cfg: WebConfig, path: string, init: RequestInit = {}): Promi
   return body;
 }
 
-const withKey = (cfg: WebConfig): HeadersInit => {
+function withKey(cfg: WebConfig): Record<string, string> {
   if (!cfg.apiKey) throw new EvidenceApiError("API_KEY is not set for the web server (see web/.env.example).", 500, "no_api_key");
   return { "x-api-key": cfg.apiKey };
-};
+}
 
 /**
  * The multipart body for POST /packs from a pack's files: the manifest, then every other file.
@@ -65,11 +72,11 @@ export function formFromFiles(files: ReadonlyMap<string, Uint8Array>): FormData 
 }
 
 export async function uploadForm(cfg: WebConfig, form: FormData): Promise<{ pack_id: string; asset_id: string; pack_secret: string }> {
-  return (await call(cfg, "/packs", { method: "POST", body: form })) as { pack_id: string; asset_id: string; pack_secret: string };
+  return (await apiCall(cfg, "/packs", { method: "POST", body: form })) as { pack_id: string; asset_id: string; pack_secret: string };
 }
 
 export async function runPack(cfg: WebConfig, packId: string): Promise<Report> {
-  return (await call(cfg, `/packs/${encodeURIComponent(packId)}/run`, { method: "POST" })) as Report;
+  return (await apiCall(cfg, `/packs/${encodeURIComponent(packId)}/run`, { method: "POST" })) as Report;
 }
 
 export async function inspectForm(cfg: WebConfig, form: FormData): Promise<InspectResult> {
@@ -83,9 +90,9 @@ export async function inspectForm(cfg: WebConfig, form: FormData): Promise<Inspe
 
 export async function fetchProof(cfg: WebConfig, packId: string, recordId: string): Promise<ProofResponse> {
   const path = `/packs/${encodeURIComponent(packId)}/proof/${encodeURIComponent(recordId)}`;
-  return (await call(cfg, path, { headers: withKey(cfg) })) as ProofResponse;
+  return (await apiCall(cfg, path, {}, { key: true })) as ProofResponse;
 }
 
 export async function health(cfg: WebConfig): Promise<{ status: string; code_hash: string }> {
-  return (await call(cfg, "/health")) as { status: string; code_hash: string };
+  return (await apiCall(cfg, "/health")) as { status: string; code_hash: string };
 }

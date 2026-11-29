@@ -2,11 +2,12 @@
 import { assetRows } from "@/lib/server/assets";
 import { chain } from "@/lib/server/chain";
 import { handle } from "@/lib/server/http";
-import { packs, publishes } from "@/lib/server/state";
+import { webConfig } from "@/lib/server/config";
+import { store } from "@/lib/server/state";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return handle(async () => ({ rows: await assetRows(chain(), packs(), publishes()) }));
+  return handle(async () => ({ rows: await assetRows(chain(), await store(webConfig()).list()) }));
 }

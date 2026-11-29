@@ -36,6 +36,7 @@ export function PackDialog({
   onFile,
   onReject,
   onSample,
+  maxUploadBytes,
 }: {
   open: boolean;
   onClose: () => void;
@@ -46,6 +47,8 @@ export function PackDialog({
   onFile: (f: File) => void;
   onReject: (message: string) => void;
   onSample: (file: string) => void;
+  /** The server's upload limit, for the drop zone's copy and pre-check. */
+  maxUploadBytes?: number;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -122,7 +125,7 @@ export function PackDialog({
         <p id={descId} className={s.lede}>
           Drop a zip or use a sample. The inspection starts as soon as you choose.
         </p>
-        <DropZone file={null} disabled={false} onFile={onFile} onReject={onReject} />
+        <DropZone file={null} disabled={false} onFile={onFile} onReject={onReject} {...(maxUploadBytes ? { maxBytes: maxUploadBytes } : {})} />
         {error && (
           <p className={s.error} role="alert">
             {error}

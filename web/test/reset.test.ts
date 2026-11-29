@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Report } from "@inquest/core";
 import type { PublishView } from "@/lib/shared/chain-types";
 import { resetDemo } from "@/lib/server/reset";
-import type { CurrentPack, LastPublish } from "@/lib/server/state";
+import { MemoryStore, type CurrentPack } from "@/lib/server/state";
 
 const pack = (assetId: string, file: string, packId = `pk_${assetId}_${file}`): CurrentPack => ({
   packId,
@@ -30,53 +30,56 @@ function fakeChain(mode: "simulated" | "chain") {
     },
   };
 }
-const notCalled = async (): Promise<CurrentPack> => {
+const notCalled = async (): Promise<string> => {
   throw new Error("not called");
 };
 
 describe("Reset demo", () => {
   it("simulated: clears the chain, the session's packs and publish log, publishes nothing", async () => {
     const f = fakeChain("simulated");
-    const packs = new Map([["INQ-CL-2026-0001", pack("INQ-CL-2026-0001", "cindermaw-forged-slab.zip")]]);
-    const publishes = new Map<string, LastPublish>([["INQ-CL-2026-0001", { packId: "p", action: "revoke" }]]);
-    const r = await resetDemo({ chain: f.chain, packs, publishes, inspectClean: notCalled });
+    const store = new MemoryStore();
+    await store.recordInspected("INQ-CL-2026-0001", pack("INQ-CL-2026-0001", "cindermaw-forged-slab.zip"));
+    await store.recordPublish("INQ-CL-2026-0001", { packId: "p", action: "revoke" });
+    const r = await resetDemo({ chain: f.chain, store, inspectClean: notCalled });
     expect(r).toEqual({ mode: "simulated", republished: [] });
     expect(f.resets()).toBe(1);
-    expect(packs.size).toBe(0);
-    expect(publishes.size).toBe(0);
+    expect((await store.list()).size).toBe(0);
     expect(f.published).toEqual([]);
   });
 
   it("chain: republishes the clean sample for each inspected catalogue asset, skips unknown assets", async () => {
     const f = fakeChain("chain");
-    const packs = new Map([
-      ["INQ-CL-2026-0001", pack("INQ-CL-2026-0001", "cindermaw-forged-slab.zip")],
-      ["INQ-IN-2026-0001", pack("INQ-IN-2026-0001", "property-tampered-owner.zip")],
-      ["INQ-XX-2026-0042", pack("INQ-XX-2026-0042", "mine.zip")],
-    ]);
-    const publishes = new Map<string, LastPublish>();
+    const store = new MemoryStore();
+    for (const [id, file] of [
+      ["INQ-CL-2026-0001", "cindermaw-forged-slab.zip"],
+      ["INQ-IN-2026-0001", "property-tampered-owner.zip"],
+      ["INQ-XX-2026-0042", "mine.zip"],
+    ] as const) {
+      await store.recordInspected(id, pack(id, file));
+    }
+    // A publish record without a pack (e.g. from another web instance) is not an inspected asset.
+    await store.recordPublish("INQ-CL-2026-0002", { packId: "p", action: "revoke" });
     const inspected: string[] = [];
     const r = await resetDemo({
       chain: f.chain,
-      packs,
-      publishes,
+      store,
       inspectClean: async (assetId) => {
         inspected.push(assetId);
         const p = pack(assetId, "clean.zip");
-        packs.set(assetId, p);
-        return p;
+        await store.recordInspected(assetId, p);
+        return p.packId;
       },
     });
     expect(inspected).toEqual(["INQ-CL-2026-0001", "INQ-IN-2026-0001"]);
     expect(f.published).toEqual(["pk_INQ-CL-2026-0001_clean.zip", "pk_INQ-IN-2026-0001_clean.zip"]);
     expect(f.resets()).toBe(0);
-    expect(publishes.get("INQ-CL-2026-0001")).toEqual({ packId: "pk_INQ-CL-2026-0001_clean.zip", action: "create" });
+    expect((await store.get("INQ-CL-2026-0001"))?.published).toEqual({ packId: "pk_INQ-CL-2026-0001_clean.zip", action: "create" });
     expect(r.republished.map((x) => x.assetId)).toEqual(["INQ-CL-2026-0001", "INQ-IN-2026-0001"]);
   });
 
   it("chain: does nothing when nothing was inspected", async () => {
     const f = fakeChain("chain");
-    const r = await resetDemo({ chain: f.chain, packs: new Map(), publishes: new Map(), inspectClean: notCalled });
+    const r = await resetDemo({ chain: f.chain, store: new MemoryStore(), inspectClean: notCalled });
     expect(r.republished).toEqual([]);
     expect(f.published).toEqual([]);
   });

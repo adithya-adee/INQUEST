@@ -5,6 +5,8 @@ import { BadRequest, handle, jsonBody, str } from "@/lib/server/http";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// One require_verified transaction, confirmed within 45 s (RealChainAdapter).
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
   return handle(async () => {
