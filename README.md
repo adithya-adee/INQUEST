@@ -86,7 +86,8 @@ and required checks. Spec: [docs/contract/onchain-v1.md](docs/contract/onchain-v
 ## Live on devnet
 
 The gate runs on devnet in **enclave mode 1**: it accepts only stamps signed by a registered enclave key.
-Each address below was confirmed on devnet with a read-only RPC call on 2026-11-29.
+Each address below was confirmed on devnet with a read-only RPC call on 2026-11-29. The enclave registration
+is valid until 2026-12-28.
 
 | Item | Address |
 |---|---|
