@@ -170,8 +170,8 @@ Every redeploy (a new commit) changes `code_hash`: repeat steps 1 to 3. A restar
 ### Web server
 
 Point it at the Render enclave: `EVIDENCE_API_URL=$SVC` and the same `API_KEY` in `web/.env.local`. The web server
-has to send `x-api-key` on `POST /packs` and `POST /packs/{id}/run` as well, or keep
-`ENCLAVE_WRITE_REQUIRES_API_KEY=0` until it does.
+sends `x-api-key` on every call when `API_KEY` is set, `POST /packs` and `POST /packs/{id}/run` included, so
+`ENCLAVE_WRITE_REQUIRES_API_KEY=1` works with it. Hosting the web on Vercel: [docs/vercel.md](vercel.md).
 
 ## Keep it awake (optional)
 

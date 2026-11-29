@@ -4,8 +4,8 @@ import { MarketHeader } from "@/components/market/MarketHeader";
 import { CARDS } from "@/lib/shared/cards";
 import { PLOT } from "@/lib/shared/property";
 import { chain } from "@/lib/server/chain";
-import { explorerQuery } from "@/lib/server/config";
-import { publishes } from "@/lib/server/state";
+import { explorerQuery, webConfig } from "@/lib/server/config";
+import { store } from "@/lib/server/state";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +22,11 @@ export default async function ListingPage({
   const plot = assetId === PLOT.assetId ? PLOT : null;
   if (!card && !plot) notFound();
   const adapter = chain();
-  const attestation = await adapter.getAttestation(assetId).catch(() => null);
-  const revoked = attestation?.overall !== "PASS" && publishes().get(assetId)?.action === "revoke";
+  const [attestation, recorded] = await Promise.all([
+    adapter.getAttestation(assetId).catch(() => null),
+    store(webConfig()).get(assetId).catch(() => null),
+  ]);
+  const revoked = attestation?.overall !== "PASS" && recorded?.published?.action === "revoke";
   return (
     <>
       <MarketHeader embed={embed} />

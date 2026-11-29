@@ -4,15 +4,13 @@
 // with a keyboard and a screen reader as well as drag and drop. Size and type are checked here only
 // to save a round trip; the server checks everything again.
 import { useId, useState, type DragEvent } from "react";
+import { UNZIP_MAX_BYTES, mb, mbLimit, tooLargeMessage } from "@/lib/shared/upload";
 import s from "./Console.module.css";
 
-export const MAX_ZIP_BYTES = 20 * 1024 * 1024;
-const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
-
-/** A client-side pre-check: the same wording as the server. */
-export function precheck(file: File): string | null {
+/** A client-side pre-check against the server's limit (passed down from the page): the same wording as the server. */
+export function precheck(file: File, maxBytes: number = UNZIP_MAX_BYTES): string | null {
   if (!/\.zip$/i.test(file.name)) return `${file.name} isn't a .zip. Zip the pack's manifest.json and PDFs and try again.`;
-  if (file.size > MAX_ZIP_BYTES) return `That zip is ${mb(file.size)}. Packs can be up to ${mb(MAX_ZIP_BYTES)}.`;
+  if (file.size > maxBytes) return tooLargeMessage(file.size, maxBytes);
   return null;
 }
 
@@ -21,8 +19,11 @@ export function DropZone({
   disabled,
   onFile,
   onReject,
+  maxBytes = UNZIP_MAX_BYTES,
 }: {
   file: File | null;
+  /** The server's upload limit (MAX_UPLOAD_MB; 4 MB on Vercel, 20 MB otherwise). */
+  maxBytes?: number;
   disabled: boolean;
   onFile: (f: File) => void;
   onReject: (message: string) => void;
@@ -32,7 +33,7 @@ export function DropZone({
 
   const take = (f: File | undefined) => {
     if (!f) return;
-    const problem = precheck(f);
+    const problem = precheck(f, maxBytes);
     if (problem) onReject(problem);
     else onFile(f);
   };
@@ -74,7 +75,7 @@ export function DropZone({
         {over ? "Drop to upload" : file ? file.name : "Drop a pack (.zip) here, or choose a file"}
       </span>
       <span className={s.dropSub}>
-        {file ? `${mb(file.size)}. Choose another file to replace it.` : "manifest.json and the PDFs at the top level, up to 20 MB."}
+        {file ? `${mb(file.size)}. Choose another file to replace it.` : `manifest.json and the PDFs at the top level, up to ${mbLimit(maxBytes)}.`}
       </span>
     </label>
   );

@@ -2,13 +2,16 @@
 import Link from "next/link";
 import { Header } from "@/components/Header";
 import { assetById } from "@/lib/shared/catalog";
-import { packs, sourceLabel } from "@/lib/server/state";
+import { webConfig } from "@/lib/server/config";
+import { sourceLabel, store } from "@/lib/server/state";
 import s from "./audit.module.css";
 
 export const dynamic = "force-dynamic";
 
-export default function AuditIndex() {
-  const list = [...packs().values()].sort((a, b) => a.report.asset_id.localeCompare(b.report.asset_id));
+export default async function AuditIndex() {
+  const list = [...(await store(webConfig()).list())]
+    .flatMap(([assetId, st]) => (st.latest ? [{ assetId, ...st.latest }] : []))
+    .sort((a, b) => a.assetId.localeCompare(b.assetId));
   return (
     <>
       <Header current="audit" />
@@ -25,10 +28,10 @@ export default function AuditIndex() {
         ) : (
           <ul className={s.index}>
             {list.map((p) => (
-              <li key={p.report.asset_id}>
-                <Link href={`/audit/${encodeURIComponent(p.report.asset_id)}`}>{assetById(p.report.asset_id)?.name ?? p.report.asset_id}</Link>{" "}
+              <li key={p.assetId}>
+                <Link href={`/audit/${encodeURIComponent(p.assetId)}`}>{assetById(p.assetId)?.name ?? p.assetId}</Link>{" "}
                 <span className={s.indexMeta}>
-                  <code>{p.report.asset_id}</code>, latest pack {sourceLabel(p.source)} ({p.report.overall})
+                  <code>{p.assetId}</code>, latest pack {sourceLabel(p.source)} ({p.overall})
                 </span>
               </li>
             ))}
