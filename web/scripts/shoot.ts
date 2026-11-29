@@ -3,7 +3,7 @@
 // Needs the evidence API and the web server running (README quickstart; simulated mode is fine).
 // Flow: Home → Console uploads samples/cindermaw-clean.zip → Publish → Tidemark Buy allowed →
 // Auditor proof walk + replay → Console uploads cindermaw-forged-slab.zip → Publish (stamp revoked)
-// → Tidemark Buy blocked → Demo view. Exits non-zero on the first step that doesn't happen.
+// → Tidemark Buy blocked → Demo view, Buy blocked in its partner pane. Exits non-zero on the first step that doesn't happen.
 // The screenshots in docs/images/ are copied from this script's 1440 output.
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -87,10 +87,13 @@ async function run(page: Page, tag: string, full: boolean) {
     await page.waitForTimeout(500);
     await shot("6-market-blocked");
   });
-  await step("demo view", async () => {
+  await step("demo view: buy blocked in the partner pane", async () => {
     await page.goto(`${base}/demo`, { waitUntil: "networkidle" });
-    await page.waitForTimeout(1500);
-    await shot("7-demo");
+    const market = page.frameLocator('iframe[title="Tidemark marketplace"]');
+    await market.getByRole("button", { name: /^Buy share$/ }).click();
+    await market.getByText(/refused it with/).waitFor(T);
+    await page.waitForTimeout(1200);
+    await shot("7-demo-blocked");
   });
 }
 
@@ -98,7 +101,7 @@ const browser = await chromium.launch();
 let failed = false;
 try {
   for (const [tag, width, height, full] of [
-    ["1440", 1440, 900, false],
+    ["1440", 1440, 960, false],
     ["390", 390, 844, true],
   ] as const) {
     console.log(`viewport ${tag}`);
