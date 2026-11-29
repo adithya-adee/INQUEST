@@ -10,10 +10,9 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Report } from "@inquest/core";
 import { AssetIndex, memoryPersistence, recordingPublish } from "../../enclave/src/asset-index";
-import { createIdentity } from "../../enclave/src/identity";
 import { SealedPackStore } from "../../enclave/src/sealed-store";
 import { createEnclaveService, type EnclaveService } from "../../enclave/src/service";
-import { CODE_HASH, memoryQe, mockDstack } from "../../enclave/test/helpers";
+import type { Attestation } from "../../enclave/src/identity";
 import type { WebConfig } from "@/lib/server/config";
 import { EvidenceApiError, formFromFiles, inspectForm } from "@/lib/server/evidence";
 import { inspectZip } from "@/lib/server/intake";
@@ -21,6 +20,8 @@ import { BackendStore, MemoryStore, type CurrentPack } from "@/lib/server/state"
 import { safeUnzip } from "@/lib/server/unzip";
 
 const KEY = "web-test-api-key";
+// Only code_hash is read by these routes; the quote and keys are the enclave's own tests' business.
+const ATTESTATION = { code_hash: "0".repeat(40) } as Attestation;
 const CINDERMAW = "INQ-CL-2026-0001";
 const sample = (f: string) => new Uint8Array(readFileSync(new URL(`../../samples/${f}`, import.meta.url)));
 
@@ -31,7 +32,6 @@ let index: AssetIndex;
 let publish: (packId: string) => Promise<unknown>;
 
 beforeAll(async () => {
-  const id = await createIdentity(mockDstack().client, CODE_HASH, { qe: memoryQe });
   dataDir = mkdtempSync(join(tmpdir(), "inquest-web-state-"));
   const backend = new SealedPackStore(dataDir, randomBytes(32));
   index = await AssetIndex.open(memoryPersistence());
@@ -40,7 +40,7 @@ beforeAll(async () => {
     const r = await backend.report(pack_id);
     return { pack_id, action: r?.overall === "PASS" ? "create" : "revoke", signatures: ["sig"], asset_id: r?.asset_id ?? "", attestation: "att" };
   }, index);
-  app = await createEnclaveService({ attestation: id.attestation, publish: async (p) => (await publish(p)) as never, packs: { backend, apiKey: KEY, assets: index } });
+  app = await createEnclaveService({ attestation: ATTESTATION, publish: async (p) => (await publish(p)) as never, packs: { backend, apiKey: KEY, assets: index } });
   await app.listen({ port: 0, host: "127.0.0.1" });
   const url = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
   cfg = { evidenceApiUrl: url, apiKey: KEY, chain: "chain", publish: "enclave", state: "backend", repoRoot: "." };
@@ -179,10 +179,9 @@ describe("the API key on every backend call", () => {
 
 describe("BackendStore against an enclave that requires the key for writes", () => {
   it("inspects and records through the write gate", async () => {
-    const id = await createIdentity(mockDstack().client, CODE_HASH, { qe: memoryQe });
     const dir = mkdtempSync(join(tmpdir(), "inquest-web-writeauth-"));
     const svc = await createEnclaveService({
-      attestation: id.attestation,
+      attestation: ATTESTATION,
       publish: async (pack_id) => ({ pack_id, action: "error", signatures: [] }),
       packs: { backend: new SealedPackStore(dir, randomBytes(32)), apiKey: KEY, requireApiKeyForWrites: true, assets: await AssetIndex.open(memoryPersistence()) },
     });
